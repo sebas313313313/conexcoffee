@@ -8,10 +8,15 @@ class SacoCafeRepository extends BaseRepository {
   }
 
   async findByPreofertaId(preofertaId) {
-    return await this.model.findAll({
-      where: { preoferta_id: preofertaId },
-      order: [['numero_saco_consecutivo', 'ASC']]
-    });
+    const [rows] = await sequelize.query(
+      `SELECT s.*, p.codigo_suncho_precinto, p.token_qr_externo, p.url_publica_trazabilidad
+       FROM logistica.sacos_cafe s
+       LEFT JOIN logistica.inventario_precintos_qr p ON p.id = s.precinto_id
+       WHERE s.preoferta_id = :preofertaId
+       ORDER BY s.numero_saco_consecutivo ASC`,
+      { replacements: { preofertaId } }
+    );
+    return rows;
   }
 
   async findByPrecintoId(precintoId) {
