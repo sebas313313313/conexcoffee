@@ -1,3 +1,4 @@
+import { Op } from 'sequelize';
 import BaseService from '../../baseService.js';
 import { sequelize } from '../../../config/database.js';
 
@@ -50,6 +51,47 @@ class PreofertaService extends BaseService {
    */
   constructor(repository) {
     super(repository, 'Preoferta de Cosecha');
+  }
+
+  async getAll(queryParams = {}, actor = null) {
+    const { page, limit, sort, ...filters } = queryParams;
+    if (actor?.userRole === 'CAFICULTOR') {
+      const [rows] = await sequelize.query(
+        `SELECT id FROM personas.caficultores WHERE usuario_id = :uid LIMIT 1`,
+        { replacements: { uid: actor.userId } }
+      );
+      if (!rows?.[0]?.id) {
+        return { data: [], meta: { page: 1, limit: 20, totalRecords: 0, totalPages: 0 } };
+      }
+      filters.caficultor_id = rows[0].id;
+    } else if (actor?.userRole === 'EMPRESA_EXPORTADORA') {
+      const [empRows] = await sequelize.query(
+        `SELECT id FROM personas.empresas_exportadoras WHERE usuario_id = :uid LIMIT 1`,
+        { replacements: { uid: actor.userId } }
+      );
+      const empresaId = empRows?.[0]?.id;
+      if (!empresaId) {
+        return { data: [], meta: { page: 1, limit: 20, totalRecords: 0, totalPages: 0 } };
+      }
+      const [cafRows] = await sequelize.query(
+        `SELECT id FROM personas.caficultores WHERE empresa_exportadora_id = :empresaId`,
+        { replacements: { empresaId } }
+      );
+      const cafIds = cafRows.map((r) => r.id);
+      filters[Op.or] = [
+        { empresa_aliada_asignada_id: empresaId },
+        ...(cafIds.length
+          ? [{ empresa_aliada_asignada_id: null, caficultor_id: { [Op.in]: cafIds } }]
+          : []),
+      ];
+    }
+
+    const result = await this.repository.findAll({
+      page,
+      limit,
+      where: filters,
+    });
+    return { data: result.rows, meta: result.meta };
   }
 
   async resolveIds(data = {}) {

@@ -18,9 +18,12 @@ import {
   Mail,
   Home,
   ShieldCheck,
+  Store,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { QueryState } from '@/components/feedback';
+import { useEmpresa } from '@/hooks/useEmpresa';
+import { getErrorMessage } from '@/lib/axios';
 import {
   useEmpresaPreofertas,
   useActualizarEmpresaPreoferta,
@@ -32,6 +35,7 @@ import {
 export default function EmpresaOfertasPage({ vistaInicial = 'ofertas' }) {
   // Pestaña principal activa: 'ofertas' | 'preofertas'
   const [tabPrincipal, setTabPrincipal] = useState(vistaInicial);
+  const { liberarPreofertaEmpresa } = useEmpresa();
 
   // Estados de datos vía TanStack Query
   const preofertasQuery = useEmpresaPreofertas();
@@ -118,6 +122,16 @@ export default function EmpresaOfertasPage({ vistaInicial = 'ofertas' }) {
     setPreofertaSeleccionada(item);
     setTecnicoSeleccionadoId(tecnicos[0] ? String(tecnicos[0].id) : '');
     setModalAsignarTecnico(true);
+  };
+
+  const handleLiberarPreoferta = async (item) => {
+    try {
+      await liberarPreofertaEmpresa(item.id);
+      toast.success(`Preoferta ${item.codigo} trasladada a Ofertas Libres.`);
+      await preofertasQuery.refetch();
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    }
   };
 
   const handleGuardarAsignarTecnico = (e) => {
@@ -537,6 +551,18 @@ export default function EmpresaOfertasPage({ vistaInicial = 'ofertas' }) {
                               className="p-1.5 text-emerald-700 hover:text-emerald-900 hover:bg-emerald-50 rounded-lg transition-colors"
                             >
                               <Send className="w-4 h-4" />
+                            </button>
+                          )}
+
+                          {/* 5. Botón Liberar a Ofertas Libres */}
+                          {item.estado !== 'Rechazada' && item.estado !== 'Aprobada' && item.estadoLibre !== 'Disponible' && (
+                            <button
+                              type="button"
+                              onClick={() => handleLiberarPreoferta(item)}
+                              title="Trasladar a Ofertas Libres"
+                              className="p-1.5 text-amber-700 hover:text-amber-900 hover:bg-amber-50 rounded-lg transition-colors"
+                            >
+                              <Store className="w-4 h-4" />
                             </button>
                           )}
                         </div>

@@ -83,6 +83,7 @@ export default function AddProductPage({ mode = 'publicar' }) {
   const [success, setSuccess] = useState('');
   const accepting = mode === 'invitacion';
   const confirming = mode === 'confirmar';
+  const requireCaptcha = import.meta.env.PROD && !confirming;
 
   useEffect(() => {
     if (!accepting || !validToken) return undefined;
@@ -95,7 +96,11 @@ export default function AddProductPage({ mode = 'publicar' }) {
 
   async function submit(event) {
     event.preventDefault();
-    const { confirmar_contrasena, ...fields } = Object.fromEntries(new FormData(event.currentTarget));
+    const {
+      confirmar_contrasena,
+      'cf-turnstile-response': _turnstile,
+      ...fields
+    } = Object.fromEntries(new FormData(event.currentTarget));
     if (accepting && fields.contrasena !== confirmar_contrasena) {
       setError('Las contraseñas deben coincidir.');
       return;
@@ -103,14 +108,15 @@ export default function AddProductPage({ mode = 'publicar' }) {
     setBusy(true);
     setError('');
     try {
+      const captchaPayload = requireCaptcha ? { captcha } : {};
       if (confirming) {
         const offer = await confirmarOferta(token);
         setSuccess(`Tu café ya está publicado. La oferta estará disponible hasta el ${date.format(new Date(offer.vence_en))}.`);
       } else if (accepting) {
-        await aceptarInvitacion({ ...fields, token, captcha });
+        await aceptarInvitacion({ ...fields, token, ...captchaPayload });
         setSuccess(`Tu cuenta de caficultor está activa y quedó vinculada a ${invitation.razon_social}.`);
       } else {
-        await enviarOferta({ ...fields, acepta_condiciones: fields.acepta_condiciones === 'on', condiciones_version: CONDITIONS_VERSION, captcha });
+        await enviarOferta({ ...fields, acepta_condiciones: fields.acepta_condiciones === 'on', condiciones_version: CONDITIONS_VERSION, ...captchaPayload });
         setSuccess('Revisa tu correo. Abre el enlace de confirmación en las próximas 24 horas para publicar tu oferta.');
       }
     } catch (failure) {
@@ -148,9 +154,9 @@ export default function AddProductPage({ mode = 'publicar' }) {
                   <AccountFields />
                 </>
               ) : confirming ? <p>Confirma que quieres mostrar tu oferta a las empresas exportadoras durante 15 días.</p> : <OfferFields />}
-              {!confirming && <Captcha key={captchaKey} onVerify={setCaptcha} onExpire={() => setCaptcha('')} onError={() => setCaptcha('')} />}
+              {requireCaptcha && <Captcha key={captchaKey} onVerify={setCaptcha} onExpire={() => setCaptcha('')} onError={() => setCaptcha('')} />}
               {error && <p role="alert" className="text-sm text-danger-700">{error}</p>}
-              <Button type="submit" loading={busy} disabled={!confirming && !captcha}>
+              <Button type="submit" loading={busy} disabled={requireCaptcha && !captcha}>
                 {accepting ? 'Aceptar invitación y crear mi cuenta' : confirming ? 'Confirmar y publicar' : 'Enviar oferta para confirmar'}
               </Button>
             </form>

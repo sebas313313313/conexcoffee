@@ -1,5 +1,12 @@
 import { createEmpresaPrecintosActions } from './empresa/precintos';
-import { listarOfertasExternas, invitarProductorExterno } from './empresa/ofertasExternas';
+import {
+  listarOfertasExternas,
+  invitarProductorExterno,
+  aceptarOfertaExterna,
+  listarOfertasLiberadas,
+  liberarPreofertaEmpresa,
+  aceptarOfertaLiberada,
+} from './empresa/ofertasExternas';
 import { createContext, useMemo } from 'react';
 import { useRoleData } from './shared/useRoleData';
 import { empresaData } from './empresa/data';
@@ -19,6 +26,10 @@ export const EmpresaProvider = ({ children }) => {
     ...precintosActions,
     listarOfertasExternas,
     invitarProductorExterno,
+    aceptarOfertaExterna,
+    listarOfertasLiberadas,
+    liberarPreofertaEmpresa,
+    aceptarOfertaLiberada,
     precintos: state.precintos,
     precintosMeta: state.precintosMeta,
     loading,

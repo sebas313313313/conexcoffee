@@ -7,7 +7,7 @@ const router = Router();
 const controller = new PreofertaController();
 
 // Rutas de consulta
-router.get('/', controller.getAll);
+router.get('/', checkAuth, controller.getAll);
 router.get('/:id', controller.getById);
 
 // Gestión de preofertas

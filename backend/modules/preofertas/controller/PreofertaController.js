@@ -7,6 +7,11 @@ class PreofertaController extends BaseController {
     super(service);
   }
 
+  getAll = (req, res) =>
+    this.execute(res, async () => {
+      return await this.service.getAll(req.query, { userId: req.userId, userRole: req.userRole });
+    });
+
   cambiarEstado = (req, res) =>
     this.execute(res, async () => {
       const { id } = req.params;

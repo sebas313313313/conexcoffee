@@ -7,6 +7,16 @@ class FincaController extends BaseController {
     super(service);
   }
 
+  getAll = (req, res) =>
+    this.execute(res, async () => {
+      return await this.service.getAll(req.query, { userId: req.userId, userRole: req.userRole });
+    });
+
+  create = (req, res) =>
+    this.execute(res, async () => {
+      return await this.service.create(req.body, { userId: req.userId, userRole: req.userRole });
+    }, 201);
+
   getByCaficultor = (req, res) =>
     this.execute(res, async () => {
       const { caficultorId } = req.params;
