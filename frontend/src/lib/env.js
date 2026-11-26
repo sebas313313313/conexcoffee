@@ -2,13 +2,13 @@
 // Configuración de entorno — ConexCoffee
 // ============================================
 // Punto único de lectura de variables VITE_*.
-// Conectado por defecto al Backend Real en http://localhost:5000/api
+// /api usa el proxy local o el servidor que publica el frontend.
 // ============================================
 
 export const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL ||
   import.meta.env.VITE_API_URL ||
-  'http://localhost:5000/api';
+  '/api';
 
 export const IS_DEMO_MODE = false;
 

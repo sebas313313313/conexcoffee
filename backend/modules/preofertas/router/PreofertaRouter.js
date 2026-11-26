@@ -13,6 +13,11 @@ router.get('/:id', controller.getById);
 // Gestión de preofertas
 router.post('/', checkAuth, controller.create);
 router.put('/:id', checkAuth, controller.update);
+router.patch('/:id/asignar-tecnico', checkAuth, checkRoles('EMPRESA_EXPORTADORA'), controller.asignarTecnico);
+router.patch('/:id/asignar-laboratorio', checkAuth, checkRoles('EMPRESA_EXPORTADORA'), controller.asignarLaboratorio);
+router.post('/:id/analisis-fisico', checkAuth, checkRoles('LABORATORIO'), controller.registrarAnalisis);
+router.post('/:id/asignar-catadores', checkAuth, checkRoles('LABORATORIO'), controller.asignarCatadores);
+router.post('/:id/decision', checkAuth, checkRoles('EMPRESA_EXPORTADORA'), controller.decidir);
 router.patch('/:id/estado', checkAuth, checkRoles('ADMINISTRADOR', 'EMPRESA_EXPORTADORA', 'ASISTENTE_TECNICO'), controller.cambiarEstado);
 router.delete('/:id', checkAuth, controller.delete);
 

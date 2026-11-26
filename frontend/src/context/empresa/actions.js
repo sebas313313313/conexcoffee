@@ -3,7 +3,7 @@ import { axiosClient, getErrorMessage } from '../../lib/axios';
 import { mapCaficultor, mapPreoferta, mapTecnico, mapLaboratorio, mapBroker, mapMuestraYAnalisisFisico, mapContenedor } from '../mappers';
 import { crearDetalleSensorial, vincularFichaMuestra } from '../muestras/detalle.js';
 
-export function createEmpresaActions(state, setters) {
+export function createEmpresaActions(state, setters, refetch) {
   const { caficultores, laboratorios, preofertas, fincas, lotes, variedades } = state;
   const { setBrokers, setCaficultores, setContenedores, setLaboratorios, setMuestras, setPreofertas, setOfertas, setOfertasLibres, setTecnicos } = setters;
 
@@ -178,6 +178,43 @@ export function createEmpresaActions(state, setters) {
     }
   };
 
+  const asignarTecnico = async (id, tecnicoId) => {
+    try {
+      const { data } = await axiosClient.patch(`/preofertas/${id}/asignar-tecnico`, {
+        asistente_tecnico_id: tecnicoId,
+      }, { strictResponse: true });
+      const tecnico = state.tecnicos.find((t) => t.id === data.asistente_tecnico_id);
+      setPreofertas((prev) => prev.map((p) => p.id === id ? {
+        ...p,
+        asistente_tecnico_id: data.asistente_tecnico_id,
+        tecnico_asignado: tecnico ? `${tecnico.primer_nombre} ${tecnico.primer_apellido}` : null,
+        estado: data.estado === 'PENDIENTE_EVALUACION_LAB' ? 'En evaluación de laboratorio' : 'Asignada',
+        rawEstado: data.estado,
+      } : p));
+      toast.success('Preoferta asignada al asistente técnico');
+      await refetch?.();
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+      throw err;
+    }
+  };
+
+  const asignarLaboratorio = async (id, laboratorioId) => {
+    try {
+      await axiosClient.patch(`/preofertas/${id}/asignar-laboratorio`, { laboratorio_id: laboratorioId }, { strictResponse: true });
+      await refetch?.();
+      toast.success('Preoferta asignada al laboratorio para análisis físico');
+    } catch (err) { toast.error(getErrorMessage(err)); throw err; }
+  };
+
+  const decidirCompra = async (id, decision, motivo) => {
+    try {
+      await axiosClient.post(`/preofertas/${id}/decision`, { decision, motivo }, { strictResponse: true });
+      await refetch?.();
+      toast.success(decision === 'COMPRAR' ? 'Compra de preoferta confirmada' : 'Decisión de no comprar registrada');
+    } catch (err) { toast.error(getErrorMessage(err)); throw err; }
+  };
+
   const updatePreoferta = async (id, payload) => {
     try {
       const { data } = await axiosClient.put(`/preofertas/${id}`, payload);
@@ -237,5 +274,5 @@ export function createEmpresaActions(state, setters) {
     }
   };
 
-  return { createBroker, updateBroker, createCaficultor, updateCaficultor, createContenedor, updateContenedor, createLaboratorio, updateLaboratorio, createMuestra, updateMuestra, createPreoferta, updatePreoferta, createOferta, updateOferta, updateOfertaLibre, createTecnico, updateTecnico };
+  return { asignarLaboratorio, decidirCompra, asignarTecnico, createBroker, updateBroker, createCaficultor, updateCaficultor, createContenedor, updateContenedor, createLaboratorio, updateLaboratorio, createMuestra, updateMuestra, createPreoferta, updatePreoferta, createOferta, updateOferta, updateOfertaLibre, createTecnico, updateTecnico };
 }

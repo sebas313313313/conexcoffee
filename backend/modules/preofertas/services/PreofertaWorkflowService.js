@@ -1,0 +1,222 @@
+import { randomUUID } from 'node:crypto';
+import { Op } from 'sequelize';
+import { sequelize } from '../../../config/database.js';
+import { DomainError } from '../../../utils/DomainError.js';
+import { ERROR_CATALOG } from '../../../utils/errorCatalog.js';
+import Preoferta from '../Preoferta.js';
+import EvaluacionFisica from '../../evaluaciones_fisicas/EvaluacionFisica.js';
+import SesionCatacion from '../../sesiones_catacion/SesionCatacion.js';
+import AsignacionSesionCatacion from '../../sesiones_catacion/AsignacionSesionCatacion.js';
+import HojaCatacionCva from '../../hojas_catacion_cva/HojaCatacionCva.js';
+import { physicalDetails } from '../../evaluaciones_fisicas/physicalDetails.js';
+import { validateGroupedDetail } from '../../hojas_catacion_cva/groupedDetail.js';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const invalid = (message) => new DomainError(ERROR_CATALOG.VALIDATION_ERROR.code, message, null, 422);
+const forbidden = () => new DomainError(ERROR_CATALOG.ROLE_UNAUTHORIZED.code, 'No tienes acceso a esta preoferta', null, 403);
+const OPEN = ['EN_INSPECCION_CAMPO', 'PENDIENTE_EVALUACION_LAB'];
+
+export function describeFlow(row) {
+  const total = Number(row.catadores_total || 0);
+  const completed = Number(row.catadores_completados || 0);
+  let estadoFlujo = 'Pendiente de asignar AT';
+  if (row.asistente_tecnico_id) estadoFlujo = 'AT asignado · Pendiente de laboratorio';
+  if (row.laboratorio_asignado_id) estadoFlujo = 'Laboratorio asignado · Pendiente de análisis físico';
+  if (row.evaluacion_fisica_id) estadoFlujo = 'Análisis físico registrado · Pendiente de catadores';
+  if (total > 0) estadoFlujo = `En catación · ${completed}/${total} resultados`;
+  const ready = Boolean(row.evaluacion_fisica_id && total > 0 && completed === total);
+  if (ready) estadoFlujo = 'Resultados completos · Pendiente de decisión de empresa';
+  const closed = { CONTRATADA: 'Comprada', RECHAZADA_CALIDAD: 'No comprada',
+    CANCELADA: 'Cancelada', EXPIRADA: 'Expirada', OFERTA_LIBRE: 'Oferta libre', EN_NEGOCIACION: 'En negociación' };
+  if (closed[row.estado]) estadoFlujo = closed[row.estado];
+  return { ...row, estado_flujo: estadoFlujo,
+    puede_asignar_laboratorio: OPEN.includes(row.estado) && Boolean(row.asistente_tecnico_id) && !row.evaluacion_fisica_id,
+    puede_decidir: ready && OPEN.includes(row.estado),
+    catadores_total: total, catadores_completados: completed };
+}
+
+export default class PreofertaWorkflowService {
+  async snapshots(ids, transaction) {
+    if (!ids.length) return [];
+    const [rows] = await sequelize.query(`
+      SELECT p.id, p.estado, p.asistente_tecnico_id, p.laboratorio_asignado_id,
+        l.nombre_laboratorio AS laboratorio_asignado, ef.id AS evaluacion_fisica_id,
+        ef.es_conforme AS analisis_fisico_conforme, s.id AS sesion_catacion_id,
+        COUNT(DISTINCT a.catador_id)::int AS catadores_total,
+        COALESCE(ARRAY_AGG(DISTINCT a.catador_id) FILTER (WHERE a.catador_id IS NOT NULL), ARRAY[]::uuid[]) AS catador_ids,
+        COUNT(DISTINCT a.catador_id) FILTER (WHERE h.puntuacion_catador_individual IS NOT NULL)::int AS catadores_completados,
+        AVG(h.puntuacion_catador_individual) AS resultado_catacion,
+        STRING_AGG(DISTINCT h.conclusion_catador, E'\\n') AS conclusiones_catacion
+      FROM cosechas.preofertas p
+      LEFT JOIN personas.laboratorios l ON l.id = p.laboratorio_asignado_id
+      LEFT JOIN LATERAL (
+        SELECT e.* FROM calidad.evaluaciones_fisicas e WHERE e.preoferta_id = p.id
+          AND e.etapa = 'FASE_1_FINCA_MUESTRA'
+          AND (p.laboratorio_asignado_id IS NULL OR e.laboratorio_id = p.laboratorio_asignado_id)
+        ORDER BY e.fecha_creacion DESC, e.id DESC LIMIT 1
+      ) ef ON true
+      LEFT JOIN LATERAL (
+        SELECT sc.id FROM calidad.sesiones_catacion sc WHERE sc.evaluacion_fisica_id = ef.id
+        ORDER BY sc.fecha_sesion DESC, sc.id DESC LIMIT 1
+      ) s ON true
+      LEFT JOIN calidad.asignaciones_sesiones_catacion a ON a.sesion_id = s.id
+      LEFT JOIN calidad.hojas_catacion_cva h ON h.sesion_id = s.id AND h.catador_id = a.catador_id
+      WHERE p.id IN (:ids)
+      GROUP BY p.id, l.nombre_laboratorio, ef.id, ef.es_conforme, s.id`,
+    { replacements: { ids }, transaction });
+    return rows.map(describeFlow);
+  }
+
+  async empresaDe(actor, transaction) {
+    if (actor?.userRole !== 'EMPRESA_EXPORTADORA') throw forbidden();
+    const [rows] = await sequelize.query(
+      'SELECT id FROM personas.empresas_exportadoras WHERE usuario_id = :uid LIMIT 1',
+      { replacements: { uid: actor.userId }, transaction });
+    if (!rows[0]) throw forbidden();
+    return rows[0].id;
+  }
+
+  async deEmpresa(id, actor, transaction) {
+    const empresaId = await this.empresaDe(actor, transaction);
+    const pre = await Preoferta.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
+    if (!pre) throw invalid('La preoferta no existe');
+    if (pre.empresa_aliada_asignada_id) {
+      if (pre.empresa_aliada_asignada_id !== empresaId) throw forbidden();
+    } else {
+      const [rows] = await sequelize.query(
+        'SELECT id FROM personas.caficultores WHERE id = :id AND empresa_exportadora_id = :empresaId',
+        { replacements: { id: pre.caficultor_id, empresaId }, transaction });
+      if (!rows.length) throw forbidden();
+    }
+    return { pre, empresaId };
+  }
+
+  async deLaboratorio(id, actor, transaction) {
+    if (actor?.userRole !== 'LABORATORIO') throw forbidden();
+    const pre = await Preoferta.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
+    const [rows] = await sequelize.query(
+      'SELECT id, empresa_id FROM personas.laboratorios WHERE usuario_id = :uid AND activo = true LIMIT 1',
+      { replacements: { uid: actor.userId }, transaction });
+    const lab = rows[0];
+    if (!pre || !lab || pre.laboratorio_asignado_id !== lab.id) throw forbidden();
+    if (!OPEN.includes(pre.estado)) throw invalid('La preoferta ya no está en evaluación');
+    return { pre, lab };
+  }
+
+  async asignarLaboratorio(id, laboratorioId, actor) {
+    if (!UUID.test(String(laboratorioId))) throw invalid('Selecciona un laboratorio válido');
+    return sequelize.transaction(async (transaction) => {
+      const { pre, empresaId } = await this.deEmpresa(id, actor, transaction);
+      const [flow] = await this.snapshots([id], transaction);
+      if (!flow.puede_asignar_laboratorio) throw invalid('Asigna primero el AT. El laboratorio puede cambiarse hasta registrar el análisis físico');
+      const [labs] = await sequelize.query(
+        'SELECT id FROM personas.laboratorios WHERE id = :laboratorioId AND empresa_id = :empresaId AND activo = true',
+        { replacements: { laboratorioId, empresaId }, transaction });
+      if (!labs.length) throw invalid('Selecciona un laboratorio activo de tu empresa');
+      await pre.update({ laboratorio_asignado_id: laboratorioId, estado: 'PENDIENTE_EVALUACION_LAB' }, { transaction });
+      return pre;
+    });
+  }
+
+  async registrarAnalisis(id, input, actor) {
+    const detail = physicalDetails(input);
+    const fields = { peso_muestra_analizada_gramos: 9999.99, humedad_porcentaje: 100,
+      densidad_g_l: 9999.99, actividad_agua_aw: 1, factor_rendimiento: 999.99 };
+    for (const [field, max] of Object.entries(fields)) {
+      if (input?.[field] === '' || !Number.isFinite(Number(input?.[field])) || Number(input[field]) <= 0 || Number(input[field]) > max) {
+        throw invalid('Completa los valores medidos del análisis físico');
+      }
+    }
+    if (!String(input?.analista_nombre || '').trim() || typeof input.es_conforme !== 'boolean') throw invalid('Indica el analista y el resultado físico');
+    for (const field of ['defectos_primer_grupo', 'defectos_segundo_grupo']) {
+      if (!Number.isInteger(Number(input[field] ?? 0)) || Number(input[field] ?? 0) < 0) throw invalid('El conteo de defectos debe ser un entero positivo o cero');
+    }
+    return sequelize.transaction(async (transaction) => {
+      const { pre, lab } = await this.deLaboratorio(id, actor, transaction);
+      const [flow] = await this.snapshots([id], transaction);
+      if (flow.evaluacion_fisica_id) throw invalid('La preoferta ya tiene análisis físico registrado');
+      return EvaluacionFisica.create({
+        codigo_analisis: `FIS-${randomUUID().replace(/-/g, '').slice(0, 24)}`,
+        etapa: 'FASE_1_FINCA_MUESTRA', preoferta_id: pre.id, laboratorio_id: lab.id,
+        analista_nombre: input.analista_nombre.trim().slice(0, 100), fecha_analisis: new Date(),
+        ...Object.fromEntries(Object.keys(fields).map((field) => [field, Number(input[field])])),
+        defectos_primer_grupo: Number(input.defectos_primer_grupo ?? 0),
+        defectos_segundo_grupo: Number(input.defectos_segundo_grupo ?? 0), es_conforme: input.es_conforme,
+        ...detail,
+      }, { transaction });
+    });
+  }
+
+  async asignarCatadores(id, catadorIds, actor, evaluacionId = null) {
+    if (!Array.isArray(catadorIds) || !catadorIds.length || catadorIds.length > 20 ||
+      new Set(catadorIds).size !== catadorIds.length || catadorIds.some((cid) => !UUID.test(String(cid)))) {
+      throw invalid('Selecciona entre 1 y 20 catadores distintos');
+    }
+    return sequelize.transaction(async (transaction) => {
+      const { lab } = await this.deLaboratorio(id, actor, transaction);
+      const [flow] = await this.snapshots([id], transaction);
+      if (!flow.evaluacion_fisica_id) throw invalid('Registra primero el análisis físico');
+      if (evaluacionId && evaluacionId !== flow.evaluacion_fisica_id) {
+        throw invalid('El análisis seleccionado ya no es el vigente de esta preoferta. Actualiza el listado');
+      }
+      const [catadores] = await sequelize.query(
+        'SELECT id FROM personas.catadores WHERE id IN (:ids) AND laboratorio_id = :labId AND activo = true',
+        { replacements: { ids: catadorIds, labId: lab.id }, transaction });
+      if (catadores.length !== catadorIds.length) throw invalid('Los catadores deben estar activos y pertenecer al laboratorio');
+      let sesion = flow.sesion_catacion_id ? await SesionCatacion.findByPk(flow.sesion_catacion_id, { transaction }) : null;
+      if (!sesion) sesion = await SesionCatacion.create({
+        codigo_sesion: `CVA-${randomUUID().replace(/-/g, '').slice(0, 24)}`,
+        titulo: 'Catación de muestra de preoferta', objetivo: 'Evaluación sensorial para decisión de compra',
+        evaluacion_fisica_id: flow.evaluacion_fisica_id, empresa_creadora_id: lab.empresa_id,
+      }, { transaction });
+      for (const catador_id of catadorIds) {
+        await AsignacionSesionCatacion.findOrCreate({ where: { sesion_id: sesion.id, catador_id }, transaction });
+      }
+      return sesion;
+    });
+  }
+
+  async registrarCatacion(sesionId, input, actor) {
+    if (actor?.userRole !== 'CATADOR') throw forbidden();
+    validateGroupedDetail(input?.detalle_evaluacion);
+    const score = Number(input?.puntuacion_catador);
+    if (input?.puntuacion_catador == null || input.puntuacion_catador === '' || !Number.isFinite(score) || score < 0 || score > 100) throw invalid('Indica un puntaje SCA entre 0 y 100');
+    return sequelize.transaction(async (transaction) => {
+      // Mismo orden de bloqueo que la asignación y la decisión: preoferta antes de sesión.
+      const reference = await SesionCatacion.findByPk(sesionId, { transaction });
+      if (!reference) throw invalid('La sesión no existe');
+      const physical = await EvaluacionFisica.findByPk(reference.evaluacion_fisica_id, { transaction });
+      const pre = physical && await Preoferta.findByPk(physical.preoferta_id, { transaction, lock: transaction.LOCK.UPDATE });
+      if (!pre || !OPEN.includes(pre.estado)) throw invalid('La preoferta ya no está en evaluación');
+      const sesion = await SesionCatacion.findByPk(sesionId, { transaction, lock: transaction.LOCK.UPDATE });
+      const [catadores] = await sequelize.query(
+        'SELECT id FROM personas.catadores WHERE usuario_id = :uid AND activo = true LIMIT 1',
+        { replacements: { uid: actor.userId }, transaction });
+      const catadorId = catadores[0]?.id;
+      const asignacion = catadorId && await AsignacionSesionCatacion.findOne({
+        where: { sesion_id: sesionId, catador_id: catadorId }, transaction });
+      if (!asignacion) throw forbidden();
+      const [hoja] = await HojaCatacionCva.findOrCreate({ where: { sesion_id: sesionId, catador_id: catadorId }, transaction });
+      await hoja.update({ puntuacion_catador_individual: score,
+        conclusion_catador: String(input.conclusion_catador || '').trim(),
+        detalle_evaluacion: input.detalle_evaluacion || null, fecha_catacion: new Date() }, { transaction });
+      await asignacion.update({ estado: 'COMPLETADA' }, { transaction });
+      const hojas = await HojaCatacionCva.findAll({ where: { sesion_id: sesionId,
+        puntuacion_catador_individual: { [Op.ne]: null } }, transaction });
+      const promedio = hojas.reduce((sum, h) => sum + Number(h.puntuacion_catador_individual), 0) / hojas.length;
+      await sesion.update({ puntuacion_sca_global: promedio }, { transaction });
+      return { ...sesion.toJSON(), estado: 'Completada', unido: true };
+    });
+  }
+
+  async decidir(id, input, actor) {
+    if (!['COMPRAR', 'NO_COMPRAR'].includes(input?.decision)) throw invalid('Selecciona comprar o no comprar');
+    return sequelize.transaction(async (transaction) => {
+      const { pre } = await this.deEmpresa(id, actor, transaction);
+      const [flow] = await this.snapshots([id], transaction);
+      if (!flow.puede_decidir) throw invalid('Espera los resultados de todos los catadores antes de decidir la compra');
+      return pre.update({ estado: input.decision === 'COMPRAR' ? 'CONTRATADA' : 'RECHAZADA_CALIDAD',
+        motivo_decision: String(input.motivo || '').trim() || null, fecha_decision: new Date() }, { transaction });
+    });
+  }
+}

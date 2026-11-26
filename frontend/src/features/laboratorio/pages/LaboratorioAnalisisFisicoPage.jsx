@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Card } from '@/components/ui';
-import { ModalBase } from '@/components/modals';
 import { useLaboratorio } from '@/hooks/useLaboratorio';
 import { getErrorMessage } from '@/lib/axios';
 import { FlaskConical, Eye, UserPlus, Calendar } from 'lucide-react';
@@ -20,7 +19,9 @@ import {
 export default function LaboratorioAnalisisFisicoPage() {
   const [searchParams] = useSearchParams();
   const tokenQr = searchParams.get('token');
-  const { cargarFlujoPrecinto, registrarAnalisisQr } = useLaboratorio();
+  const { cargarFlujoPrecinto, registrarAnalisisQr, preofertasAsignadas = [],
+    registrarAnalisisPreoferta, asignarCatadoresPreoferta } = useLaboratorio();
+  const [preofertaNueva, setPreofertaNueva] = useState(null);
   const query = useAnalisisFisicos();
   const analisisList = query.data ?? [];
   const actualizar = useActualizarAnalisisFisico();
@@ -32,11 +33,8 @@ export default function LaboratorioAnalisisFisicoPage() {
   const [analisisAsignar, setAnalisisAsignar] = useState(null);
   const [flujoQr, setFlujoQr] = useState(null);
   const [modalNuevo, setModalNuevo] = useState(false);
-  const [guardandoQr, setGuardandoQr] = useState(false);
   const [errorQr, setErrorQr] = useState('');
-  const [nuevo, setNuevo] = useState({ analista_nombre: '', peso_muestra_analizada_gramos: '',
-    humedad_porcentaje: '', densidad_g_l: '', actividad_agua_aw: '', factor_rendimiento: '',
-    defectos_primer_grupo: '0', defectos_segundo_grupo: '0', es_conforme: true });
+
 
   useEffect(() => {
     if (!tokenQr) return;
@@ -49,29 +47,23 @@ export default function LaboratorioAnalisisFisicoPage() {
     return () => { active = false; };
   }, [tokenQr, cargarFlujoPrecinto]);
 
-  const guardarNuevoQr = async (event) => {
-    event.preventDefault();
-    if (guardandoQr || !tokenQr) return;
-    setGuardandoQr(true);
-    setErrorQr('');
-    try {
-      await registrarAnalisisQr(tokenQr, nuevo);
+  const guardarNuevo = async (datos) => {
+    if (preofertaNueva) {
+      await registrarAnalisisPreoferta(preofertaNueva.id, datos);
+    } else if (tokenQr) {
+      await registrarAnalisisQr(tokenQr, datos);
       const flujo = await cargarFlujoPrecinto(tokenQr);
       setFlujoQr(flujo);
-      setModalNuevo(false);
-    } catch (err) { setErrorQr(getErrorMessage(err)); }
-    finally { setGuardandoQr(false); }
+    }
+  };
+  const cerrarNuevo = () => {
+    setModalNuevo(false);
+    setPreofertaNueva(null);
   };
 
   const handleUpdate = (actualizado) => actualizar.mutateAsync(actualizado);
 
-  const handleAsignar = (item, catadorNombre) => {
-    actualizar.mutate({
-      ...item,
-      catadorAsignado: catadorNombre,
-      estado: 'Catador Asignado',
-    });
-  };
+  const handleAsignar = (item, catadorIds) => asignarCatadoresPreoferta(item.preoferta_id, catadorIds, item.id);
 
   if (query.isLoading || query.isError) return <QueryState query={query} />;
 
@@ -103,6 +95,21 @@ export default function LaboratorioAnalisisFisicoPage() {
       )}
 
       {/* Tabla Principal */}
+      <Card>
+        <div className="flex items-center justify-between gap-3 mb-3">
+          <h2 className="font-semibold text-surface-900">Preofertas asignadas · Pendientes de análisis físico</h2>
+          <button type="button" onClick={() => query.refetch?.()} className="text-sm text-brand-terracota hover:underline">Actualizar</button>
+        </div>
+        {preofertasAsignadas.length === 0 && <p className="text-sm text-surface-500">No hay preofertas pendientes de análisis físico.</p>}
+        {preofertasAsignadas.map((pre) => <div key={pre.id} className="flex items-center justify-between gap-3 border-t border-surface-200 py-3">
+          <div><p className="font-mono font-semibold">{pre.codigo_preoferta}</p><p className="text-sm text-surface-600">{pre.estado_flujo}</p></div>
+          <button type="button" onClick={() => {
+            setPreofertaNueva(pre);
+            setErrorQr('');
+            setModalNuevo(true);
+          }} className="rounded-xl bg-brand-terracota px-4 py-2 text-sm font-semibold text-white">Realizar análisis físico</button>
+        </div>)}
+      </Card>
       <Card>
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
@@ -167,9 +174,10 @@ export default function LaboratorioAnalisisFisicoPage() {
                       <button
                         type="button"
                         onClick={() => setAnalisisAsignar(item)}
-                        title="Asignar un catador"
+                        disabled={!item.puedeAsignarCatadores}
+                        title={item.puedeAsignarCatadores ? 'Asignar catadores' : 'Este análisis no está disponible para asignar catadores en el flujo actual'}
                         aria-label="Asignar un catador"
-                        className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-primary-200 bg-primary-50 text-primary-700 hover:bg-primary-100 hover:border-primary-400 transition-colors shadow-2xs cursor-pointer"
+                        className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-primary-200 bg-primary-50 text-primary-700 hover:bg-primary-100 hover:border-primary-400 transition-colors shadow-2xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                       >
                         <UserPlus className="w-5 h-5" />
                       </button>
@@ -198,45 +206,23 @@ export default function LaboratorioAnalisisFisicoPage() {
       />
 
       <AsignarCatadorModal
+        key={analisisAsignar?.id || 'sin-analisis'}
         isOpen={!!analisisAsignar}
         onClose={() => setAnalisisAsignar(null)}
         analisis={analisisAsignar}
-        catadores={catadores}
+        catadores={catadores.filter((c) => c.activo && c.laboratorio_id === analisisAsignar?.laboratorio_id)}
         onAsignar={handleAsignar}
       />
-      <ModalBase isOpen={modalNuevo} onClose={() => { if (!guardandoQr) setModalNuevo(false); }} title="Análisis físico de la oferta" size="lg">
-        <form onSubmit={guardarNuevoQr} className="space-y-4">
-          <p className="text-sm text-surface-600">Oferta {flujoQr?.codigo_preoferta}. Registra los valores medidos de la muestra.</p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="text-sm font-semibold">Analista responsable *<input required maxLength={100} value={nuevo.analista_nombre} onChange={(e) => setNuevo({ ...nuevo, analista_nombre: e.target.value })} className="mt-1 block w-full rounded-xl border border-surface-200 px-3 py-2" /></label>
-            {[
-              ['peso_muestra_analizada_gramos', 'Peso de la muestra (g)', '0.01', '9999.99'],
-              ['humedad_porcentaje', 'Humedad (%)', '0.01', '100'],
-              ['densidad_g_l', 'Densidad (g/l)', '0.01', '9999.99'],
-              ['actividad_agua_aw', 'Actividad de agua (aW)', '0.001', '1'],
-              ['factor_rendimiento', 'Factor de rendimiento', '0.01', '999.99'],
-            ].map(([campo, etiqueta, paso, maximo]) => (
-              <label key={campo} className="text-sm font-semibold">{etiqueta} *
-                <input required type="number" min={paso} max={maximo} step={paso} value={nuevo[campo]}
-                  onChange={(e) => setNuevo({ ...nuevo, [campo]: e.target.value })}
-                  className="mt-1 block w-full rounded-xl border border-surface-200 px-3 py-2" />
-              </label>
-            ))}
-            <label className="text-sm font-semibold">Defectos grupo 1
-              <input type="number" min="0" step="1" value={nuevo.defectos_primer_grupo} onChange={(e) => setNuevo({ ...nuevo, defectos_primer_grupo: e.target.value })} className="mt-1 block w-full rounded-xl border border-surface-200 px-3 py-2" />
-            </label>
-            <label className="text-sm font-semibold">Defectos grupo 2
-              <input type="number" min="0" step="1" value={nuevo.defectos_segundo_grupo} onChange={(e) => setNuevo({ ...nuevo, defectos_segundo_grupo: e.target.value })} className="mt-1 block w-full rounded-xl border border-surface-200 px-3 py-2" />
-            </label>
-          </div>
-          <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={nuevo.es_conforme} onChange={(e) => setNuevo({ ...nuevo, es_conforme: e.target.checked })} />La muestra es conforme</label>
-          {errorQr && <p role="alert" className="text-sm text-danger-700">{errorQr}</p>}
-          <div className="flex justify-end gap-3 border-t border-surface-200 pt-4">
-            <button type="button" disabled={guardandoQr} onClick={() => setModalNuevo(false)} className="rounded-xl border border-surface-200 px-4 py-2 text-sm font-semibold">Cancelar</button>
-            <button type="submit" disabled={guardandoQr} className="rounded-xl bg-brand-terracota px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{guardandoQr ? 'Guardando...' : 'Registrar análisis'}</button>
-          </div>
-        </form>
-      </ModalBase>
+      <ActualizarAnalisisModal
+        isOpen={modalNuevo}
+        nuevo
+        analisis={{
+          codigo: preofertaNueva?.codigo_preoferta || flujoQr?.codigo_preoferta,
+          preoferta_id: preofertaNueva?.id || flujoQr?.preoferta_id,
+        }}
+        onClose={cerrarNuevo}
+        onSave={guardarNuevo}
+      />
     </div>
   );
 }

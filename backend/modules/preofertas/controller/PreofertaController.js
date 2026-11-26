@@ -1,10 +1,12 @@
 import BaseController from '../../baseController.js';
 import PreofertaRepository from '../repository/PreofertaRepository.js';
 import PreofertaService from '../services/PreofertaService.js';
+import PreofertaWorkflowService from '../services/PreofertaWorkflowService.js';
 
 class PreofertaController extends BaseController {
   constructor(service = new PreofertaService(new PreofertaRepository())) {
     super(service);
+    this.workflow = new PreofertaWorkflowService();
   }
 
   getAll = (req, res) =>
@@ -18,6 +20,19 @@ class PreofertaController extends BaseController {
       const { estado } = req.body;
       return await this.service.cambiarEstado(id, estado);
     });
+
+  asignarTecnico = (req, res) => this.execute(res, () =>
+    this.service.asignarTecnico(req.params.id, req.body.asistente_tecnico_id,
+      { userId: req.userId, userRole: req.userRole }));
+
+  asignarLaboratorio = (req, res) => this.execute(res, () => this.workflow.asignarLaboratorio(
+    req.params.id, req.body.laboratorio_id, { userId: req.userId, userRole: req.userRole }));
+  registrarAnalisis = (req, res) => this.execute(res, () => this.workflow.registrarAnalisis(
+    req.params.id, req.body, { userId: req.userId, userRole: req.userRole }), 201);
+  asignarCatadores = (req, res) => this.execute(res, () => this.workflow.asignarCatadores(
+    req.params.id, req.body.catador_ids, { userId: req.userId, userRole: req.userRole }, req.body.evaluacion_fisica_id));
+  decidir = (req, res) => this.execute(res, () => this.workflow.decidir(
+    req.params.id, req.body, { userId: req.userId, userRole: req.userRole }));
 }
 
 export default PreofertaController;

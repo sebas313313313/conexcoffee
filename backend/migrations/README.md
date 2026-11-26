@@ -1,5 +1,58 @@
 # Vinculación de caficultores con empresas en conex5
 
+Los archivos `.sql` son copias locales y están excluidos de Git. Para preparar otra
+base con los cambios de asignación y calidad, ejecutar desde `backend`, en este orden:
+
+```sh
+npm run db:migrate:preoferta-tecnico
+npm run db:migrate:flujo-preoferta
+npm run db:migrate:detalle-analisis-fisico
+```
+
+Estos tres scripts JavaScript contienen las migraciones y no necesitan los archivos
+`.sql` locales. No se ejecutan automáticamente al iniciar el servidor.
+
+## Catación por grupos
+
+El formulario evalúa cinco grupos de cinco tazas. Cada grupo conserva un conjunto de
+respuestas para las ocho fases sensoriales y su propia uniformidad y defectos.
+Se completa un grupo antes de avanzar al siguiente. El detalle se guarda en
+`hojas_catacion_cva.detalle_evaluacion` con `version: 2`, `estructura: "5_GRUPOS_DE_5_TAZAS"`
+y cinco entradas en `grupos`. Cada entrada incluye `cantidad_tazas: 5`, sus respuestas,
+fases confirmadas, uniformidad y puntuación. No se crean 25 formularios individuales.
+No requiere otra migración: utiliza el JSONB de la migración 006. Los detalles de
+versiones anteriores se conservan sin reinterpretar las tazas como grupos.
+
+## Formulario de análisis físico de tres fases
+
+Ejecutar `npm run db:migrate:detalle-analisis-fisico` y reiniciar el backend.
+`007_detalle_analisis_fisico.sql` conserva en JSONB los pesos de almendra, defectos
+y mallas del formulario completo. Los porcentajes siguen en sus columnas existentes.
+La creación desde una preoferta pendiente o un QR y la edición usan el mismo formulario.
+
+## Flujo preoferta → AT → laboratorio → catación → decisión
+
+Ejecutar `npm run db:migrate:flujo-preoferta` y reiniciar el backend. La migración
+`006_flujo_preoferta_calidad.sql` agrega laboratorio asignado, motivo/fecha de decisión
+y detalle JSON de las respuestas del catador; no inventa análisis ni resultados.
+En Empresa → Preofertas, después del AT se habilita “Asignar laboratorio”. El laboratorio
+recibe la preoferta en Análisis físico, registra las mediciones y asigna uno o varios
+catadores activos de su laboratorio. Cada catador guarda una hoja individual. Los estados
+del flujo se calculan a partir de las asignaciones y resultados persistidos; una puntuación
+global parcial no habilita la compra. Cuando todos terminan, la empresa puede comprar o
+no comprar la misma preoferta. Comprar la incorpora a Ofertas sin duplicarla.
+
+## Asignación de preofertas a asistentes técnicos
+
+Ejecutar `npm run db:migrate:preoferta-tecnico` (o `005_preoferta_tecnico.sql`)
+sobre la base configurada en el backend y reiniciar
+el servidor. Agrega la referencia persistente al AT y su índice sin modificar las
+preofertas existentes. Las asignaciones anteriores enviaban únicamente un nombre que
+no se guardaba: hay que asignarlas de nuevo. La empresa asigna mediante
+`PATCH /api/preofertas/:id/asignar-tecnico` con `asistente_tecnico_id`; el backend
+valida que la preoferta y el AT activo pertenezcan a la empresa de la sesión.
+El panel del AT muestra las preofertas asignadas pendientes de inspección.
+
 El contrato de creación y edición es `empresa_exportadora_id: UUID | null`.
 Se presupone una empresa por caficultor y varios caficultores por empresa.
 `null` conserva la opción "Sin asignar". Para varias empresas simultáneas por

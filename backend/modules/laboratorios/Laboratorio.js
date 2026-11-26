@@ -51,6 +51,14 @@ class LaboratorioService extends BaseService {
     return rows?.[0]?.id || null;
   }
 
+  async getAll(query = {}, actor = null) {
+    if (actor?.userRole !== 'EMPRESA_EXPORTADORA') return super.getAll(query);
+    const [rows] = await sequelize.query('SELECT id FROM personas.empresas_exportadoras WHERE usuario_id = :uid LIMIT 1',
+      { replacements: { uid: actor.userId } });
+    if (!rows[0]) return { data: [], meta: { page: 1, limit: 20, totalRecords: 0, totalPages: 0 } };
+    return super.getAll({ ...query, empresa_id: rows[0].id });
+  }
+
   normalize(data = {}, isCreate = false) {
     const nombre_laboratorio = data.nombre_laboratorio || data.nombre || (isCreate ? 'Laboratorio de Calidad' : undefined);
     const nit = data.nit || (isCreate ? `NIT-LAB-${Date.now()}` : undefined);
@@ -88,6 +96,8 @@ class LaboratorioController extends BaseController {
   constructor(service = new LaboratorioService()) {
     super(service);
   }
+  getAll = (req, res) => this.execute(res, () => this.service.getAll(req.query,
+    { userId: req.userId, userRole: req.userRole }));
 }
 
 export const LaboratorioRouter = Router();

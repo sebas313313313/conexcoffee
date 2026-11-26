@@ -17,6 +17,9 @@ class CatadorController extends BaseController {
     this.execute(res, async () => {
       return await this.service.getByUsuarioId(req.user.id);
     });
+
+  getAll = (req, res) => this.execute(res, () => this.service.getAll(req.query,
+    { userId: req.userId, userRole: req.userRole }));
 }
 
 export default CatadorController;

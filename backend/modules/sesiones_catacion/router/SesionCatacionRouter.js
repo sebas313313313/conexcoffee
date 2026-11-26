@@ -15,6 +15,7 @@ router.get('/:id', checkAuth, controller.getById);
 router.get('/:id/detalles', checkAuth, controller.getWithDetails);
 
 router.post('/', checkAuth, checkRoles('ADMINISTRADOR', 'CATADOR', 'LABORATORIO', 'EMPRESA_EXPORTADORA'), controller.create);
+router.post('/:id/resultado', checkAuth, checkRoles('CATADOR'), controller.registrarResultado);
 router.put('/:id', checkAuth, checkRoles('ADMINISTRADOR', 'CATADOR', 'LABORATORIO'), controller.update);
 router.delete('/:id', checkAuth, checkRoles('ADMINISTRADOR'), controller.delete);
 

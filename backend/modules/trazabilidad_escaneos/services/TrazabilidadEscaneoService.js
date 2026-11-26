@@ -4,6 +4,7 @@ import { ERROR_CATALOG } from '../../../utils/errorCatalog.js';
 import { sequelize } from '../../../config/database.js';
 import { randomUUID } from 'node:crypto';
 import EvaluacionFisica from '../../evaluaciones_fisicas/EvaluacionFisica.js';
+import { physicalDetails } from '../../evaluaciones_fisicas/physicalDetails.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const notFound = () => new DomainError(ERROR_CATALOG.NOT_FOUND.code, 'Precinto no disponible', null, 404);
@@ -69,6 +70,7 @@ class TrazabilidadEscaneoService extends BaseService {
   }
 
   async registrarAnalisisDesdeQr(token, usuario, input) {
+    const detail = physicalDetails(input);
     if (usuario.rol_principal !== 'LABORATORIO') throw notFound();
     const flujo = await this.obtenerFlujo(token, usuario);
     if (flujo.analisis) throw invalid('Esta oferta ya tiene un análisis físico de tu laboratorio');
@@ -103,6 +105,7 @@ class TrazabilidadEscaneoService extends BaseService {
       es_conforme: input.es_conforme,
       defectos_primer_grupo: defectosUno,
       defectos_segundo_grupo: defectosDos,
+      ...detail,
     });
   }
 

@@ -13,9 +13,14 @@ export function createCatadorActions(state, setters) {
       return;
     }
     try {
-      const { data } = await axiosClient.put(`/sesiones-catacion/${id}`, payload, {
-        strictResponse: payload.estado === 'Completada',
-      });
+      const response = payload.estado === 'Completada'
+        ? await axiosClient.post(`/sesiones-catacion/${id}/resultado`, {
+          puntuacion_catador: payload.puntuacionTotal,
+          conclusion_catador: payload.conclusion_catador,
+          detalle_evaluacion: payload.detalle_evaluacion,
+        }, { strictResponse: true })
+        : await axiosClient.put(`/sesiones-catacion/${id}`, payload, { strictResponse: true });
+      const { data } = response;
       setEvaluaciones((prev) =>
         prev.map((ev) =>
           ev.id === id

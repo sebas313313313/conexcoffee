@@ -208,9 +208,18 @@ export function mapPreoferta(
     estadoLibre = 'Aceptada';
   } else if (raw.estado === 'EN_INSPECCION_CAMPO' || raw.estado === 'Asignada') {
     estadoEmpresa = 'Asignada';
+  } else if (raw.estado === 'PENDIENTE_EVALUACION_LAB') {
+    estadoEmpresa = 'En evaluación de laboratorio';
+  } else if (raw.estado === 'OFERTA_LIBRE') {
+    estadoEmpresa = 'Oferta libre';
+  } else if (raw.estado === 'EXPIRADA') {
+    estadoEmpresa = 'Expirada';
+  } else if (raw.estado === 'CANCELADA') {
+    estadoEmpresa = 'Cancelada';
   } else if (raw.estado === 'RECHAZADA_CALIDAD' || raw.estado === 'Rechazada') {
     estadoEmpresa = 'Rechazada';
   } else if (raw.estado === 'EN_NEGOCIACION' || raw.estado === 'Reservada') {
+    estadoEmpresa = 'En negociación';
     estadoLibre = 'Reservada';
     estadoOferta = 'En Negociación';
   }
@@ -284,6 +293,10 @@ export function mapPreoferta(
     empresa_cedente: 'Improcafé Colombia S.A.S.',
     empresa: 'Improcafé Colombia S.A.S.',
     tecnico_asignado: raw.tecnico_asignado || null,
+    puedeAsignarTecnico: ['OFERTA_DIRECTA_ASIGNADA', 'EN_INSPECCION_CAMPO', 'PENDIENTE_EVALUACION_LAB'].includes(raw.estado),
+    estadoFlujo: raw.estado_flujo || estadoEmpresa,
+    puedeAsignarLaboratorio: Boolean(raw.puede_asignar_laboratorio),
+    puedeDecidir: Boolean(raw.puede_decidir),
     contenedor_asignado: raw.contenedor_asignado || null,
     dias_reserva: raw.dias_reserva ?? 0,
     estado: estadoCaficultor,
@@ -358,6 +371,7 @@ export function mapCatador(raw = {}, { laboratorios = [], usuarios = [], hojas =
     email,
     correo: email,
     certificadoQ: cert,
+    activo: raw.activo !== false,
     certificacion: cert,
     codigo_certificado_q_grader: cert,
     laboratorio: lab?.nombre_laboratorio || lab?.nombre || raw.laboratorio || 'Laboratorio Tecnicafé',
@@ -568,7 +582,7 @@ export function mapMuestraFisica(
   const variedadNombre = variedadObj?.nombre || pre.variedad || 'Geisha';
   const labNombre = lab?.nombre_laboratorio || lab?.nombre || raw.laboratorio || 'Laboratorio de Calidad Tecnicafé';
   const fechaStr = raw.fecha_analisis ? String(raw.fecha_analisis).slice(0, 10) : '2026-10-20';
-  const puntajeSca = sesion ? Number(sesion.puntuacion_sca_global || 88.5) : null;
+  const puntajeSca = sesion?.puntuacion_sca_global == null ? null : Number(sesion.puntuacion_sca_global);
 
   return {
     ...raw,
@@ -583,6 +597,7 @@ export function mapMuestraFisica(
     pesoNum,
     peso_g: pesoNum,
     pesoMuestra: `${pesoNum} g`,
+    detalleAnalisisFisico: raw.detalle_analisis_fisico || raw.detalleAnalisisFisico || {},
     humedad: `${humedadNum}%`,
     humedadNum,
     merma: `${(100 - factorNum).toFixed(1)}%`,
@@ -600,7 +615,7 @@ export function mapMuestraFisica(
     proceso: pre.proceso || 'Natural',
     laboratorio: labNombre,
     puntaje_sca: puntajeSca,
-    puntajeSca: puntajeSca || 88.5,
+    puntajeSca,
     tituloPerfil: sesion?.titulo || `Perfil Sensorial ${variedadNombre}`,
     perfilSensorial: 'Notas florales de jazmín, miel de azahar y acidez málica brillante.',
     catador: 'Ana María López Q-Grader',
@@ -639,9 +654,9 @@ export function mapMuestraFisica(
 
 export function mapSesionSensorial(
   raw = {},
-  { evalFisicas = [], preofertas = [], fincas = [], caficultores = [], variedades = [], hojas = [], catadores = [] } = {}
+  { evalFisicas = [], evaluacionesFisicas = evalFisicas, preofertas = [], fincas = [], caficultores = [], variedades = [], hojas = [], catadores = [] } = {}
 ) {
-  const ef = evalFisicas.find((e) => e.id === raw.evaluacion_fisica_id) || evalFisicas[0] || {};
+  const ef = evaluacionesFisicas.find((e) => e.id === raw.evaluacion_fisica_id) || {};
   const pre = preofertas.find((p) => p.id === ef.preoferta_id) || preofertas[0] || {};
   const finca = fincas.find((f) => f.id === pre.finca_id) || fincas[0] || {};
   const caf = caficultores.find((c) => c.id === pre.caficultor_id) || caficultores[0] || {};
@@ -658,7 +673,8 @@ export function mapSesionSensorial(
     'Pedro Nel García';
   const catadorNombre =
     `${catadorObj.nombres || 'Ana María'} ${catadorObj.apellidos || 'López Q-Grader'}`.trim();
-  const puntaje = Number(raw.puntuacion_sca_global ?? 87.5);
+  const valorPuntaje = Object.hasOwn(raw, 'mi_puntuacion') ? raw.mi_puntuacion : raw.puntuacion_sca_global;
+  const puntaje = valorPuntaje == null ? null : Number(valorPuntaje);
   const conclusion =
     misHojas[0]?.conclusion_catador ||
     raw.objetivo ||
@@ -688,8 +704,8 @@ export function mapSesionSensorial(
     puntajeSca: puntaje,
     puntajeTotal: puntaje,
     puntajeFinal: puntaje,
-    puntuacionTotal: puntaje.toFixed(2),
-    puntaje: `${puntaje.toFixed(2)} pts`,
+    puntuacionTotal: puntaje == null ? null : puntaje.toFixed(2),
+    puntaje: puntaje == null ? 'Pendiente' : `${puntaje.toFixed(2)} pts`,
     perfilSensorialCatador: conclusion,
     perfilSensorial: conclusion,
     notas: conclusion,
@@ -707,8 +723,8 @@ export function mapSesionSensorial(
     cupoMaximo: 5,
     unido: raw.unido ?? true,
     laboratorio: 'Laboratorio de Calidad Tecnicafé',
-    categoria: puntaje >= 85 ? 'Especial Excelente' : puntaje >= 80 ? 'Especial Muy Bueno' : 'Estándar',
-    estado: raw.aprobado_para_exportacion ? 'Certificado SCA' : (raw.estado || 'En Proceso'),
+    categoria: puntaje == null ? 'Pendiente' : puntaje >= 85 ? 'Especial Excelente' : puntaje >= 80 ? 'Especial Muy Bueno' : 'Estándar',
+    estado: raw.estado || (raw.aprobado_para_exportacion ? 'Certificado SCA' : 'En Proceso'),
     estadoHoja: raw.aprobado_para_exportacion ? 'Completada' : 'En Proceso',
     estadoEvaluacion: misHojas.length > 0 ? 'Completada' : 'Pendiente',
   };

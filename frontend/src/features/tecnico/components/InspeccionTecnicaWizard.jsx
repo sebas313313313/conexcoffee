@@ -250,7 +250,7 @@ export default function InspeccionTecnicaWizard({
         observaciones_tecnicas: condiciones.observaciones_tecnicas,
       };
 
-      await axiosClient.post('/inspecciones-finca', payload);
+      await axiosClient.post('/inspecciones-campo', payload, { strictResponse: true });
 
       toast.success('¡Acta de inspección técnica en finca completada con éxito!');
       if (onCompletado) onCompletado();

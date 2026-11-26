@@ -1,6 +1,7 @@
 import BaseService from '../../baseService.js';
 import { DomainError } from '../../../utils/DomainError.js';
 import { ERROR_CATALOG } from '../../../utils/errorCatalog.js';
+import { sequelize } from '../../../config/database.js';
 
 class InspeccionFincaService extends BaseService {
   /**
@@ -25,6 +26,16 @@ class InspeccionFincaService extends BaseService {
     }
 
     return await super.create(data, options);
+  }
+
+  async getAll(query = {}, actor = null) {
+    if (actor?.userRole !== 'ASISTENTE_TECNICO') return super.getAll(query);
+    const [rows] = await sequelize.query(
+      'SELECT id FROM personas.asistentes_tecnicos WHERE usuario_id = :uid AND activo = true LIMIT 1',
+      { replacements: { uid: actor.userId } }
+    );
+    if (!rows[0]) return { data: [], meta: { page: 1, limit: 20, totalRecords: 0, totalPages: 0 } };
+    return super.getAll({ ...query, asistente_tecnico_id: rows[0].id });
   }
 
   async getByPreoferta(preofertaId) {

@@ -6,7 +6,7 @@ import InspeccionTecnicaWizard from './InspeccionTecnicaWizard';
 
 export default function VisitasTecnicasList() {
   const query = useVisitasTecnicas();
-  const visitas = query.data ?? [];
+  const visitas = (query.data ?? []).filter((v) => v.estado === 'Pendiente');
   const [visitaSeleccionada, setVisitaSeleccionada] = useState(null);
 
   if (query.isLoading || query.isError) {
@@ -15,6 +15,10 @@ export default function VisitasTecnicasList() {
 
   return (
     <div className="space-y-3">
+      <button type="button" onClick={() => query.refetch?.()}
+        className="text-sm font-medium text-brand-terracota hover:underline">
+        Actualizar asignaciones
+      </button>
       {visitas.length === 0 ? (
         <p className="text-sm text-surface-500 py-4 text-center">
           No hay visitas técnicas programadas por el momento.
@@ -27,7 +31,7 @@ export default function VisitasTecnicasList() {
           >
             <div>
               <span className="text-xs font-mono font-medium text-primary-600 bg-primary-50 px-2 py-0.5 rounded">
-                {v.id}
+                {v.codigo || v.id}
               </span>
               <h3 className="font-semibold text-surface-900 mt-1">{v.finca || 'Finca Asignada'}</h3>
               <p className="text-xs text-surface-500">
