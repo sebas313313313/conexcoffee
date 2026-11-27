@@ -6,6 +6,8 @@ import { empresaData } from './empresa/data';
 import { createEmpresaActions } from './empresa/actions';
 import { selectEmpresaSummary } from './empresa/summary';
 import { cargarVentasEmpresa } from './empresa/ventas';
+import { cargarTrillaEmpresa, leerBorradoresTrilla, guardarBorradorTrilla } from './empresa/trilla';
+import { crearTrillaDemo } from './empresa/trillaDemo';
 
 export const EmpresaContext = createContext(null);
 
@@ -16,6 +18,10 @@ export const EmpresaProvider = ({ children }) => {
   const precintosActions = useMemo(() => createEmpresaPrecintosActions(setters), [setters]);
   const value = useMemo(() => ({
     cargarVentasEmpresa,
+    cargarTrillaEmpresa,
+    crearTrillaDemo,
+    leerBorradoresTrilla,
+    guardarBorradorTrilla,
     ...precintosActions,
     listarOfertasExternas,
     invitarProductorExterno,

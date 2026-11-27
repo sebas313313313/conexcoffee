@@ -30,6 +30,7 @@ import {
   Newspaper,
   PackageCheck,
   Calendar,
+  Factory,
 } from 'lucide-react';
 
 // ============================================
@@ -71,6 +72,7 @@ const NAV_BY_ROLE = {
     { label: 'Caficultores', path: '/empresa/caficultores', icon: Leaf },
     { label: 'Contenedores', path: '/empresa/contenedores', icon: Package },
     { label: 'Ventas', path: '/empresa/ventas', icon: ShoppingCart },
+    { label: 'Trilla', path: '/empresa/trilla', icon: Factory },
     { label: 'Laboratorios', path: '/empresa/laboratorios', icon: FlaskConical },
     { label: 'Muestras', path: '/empresa/muestras', icon: Archive },
     { label: 'Técnicos', path: '/empresa/tecnicos', icon: UserCheck },
@@ -91,7 +93,7 @@ const NAV_BY_ROLE = {
   [ROLES.CAFICULTOR]: [
     { label: 'Bienvenida',  path: '/caficultor/dashboard',   icon: LayoutDashboard },
     { label: 'Mis Fincas',  path: '/caficultor/fincas',      icon: Coffee },
-    { label: 'Mis Lotes',   path: '/caficultor/lotes',        icon: Leaf },
+    { label: 'Mis lotes de café',   path: '/caficultor/lotes',        icon: Leaf },
     { label: 'Pre-Ofertas', path: '/caficultor/pre-ofertas',  icon: FileText },
     { label: 'Ofertas',     path: '/caficultor/ofertas',      icon: ShoppingCart },
     { label: 'Página Web',  path: '/',                        icon: Globe },

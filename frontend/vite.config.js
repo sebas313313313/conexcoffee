@@ -11,6 +11,8 @@ export default defineConfig(({ mode }) => {
       react(),
       tailwindcss(),
     ],
+    // Tailwind se procesa con el plugin de Vite, sin buscar configuración en carpetas superiores.
+    css: { postcss: {} },
     resolve: {
       alias: {
         '@': import.meta.dirname + '/src',

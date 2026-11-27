@@ -71,7 +71,7 @@ export default function CaficultorLotesPage() {
       <div className="bg-white rounded-2xl p-6 border border-stone-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold text-stone-900 tracking-tight">
-            Mis Lotes
+            Mis lotes de café
           </h1>
           <p className="text-xs sm:text-sm text-stone-500 mt-0.5">
             Gestión de parcelas y lotes agronómicos, variedades cultivadas y densidad de siembra.

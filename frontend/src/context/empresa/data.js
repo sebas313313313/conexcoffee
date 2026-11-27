@@ -127,6 +127,7 @@ export const empresaData = {
   routes: {
     '/empresa/configurar-oferta': ['rawCaficultores', 'rawContenedores', 'rawEvaluacionesFisicas', 'rawFincas', 'rawPreofertas', 'rawSesionesCatacion', 'rawVariedades'],
     '/empresa/ventas': [],
+    '/empresa/trilla': [],
     '/empresa/precintos': ['rawTecnicos', 'rawInspecciones'],
     '/empresa/brokers': ['rawBrokers'],
     '/empresa/caficultores': ['rawCaficultores', 'rawEmpresas', 'rawFincas', 'rawLotes'],
