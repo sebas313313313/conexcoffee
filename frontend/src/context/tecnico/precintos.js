@@ -33,5 +33,15 @@ export function createTecnicoPrecintosActions({ setPrecintos, setPrecintosMeta }
     } catch (error) { toast.error(getErrorMessage(error)); throw error; }
   };
 
-  return { cargarMisPrecintos, vincularSaco, cargarFlujoPrecinto, corregirVinculo };
+  const cargarSacosPreoferta = async (preofertaId) => {
+    if (!preofertaId) return [];
+    try {
+      const { data } = await axiosClient.get(`/sacos-cafe/preoferta/${preofertaId}`, { strictResponse: true });
+      return Array.isArray(data) ? data : [];
+    } catch {
+      return [];
+    }
+  };
+
+  return { cargarMisPrecintos, vincularSaco, cargarFlujoPrecinto, corregirVinculo, cargarSacosPreoferta };
 }

@@ -1,3 +1,4 @@
+import { Op } from 'sequelize';
 import BaseService from '../../baseService.js';
 import { sequelize } from '../../../config/database.js';
 
@@ -11,7 +12,47 @@ class FincaService extends BaseService {
     super(repository, 'Finca Cafetera');
   }
 
-  async resolveCaficultorId(data = {}) {
+  async getAll(queryParams = {}, actor = null) {
+    const { page, limit, sort, ...filters } = queryParams;
+    if (actor?.userRole === 'CAFICULTOR') {
+      const [rows] = await sequelize.query(
+        `SELECT id FROM personas.caficultores WHERE usuario_id = :uid LIMIT 1`,
+        { replacements: { uid: actor.userId } }
+      );
+      if (!rows?.[0]?.id) {
+        return { data: [], meta: { page: 1, limit: 20, totalRecords: 0, totalPages: 0 } };
+      }
+      filters.caficultor_id = rows[0].id;
+    } else if (actor?.userRole === 'EMPRESA_EXPORTADORA') {
+      const [rows] = await sequelize.query(
+        `SELECT c.id FROM personas.caficultores c
+         JOIN personas.empresas_exportadoras e ON e.id = c.empresa_exportadora_id
+         WHERE e.usuario_id = :uid`,
+        { replacements: { uid: actor.userId } }
+      );
+      const ids = rows.map((r) => r.id);
+      if (!ids.length) {
+        return { data: [], meta: { page: 1, limit: 20, totalRecords: 0, totalPages: 0 } };
+      }
+      filters.caficultor_id = { [Op.in]: ids };
+    }
+
+    const result = await this.repository.findAll({
+      page,
+      limit,
+      where: filters,
+    });
+    return { data: result.rows, meta: result.meta };
+  }
+
+  async resolveCaficultorId(data = {}, actor = null) {
+    if (actor?.userRole === 'CAFICULTOR') {
+      const [own] = await sequelize.query(
+        `SELECT id FROM personas.caficultores WHERE usuario_id = :uid LIMIT 1`,
+        { replacements: { uid: actor.userId } }
+      );
+      if (own?.[0]?.id) return own[0].id;
+    }
     if (data.caficultor_id && IS_UUID.test(data.caficultor_id)) return data.caficultor_id;
     if (data.caficultor) {
       const [byName] = await sequelize.query(
@@ -66,7 +107,7 @@ class FincaService extends BaseService {
   }
 
   async create(data, options = {}) {
-    const caficultor_id = await this.resolveCaficultorId(data);
+    const caficultor_id = await this.resolveCaficultorId(data, options);
     const payload = this.normalize({ ...data, caficultor_id }, true);
     return await super.create(payload, options);
   }

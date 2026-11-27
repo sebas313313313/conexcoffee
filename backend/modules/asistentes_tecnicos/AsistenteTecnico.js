@@ -50,6 +50,21 @@ class AsistenteTecnicoService extends BaseService {
     return rows?.[0]?.id || null;
   }
 
+  async getAll(query = {}, actor = null) {
+    if (actor?.userRole === 'EMPRESA_EXPORTADORA') {
+      const [rows] = await sequelize.query(
+        'SELECT id FROM personas.empresas_exportadoras WHERE usuario_id = :uid LIMIT 1',
+        { replacements: { uid: actor.userId } }
+      );
+      if (!rows[0]) return { data: [], meta: { page: 1, limit: 20, totalRecords: 0, totalPages: 0 } };
+      return super.getAll({ ...query, empresa_id: rows[0].id });
+    }
+    if (actor?.userRole === 'ASISTENTE_TECNICO') {
+      return super.getAll({ ...query, usuario_id: actor.userId });
+    }
+    return super.getAll(query);
+  }
+
   normalize(data = {}, isCreate = false) {
     const nombres =
       data.nombres ||
@@ -104,6 +119,9 @@ class AsistenteTecnicoController extends BaseController {
   constructor(service = new AsistenteTecnicoService()) {
     super(service);
   }
+
+  getAll = (req, res) => this.execute(res, () =>
+    this.service.getAll(req.query, { userId: req.userId, userRole: req.userRole }));
 }
 
 export const AsistenteTecnicoRouter = Router();

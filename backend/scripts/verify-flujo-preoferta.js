@@ -1,0 +1,100 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { sequelize } from '../config/database.js';
+import Preoferta from '../modules/preofertas/Preoferta.js';
+import PreofertaService from '../modules/preofertas/services/PreofertaService.js';
+import PreofertaRepository from '../modules/preofertas/repository/PreofertaRepository.js';
+import Workflow from '../modules/preofertas/services/PreofertaWorkflowService.js';
+import Hoja from '../modules/hojas_catacion_cva/HojaCatacionCva.js';
+import EvaluacionFisica from '../modules/evaluaciones_fisicas/EvaluacionFisica.js';
+import { createGroups, groupedDetail } from '../../frontend/src/features/catador/lib/groupedCupping.js';
+
+// Prueba contra PostgreSQL con perfiles existentes. Todos los registros de prueba
+// y decisiones se revierten: no modifica las preofertas reales.
+sequelize.options.logging = false;
+const originalTransaction = sequelize.transaction.bind(sequelize);
+let transaction;
+try {
+  transaction = await originalTransaction();
+  const [profiles] = await sequelize.query(`SELECT p.id AS original_id, e.id AS empresa_id, e.usuario_id AS empresa_usuario,
+    t.id AS tecnico_id, l.id AS laboratorio_id, l.usuario_id AS laboratorio_usuario
+    FROM cosechas.preofertas p JOIN personas.caficultores c ON c.id = p.caficultor_id
+    JOIN personas.empresas_exportadoras e ON e.id = COALESCE(p.empresa_aliada_asignada_id, c.empresa_exportadora_id)
+    JOIN personas.asistentes_tecnicos t ON t.empresa_id = e.id AND t.activo = true
+    JOIN personas.laboratorios l ON l.empresa_id = e.id AND l.activo = true
+    WHERE EXISTS (SELECT 1 FROM personas.catadores ca WHERE ca.laboratorio_id = l.id AND ca.activo = true)
+    LIMIT 1`, { transaction });
+  assert.ok(profiles.length, 'Se requiere una empresa con AT, laboratorio y catador activos para verificar el flujo');
+  const profile = profiles[0];
+  const [tasters] = await sequelize.query('SELECT id, usuario_id FROM personas.catadores WHERE laboratorio_id = :lab AND activo = true LIMIT 2',
+    { replacements: { lab: profile.laboratorio_id }, transaction });
+  sequelize.transaction = (options, callback) => {
+    if (typeof options === 'function') return options(transaction);
+    if (typeof callback === 'function') return callback(transaction);
+    return originalTransaction({ ...options, transaction });
+  };
+  const workflow = new Workflow();
+  const service = new PreofertaService(new PreofertaRepository());
+  const company = { userId: profile.empresa_usuario, userRole: 'EMPRESA_EXPORTADORA' };
+  const laboratory = { userId: profile.laboratorio_usuario, userRole: 'LABORATORIO' };
+  const original = await Preoferta.findByPk(profile.original_id, { transaction });
+  const base = original.toJSON();
+  delete base.id;
+  for (const decision of ['COMPRAR', 'NO_COMPRAR']) {
+    const pre = await Preoferta.create({ ...base, codigo_preoferta: `TEST-${randomUUID().slice(0, 12)}`,
+      empresa_aliada_asignada_id: profile.empresa_id, estado: 'OFERTA_DIRECTA_ASIGNADA',
+      asistente_tecnico_id: null, laboratorio_asignado_id: null, fecha_decision: null, motivo_decision: null }, { transaction });
+    await assert.rejects(workflow.asignarLaboratorio(pre.id, profile.laboratorio_id, company), (e) => e.statusCode === 422);
+    await service.asignarTecnico(pre.id, profile.tecnico_id, company);
+    assert.equal((await workflow.snapshots([pre.id], transaction))[0].puede_asignar_laboratorio, true);
+    await workflow.asignarLaboratorio(pre.id, profile.laboratorio_id, company);
+    assert.match((await workflow.snapshots([pre.id], transaction))[0].estado_flujo, /Laboratorio asignado/);
+    await assert.rejects(workflow.decidir(pre.id, { decision }, company), (e) => e.statusCode === 422);
+    await assert.rejects(workflow.registrarAnalisis(pre.id, {}, laboratory), (e) => e.statusCode === 422);
+    const analysis = await workflow.registrarAnalisis(pre.id, { analista_nombre: 'Verificación de flujo',
+      peso_muestra_analizada_gramos: 350, humedad_porcentaje: 10.8, densidad_g_l: 700,
+      actividad_agua_aw: 0.6, factor_rendimiento: 88, es_conforme: true,
+      malla_18_porcentaje: 60, malla_17_porcentaje: 40,
+      detalleAnalisisFisico: { peso_total: 1000, almendra: 280, almendra_sana: 270,
+        negro: 2.5, malla_18_g: 210, malla_17_g: 140 } }, laboratory);
+    assert.equal(analysis.preoferta_id, pre.id);
+    const reloaded = await EvaluacionFisica.findByPk(analysis.id, { transaction });
+    assert.equal(reloaded.detalle_analisis_fisico.almendra_sana, 270);
+    assert.equal(reloaded.detalle_analisis_fisico.negro, 2.5);
+    assert.equal(Number(reloaded.malla_18_porcentaje), 60);
+    assert.match((await workflow.snapshots([pre.id], transaction))[0].estado_flujo, /Pendiente de catadores/);
+    await assert.rejects(workflow.asignarCatadores(pre.id, tasters.map((t) => t.id), laboratory, randomUUID()), (e) => e.statusCode === 422);
+    const session = await workflow.asignarCatadores(pre.id, tasters.map((t) => t.id), laboratory, analysis.id);
+    assert.deepEqual((await workflow.snapshots([pre.id], transaction))[0].catador_ids.sort(), tasters.map((t) => t.id).sort());
+    // Repetir la asignación no crea otra sesión ni duplica participantes.
+    assert.equal((await workflow.asignarCatadores(pre.id, tasters.map((t) => t.id), laboratory)).id, session.id);
+    for (let index = 0; index < tasters.length; index++) {
+      const before = (await workflow.snapshots([pre.id], transaction))[0];
+      assert.equal(before.puede_decidir, false);
+      await assert.rejects(workflow.decidir(pre.id, { decision }, company), (e) => e.statusCode === 422);
+      const detail = groupedDetail(createGroups().map((g) => ({ ...g, confirmadas: [0, 1, 2, 3, 4, 5, 6, 7, 8] })), 'Resultado de prueba');
+      await workflow.registrarCatacion(session.id, { puntuacion_catador: 77.78,
+        conclusion_catador: 'Resultado de prueba', detalle_evaluacion: detail },
+      { userRole: 'CATADOR', userId: tasters[index].usuario_id });
+    }
+    const completed = (await workflow.snapshots([pre.id], transaction))[0];
+    assert.equal(completed.puede_decidir, true);
+    assert.equal(completed.catadores_completados, tasters.length);
+    const saved = await Hoja.findOne({ where: { sesion_id: session.id, catador_id: tasters[0].id }, transaction });
+    assert.equal(saved.detalle_evaluacion.grupos.length, 5);
+    assert.equal(saved.detalle_evaluacion.tazas_por_grupo, 5);
+    assert.equal(saved.detalle_evaluacion.grupos[0].cantidad_tazas, 5);
+    const result = await workflow.decidir(pre.id, { decision, motivo: 'Prueba transaccional' }, company);
+    assert.equal(result.id, pre.id);
+    assert.equal(result.estado, decision === 'COMPRAR' ? 'CONTRATADA' : 'RECHAZADA_CALIDAD');
+    await assert.rejects(workflow.decidir(pre.id, { decision }, company), (e) => e.statusCode === 422);
+  }
+  console.log(`OK: flujo AT → laboratorio → análisis físico → ${tasters.length} catador(es) → comprar/no comprar. Registros de prueba revertidos.`);
+} catch (error) {
+  console.error('Falló la verificación:', error.original?.code || error.code || error.name, error.message);
+  process.exitCode = 1;
+} finally {
+  if (transaction) await transaction.rollback();
+  sequelize.transaction = originalTransaction;
+  await sequelize.close();
+}

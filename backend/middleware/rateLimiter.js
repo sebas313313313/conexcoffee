@@ -43,7 +43,7 @@ export const sensitiveLimiter = rateLimit({
   skip: (req) => {
     const apiKey = req.headers['x-api-key'];
     const isApiKeyValid = Boolean(apiKey && process.env.VPS_API_KEY && apiKey.trim() === process.env.VPS_API_KEY.trim());
-    return process.env.DISABLE_RATE_LIMIT === 'true' || isApiKeyValid || Boolean(req.headers['x-bypass-limit']);
+    return process.env.NODE_ENV === 'development' || process.env.DISABLE_RATE_LIMIT === 'true' || isApiKeyValid || Boolean(req.headers['x-bypass-limit']);
   },
   handler: (req, res) => {
     res.status(429).json({

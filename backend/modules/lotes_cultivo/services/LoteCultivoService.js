@@ -1,3 +1,4 @@
+import { Op } from 'sequelize';
 import BaseService from '../../baseService.js';
 import { sequelize } from '../../../config/database.js';
 
@@ -9,6 +10,43 @@ class LoteCultivoService extends BaseService {
    */
   constructor(repository) {
     super(repository, 'Lote de Cultivo');
+  }
+
+  async getAll(queryParams = {}, actor = null) {
+    const { page, limit, sort, ...filters } = queryParams;
+    if (actor?.userRole === 'CAFICULTOR') {
+      const [rows] = await sequelize.query(
+        `SELECT f.id FROM agronomia.fincas f
+         JOIN personas.caficultores c ON c.id = f.caficultor_id
+         WHERE c.usuario_id = :uid`,
+        { replacements: { uid: actor.userId } }
+      );
+      const fincaIds = rows.map((r) => r.id);
+      if (!fincaIds.length) {
+        return { data: [], meta: { page: 1, limit: 20, totalRecords: 0, totalPages: 0 } };
+      }
+      filters.finca_id = { [Op.in]: fincaIds };
+    } else if (actor?.userRole === 'EMPRESA_EXPORTADORA') {
+      const [rows] = await sequelize.query(
+        `SELECT f.id FROM agronomia.fincas f
+         JOIN personas.caficultores c ON c.id = f.caficultor_id
+         JOIN personas.empresas_exportadoras e ON e.id = c.empresa_exportadora_id
+         WHERE e.usuario_id = :uid`,
+        { replacements: { uid: actor.userId } }
+      );
+      const fincaIds = rows.map((r) => r.id);
+      if (!fincaIds.length) {
+        return { data: [], meta: { page: 1, limit: 20, totalRecords: 0, totalPages: 0 } };
+      }
+      filters.finca_id = { [Op.in]: fincaIds };
+    }
+
+    const result = await this.repository.findAll({
+      page,
+      limit,
+      where: filters,
+    });
+    return { data: result.rows, meta: result.meta };
   }
 
   async resolveFincaId(data = {}) {

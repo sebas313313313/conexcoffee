@@ -72,7 +72,7 @@ export function crearDetalleSensorial(muestraId, sesiones, hojas) {
 }
 
 export function crearFichaMuestra(muestra, { preoferta, finca, caficultor, variedad, laboratorio, inspeccion } = {}) {
-  const detalle = muestra.detalleAnalisisFisico ?? {};
+  const detalle = muestra.detalle_analisis_fisico ?? muestra.detalleAnalisisFisico ?? {};
   const evidencias = Array.isArray(inspeccion?.fotos_evidencia) ? inspeccion.fotos_evidencia : [];
   const fotos = tiposFoto.map(([id, nombre, archivo]) => {
     const url = evidencias.find((foto) => normalizarTipo(foto?.tipo) === normalizarTipo(id))?.url;

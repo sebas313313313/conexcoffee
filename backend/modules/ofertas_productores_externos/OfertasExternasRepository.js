@@ -96,11 +96,64 @@ export default class OfertasExternasRepository {
       WHERE o.invitacion_hash = $hash AND o.invitacion_vence_en > now()`, { hash }, tx);
   }
 
-  async link(id, productorId, caficultorId, tx) {
+  async link(id, productorId, caficultorId, empresaId, tx) {
     await execute(`UPDATE ${productores} SET caficultor_id = $caficultorId WHERE id = $productorId`,
       { productorId, caficultorId }, tx);
-    await execute(`UPDATE ${ofertas} SET vinculada_en = now(), invitacion_hash = NULL,
-      invitacion_vence_en = NULL WHERE id = $id`, { id }, tx);
+    await execute(`UPDATE ${ofertas} SET empresa_id = COALESCE($empresaId, empresa_id), vinculada_en = now(), invitacion_hash = NULL,
+      invitacion_vence_en = NULL WHERE id = $id`, { id, empresaId: empresaId || null }, tx);
+  }
+
+  offerById(id, tx) {
+    return one(`SELECT id, productor_externo_id, publicada_en, vence_en, empresa_id, invitacion_vence_en, vinculada_en
+      FROM ${ofertas} WHERE id = $id FOR UPDATE`, { id }, tx);
+  }
+
+  listReleasedPreoffers(offset, tx) {
+    return select(`SELECT p.id, p.codigo_preoferta, v.nombre AS variedad, p.proceso, p.secado,
+        p.cantidad_kg, p.cantidad_cargas, p.precio_esperado_cop,
+        f.departamento, f.municipio, f.nombre_finca AS finca_nombre,
+        concat_ws(' ', c.nombres, c.apellidos) AS caficultor_nombre,
+        COALESCE(e.razon_social, 'Empresa aliada') AS empresa_origen,
+        p.empresa_aliada_asignada_id, p.fecha_expiracion_oferta_libre AS vence_en
+      FROM cosechas.preofertas p
+      JOIN agronomia.variedades_cafe v ON v.id = p.variedad_id
+      JOIN agronomia.fincas f ON f.id = p.finca_id
+      JOIN personas.caficultores c ON c.id = p.caficultor_id
+      LEFT JOIN personas.empresas_exportadoras e ON e.id = COALESCE(p.empresa_aliada_asignada_id, c.empresa_exportadora_id)
+      WHERE p.estado = 'OFERTA_LIBRE'
+        AND (p.fecha_expiracion_oferta_libre IS NULL OR p.fecha_expiracion_oferta_libre > now())
+      ORDER BY p.fecha_actualizacion DESC, p.id DESC
+      LIMIT 21 OFFSET $offset`, { offset }, tx);
+  }
+
+  releasePreoffer(preofertaId, empresaId, tx) {
+    return one(`UPDATE cosechas.preofertas p
+      SET estado = 'OFERTA_LIBRE',
+          tipo_modalidad = 'LIBRE',
+          empresa_aliada_asignada_id = COALESCE(p.empresa_aliada_asignada_id, $empresaId),
+          fecha_expiracion_oferta_libre = now() + (COALESCE(p.dias_vigencia_oferta_libre, 15) * interval '1 day'),
+          fecha_actualizacion = now()
+      FROM personas.caficultores c
+      WHERE p.id = $preofertaId
+        AND c.id = p.caficultor_id
+        AND (p.empresa_aliada_asignada_id = $empresaId OR (p.empresa_aliada_asignada_id IS NULL AND c.empresa_exportadora_id = $empresaId))
+        AND p.estado NOT IN ('OFERTA_LIBRE', 'CONTRATADA', 'CANCELADA', 'EXPIRADA')
+      RETURNING p.id, p.codigo_preoferta, p.estado, p.fecha_expiracion_oferta_libre`,
+      { preofertaId, empresaId }, tx);
+  }
+
+  takeReleasedPreoffer(preofertaId, empresaId, tx) {
+    return one(`UPDATE cosechas.preofertas p
+      SET empresa_aliada_asignada_id = $empresaId,
+          tipo_modalidad = 'DIRECTA',
+          estado = 'OFERTA_DIRECTA_ASIGNADA',
+          fecha_expiracion_oferta_libre = NULL,
+          fecha_actualizacion = now()
+      WHERE p.id = $preofertaId
+        AND p.estado = 'OFERTA_LIBRE'
+        AND (p.fecha_expiracion_oferta_libre IS NULL OR p.fecha_expiracion_oferta_libre > now())
+      RETURNING p.id, p.codigo_preoferta, p.estado, p.empresa_aliada_asignada_id`,
+      { preofertaId, empresaId }, tx);
   }
 
   nextExpired(excludedIds, tx) {

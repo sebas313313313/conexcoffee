@@ -31,6 +31,7 @@ HojaCatacionCva.init(
       type: DataTypes.TEXT,
       allowNull: true
     },
+    detalle_evaluacion: { type: DataTypes.JSONB, allowNull: true },
     firma_digital_catador: {
       type: DataTypes.STRING(255),
       allowNull: true

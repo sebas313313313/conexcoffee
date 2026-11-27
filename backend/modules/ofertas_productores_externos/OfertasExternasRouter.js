@@ -6,8 +6,11 @@ import { DomainError } from '../../utils/DomainError.js';
 import { ERROR_CATALOG } from '../../utils/errorCatalog.js';
 import OfertasExternasService from './OfertasExternasService.js';
 
+const isProduction = process.env.NODE_ENV === 'production';
 const text = (max) => Joi.string().trim().max(max).required();
-const captcha = Joi.string().max(2048).required();
+const captcha = isProduction
+  ? Joi.string().max(2048).required()
+  : Joi.string().max(2048).allow('', null).optional();
 const token = Joi.string().pattern(/^[a-f0-9]{64}$/).required();
 const tokenBody = Joi.object({ token });
 const submission = Joi.object({
@@ -29,12 +32,18 @@ const acceptance = Joi.object({
   genero: Joi.string().valid('Masculino', 'Femenino', 'Otro', 'Prefiero no responder').required(),
   contrasena: Joi.string().min(12).max(72, 'utf8').required(),
 });
+const directAcceptance = Joi.object({
+  tipo_documento: Joi.string().valid('CC', 'CE', 'NIT', 'PASAPORTE').default('CC'),
+  numero_documento: text(25).uppercase().pattern(/^[A-Z0-9-]+$/),
+  genero: Joi.string().valid('Masculino', 'Femenino', 'Otro', 'Prefiero no responder').default('Prefiero no responder'),
+  contrasena: Joi.string().min(8).max(72, 'utf8').required(),
+});
 
 function validate(schema, input) {
-  const { error, value } = schema.validate(input);
+  const { error, value } = schema.validate(input, { stripUnknown: true });
   if (error) {
     const field = error.details[0].path[0];
-    const message = field === 'contrasena' ? 'Usa una contraseña de al menos 12 caracteres y máximo 72 bytes.'
+    const message = field === 'contrasena' ? 'Usa una contraseña de al menos 8 caracteres y máximo 72 bytes.'
       : field === 'acepta_condiciones' || field === 'condiciones_version' ? 'Acepta las condiciones vigentes para publicar.'
         : `Revisa el campo ${field?.replaceAll('_', ' ') || 'solicitado'}.`;
     throw new DomainError(ERROR_CATALOG.VALIDATION_ERROR.code, message, field, 422);
@@ -88,9 +97,28 @@ router.get('/', ...companyOnly, handle(async (req, res) => {
   res.set('Cache-Control', 'no-store');
   reply(res, result.data, 200, result.meta);
 }));
+router.get('/liberadas', ...companyOnly, handle(async (req, res) => {
+  const { page } = validate(Joi.object({ page: Joi.number().integer().min(1).max(1000000).default(1) }), req.query);
+  const result = await ofertasExternasService.listLiberadas(req.userId, page);
+  res.set('Cache-Control', 'no-store');
+  reply(res, result.data, 200, result.meta);
+}));
+router.post('/liberadas/:id/liberar', ...companyOnly, handle(async (req, res) => {
+  const { id } = validate(Joi.object({ id: Joi.string().uuid().required() }), req.params);
+  reply(res, await ofertasExternasService.liberarPreoferta(req.userId, id));
+}));
+router.post('/liberadas/:id/aceptar', ...companyOnly, handle(async (req, res) => {
+  const { id } = validate(Joi.object({ id: Joi.string().uuid().required() }), req.params);
+  reply(res, await ofertasExternasService.aceptarLiberada(req.userId, id));
+}));
 router.post('/:id/invitar', ...companyOnly, handle(async (req, res) => {
   const { id } = validate(Joi.object({ id: Joi.string().uuid().required() }), req.params);
   reply(res, await ofertasExternasService.invite(req.userId, id), 201);
+}));
+router.post('/:id/aceptar', ...companyOnly, handle(async (req, res) => {
+  const { id } = validate(Joi.object({ id: Joi.string().uuid().required() }), req.params);
+  const body = validate(directAcceptance, req.body);
+  reply(res, await ofertasExternasService.acceptDirect(req.userId, id, body), 201);
 }));
 
 export default router;

@@ -5,8 +5,8 @@ import checkAuth from '../../../middleware/checkAuth.js';
 const router = Router();
 const controller = new FincaController();
 
-// Rutas públicas / informativas de trazabilidad
-router.get('/', controller.getAll);
+// Rutas de consulta (filtradas por sesión para caficultor/empresa)
+router.get('/', checkAuth, controller.getAll);
 router.get('/:id', controller.getById);
 router.get('/caficultor/:caficultorId', controller.getByCaficultor);
 

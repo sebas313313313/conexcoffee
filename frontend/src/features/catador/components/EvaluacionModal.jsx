@@ -10,6 +10,7 @@ import TazasSelector from './TazasSelector';
 import DescriptoresSelector from './DescriptoresSelector';
 import RoastLevelBar from './RoastLevelBar';
 import { SegmentedProgress } from '@/components/ui';
+import { createGroups, groupComplete, updateGroup, confirmGroupPhase, groupScore, groupedDetail } from '../lib/groupedCupping';
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
@@ -98,42 +99,15 @@ function NoteField({ value, onChange, placeholder = 'Añadir nota...' }) {
 
 // ─── Componente principal ──────────────────────────────────────────────────────
 const FASES = ["Evaluación descriptiva","Evaluación afectiva","Sabor y Sabor Residual (descriptiva)","Sabor y Sabor Residual (afectiva)","Acidez","Dulzor","Sensación en Boca","Impresión Global","Uniformidad y defectos","Resultado final"];
-const RESPUESTAS_INICIALES = {
-  nivelTueste: 3,
-  intensidadFragancia: 8,
-  intensidadAroma: 8,
-  descriptoresFragancia: [],
-  notaFragancia: '',
-  afectivaFragancia: 7,
-  afectivaAroma: 7,
-  notaAfectivaFragancia: '',
-  intensidadSabor: 8,
-  intensidadSaborResidual: 8,
-  descriptoresSabor: [],
-  gustos: [],
-  notaSabor: '',
-  afectivoSabor: 7,
-  afectivoSaborResidual: 7,
-  notaAfectivoSabor: '',
-  intensidadAcidez: 8,
-  notaAcidez: '',
-  afectivoAcidez: 7,
-  intensidadDulzor: 8,
-  notaDulzor: '',
-  afectivoDulzor: 7,
-  intensidadBoca: 8,
-  texturas: [],
-  notaBoca: '',
-  afectivoBoca: 7,
-  afectivoGlobal: 7,
-  notaGlobal: '',
-};
 
 function leerBorrador(clave) {
   if (!clave) return null;
   try {
     const borrador = JSON.parse(sessionStorage.getItem(clave));
-    return borrador?.tazas?.length === 5 ? borrador : null;
+    return borrador?.version === 2 && borrador?.grupos?.length === 5
+      && borrador.grupos.every((grupo) => grupo.respuestas && grupo.uniformidad && Array.isArray(grupo.confirmadas))
+      && Number.isInteger(borrador.indiceGrupo) && borrador.indiceGrupo >= 0 && borrador.indiceGrupo < 5
+      && Number.isInteger(borrador.fase) && borrador.fase >= 0 && borrador.fase <= 9 ? borrador : null;
   } catch {
     return null;
   }
@@ -141,69 +115,52 @@ function leerBorrador(clave) {
 
 export default function EvaluacionModal({ isOpen, onClose, evaluacion, onFinalizar }) {
   const usuarioId = useAuthStore((state) => state.user?.id);
-  const clave = usuarioId && evaluacion?.id ? `catacion:borrador:v1:${usuarioId}:${evaluacion.id}` : null;
+  const clave = usuarioId && evaluacion?.id ? `catacion:borrador:v2:${usuarioId}:${evaluacion.id}` : null;
   const [borrador] = useState(() => leerBorrador(clave));
   const [enviando, setEnviando] = useState(false);
   const [fase, setFase] = useState(borrador?.fase ?? 0);
-  const [indiceTaza, setIndiceTaza] = useState(borrador?.indiceTaza ?? 0);
-  const [tazas, setTazas] = useState(() => borrador?.tazas ?? Array.from({ length: 5 }, () => ({
-    respuestas: { ...RESPUESTAS_INICIALES },
-    confirmadas: [],
-  })));
-  const taza = tazas[indiceTaza].respuestas;
-  const completas = tazas.every((item) => item.confirmadas.length === 8);
+  const [indiceGrupo, setIndiceGrupo] = useState(borrador?.indiceGrupo ?? 0);
+  const [grupos, setGrupos] = useState(() => borrador?.grupos ?? createGroups());
+  const [errorGrupo, setErrorGrupo] = useState('');
+  const grupo = grupos[indiceGrupo];
+  const respuestas = grupo.respuestas;
+  const { tazasNoUniformes, tazasDefectuosas, tipoDefecto } = grupo.uniformidad;
+  const completas = grupos.every(groupComplete);
 
   const actualizar = (campo) => (valor) => {
-    setTazas((prev) => prev.map((item, indice) => indice === indiceTaza ? {
-      respuestas: {
-        ...item.respuestas,
-        [campo]: typeof valor === 'function' ? valor(item.respuestas[campo]) : valor,
-      },
-      confirmadas: item.confirmadas.filter((numero) => numero !== fase),
-    } : item));
+    setGrupos((prev) => updateGroup(prev, indiceGrupo, fase, 'respuestas', campo, valor));
   };
-
-  const confirmarTaza = () => {
-    setTazas((prev) => prev.map((item, indice) => indice === indiceTaza ? {
-      ...item,
-      confirmadas: [...new Set([...item.confirmadas, fase])],
-    } : item));
-    const siguiente = tazas.findIndex((item, indice) =>
-      indice !== indiceTaza && !item.confirmadas.includes(fase)
-    );
-    setIndiceTaza(siguiente < 0 ? 0 : siguiente);
-    if (siguiente < 0) setFase(fase + 1);
+  const actualizarUniformidad = (campo, valor) => {
+    setErrorGrupo('');
+    setGrupos((prev) => updateGroup(prev, indiceGrupo, 8, 'uniformidad', campo, valor));
   };
-
-  const [tazasNoUniformes, setTazasNoUniformes] = useState(borrador?.tazasNoUniformes ?? []);
-  const [tazasDefectuosas, setTazasDefectuosas] = useState(borrador?.tazasDefectuosas ?? []);
-  const [tipoDefecto, setTipoDefecto] = useState(borrador?.tipoDefecto ?? 'ninguno');
+  const confirmarFaseGrupo = () => {
+    if (fase === 8 && tazasDefectuosas.length > 0 && tipoDefecto === 'ninguno') {
+      setErrorGrupo('Selecciona el tipo de defecto de las tazas marcadas en este grupo.');
+      return;
+    }
+    setErrorGrupo('');
+    const siguiente = confirmGroupPhase(grupos, indiceGrupo, fase);
+    setGrupos(siguiente.grupos);
+    setIndiceGrupo(siguiente.indiceGrupo);
+    setFase(siguiente.fase);
+  };
   const [notaFinal, setNotaFinal] = useState(borrador?.notaFinal ?? '');
 
   useEffect(() => {
     if (!isOpen || !clave) return;
     try {
       sessionStorage.setItem(clave, JSON.stringify({
-        fase, indiceTaza, tazas, tazasNoUniformes, tazasDefectuosas, tipoDefecto, notaFinal,
+        version: 2, fase, indiceGrupo, grupos, notaFinal,
       }));
     } catch {
       // El formulario sigue disponible si el navegador bloquea el almacenamiento.
     }
-  }, [isOpen, clave, fase, indiceTaza, tazas, tazasNoUniformes, tazasDefectuosas, tipoDefecto, notaFinal]);
+  }, [isOpen, clave, fase, indiceGrupo, grupos, notaFinal]);
 
   // ── Puntuación ───────────────────────────────────────────────────────────────
   const { puntuacionTotal, categoria } = (() => {
-    const suma = tazas.reduce((total, { respuestas: r }) => total + r.afectivaFragancia +
-      r.afectivaAroma + r.afectivoSabor + r.afectivoSaborResidual + r.afectivoAcidez +
-      r.afectivoDulzor + r.afectivoBoca + r.afectivoGlobal, 0) / tazas.length;
-    const base = (suma / 72) * 100;
-    const penUnif = tazasNoUniformes.length * 2;
-    let fd = 2;
-    if (tipoDefecto === 'fenolico' || tipoDefecto === 'papa') fd = 4;
-    else if (tipoDefecto === 'mohoso') fd = 3;
-    const penDef = tipoDefecto !== 'ninguno' ? tazasDefectuosas.length * fd : 0;
-    const total = Math.max(0, Math.min(100, base - penUnif - penDef));
-    const score = Math.round(total * 100) / 100;
+    const score = Math.round(grupos.reduce((total, item) => total + groupScore(item), 0) / grupos.length * 100) / 100;
     let cat = { label: 'Bajo Estándar SCA',    color: 'text-red-700 bg-red-50 border-red-200'             };
     if      (score >= 90) cat = { label: 'Especial Excepcional', color: 'text-accent-800 bg-accent-100 border-accent-300' };
     else if (score >= 85) cat = { label: 'Especial Excelente',   color: 'text-primary-800 bg-primary-100 border-primary-300' };
@@ -224,7 +181,9 @@ export default function EvaluacionModal({ isOpen, onClose, evaluacion, onFinaliz
         evaluacionNombre: evaluacion?.nombre,
         puntuacionTotal,
         categoria: categoria.label,
-        nivelTueste: tazas[0].respuestas.nivelTueste,
+        nivelTueste: grupos[0].respuestas.nivelTueste,
+        conclusion_catador: notaFinal,
+        detalle_evaluacion: groupedDetail(grupos, notaFinal),
       });
       if (clave) {
         try { sessionStorage.removeItem(clave); } catch { /* Almacenamiento bloqueado. */ }
@@ -252,11 +211,34 @@ export default function EvaluacionModal({ isOpen, onClose, evaluacion, onFinaliz
             {evaluacion?.objetivo && <p className="mt-1 text-xs text-surface-600">{evaluacion.objetivo}</p>}
           </div>
 
+          <section className="rounded-xl border border-surface-200 bg-surface-50 p-3 sm:p-4">
+            <h3 className="text-sm font-semibold text-surface-900">5 grupos de 5 tazas</h3>
+            <p className="mt-1 text-xs text-surface-600">Evalúa las cinco tazas de cada grupo en conjunto. Completa sus fases y continúa con el siguiente grupo.</p>
+            <div role="group" aria-label="Seleccionar grupo de cinco tazas" className="mt-3 grid grid-cols-5 gap-1.5 sm:gap-2">
+              {grupos.map((item, indice) => {
+                const terminado = groupComplete(item);
+                const activo = fase < 9 && indice === indiceGrupo;
+                return <button key={item.numero} type="button" disabled={enviando}
+                  aria-pressed={activo} aria-label={`Grupo ${item.numero}, 5 tazas${terminado ? ", completado" : ""}`}
+                  onClick={() => { setIndiceGrupo(indice); setFase(Array.from({ length: 9 }, (_, n) => n).find((n) => !item.confirmadas.includes(n)) ?? 0); setErrorGrupo(''); }}
+                  className={cn('relative flex min-w-0 flex-col items-center gap-1 rounded-lg border px-1 py-2 text-xs font-semibold',
+                    activo ? 'border-brand-terracota bg-brand-tint text-brand-terracota' : 'border-surface-200 bg-white text-surface-700')}>
+                  <Coffee className="h-5 w-5" aria-hidden="true" />
+                  <span>Grupo {item.numero}</span><span className="text-[10px] font-normal">5 tazas</span>
+                  {terminado && <Check className="absolute right-1 top-1 h-3 w-3 text-emerald-700" aria-hidden="true" />}
+                </button>;
+              })}
+            </div>
+            <p className="mt-3 text-xs font-semibold text-surface-700" aria-live="polite">
+              {fase < 9 ? `Grupo ${indiceGrupo + 1} · ${grupo.confirmadas.length}/9 fases confirmadas` : `${grupos.filter(groupComplete).length}/5 grupos completados`}
+            </p>
+          </section>
           <div role="group" aria-label="Ir a una fase">
             <p className="mb-2 text-xs font-semibold text-surface-700">Ir a una fase</p>
             <div className="flex flex-wrap gap-2">
               {FASES.map((nombre, indice) => (
                 <Button key={nombre} type="button" size="sm" variant={fase === indice ? 'primary' : 'outline'}
+                  disabled={enviando}
                   aria-current={fase === indice ? 'step' : undefined}
                   aria-label={indice < 8 ? `Fase ${indice + 1}: ${nombre}` : nombre}
                   title={nombre} onClick={() => setFase(indice)}>
@@ -266,38 +248,11 @@ export default function EvaluacionModal({ isOpen, onClose, evaluacion, onFinaliz
             </div>
           </div>
 
-          {fase < 8 && (
-            <section className="rounded-xl border border-surface-200 bg-surface-50 p-3 sm:p-4">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-1">
-                <h3 className="text-sm font-semibold text-surface-900">{FASES[fase]}</h3>
-                <p className="text-xs text-surface-600" aria-live="polite">
-                  {tazas.filter((item) => item.confirmadas.includes(fase)).length} de {tazas.length} confirmadas
-                </p>
-              </div>
-              <div role="group" aria-label="Seleccionar taza" className="grid grid-cols-5 gap-1.5 sm:gap-2">
-                {tazas.map((item, indice) => {
-                  const confirmada = item.confirmadas.includes(fase);
-                  const activa = indice === indiceTaza;
-                  return (
-                    <button key={indice} type="button" aria-pressed={activa}
-                      aria-label={`Taza ${indice + 1}${confirmada ? ', confirmada' : ''}`}
-                      title={`Taza ${indice + 1}${confirmada ? ' · Confirmada' : ''}`}
-                      onClick={() => setIndiceTaza(indice)}
-                      className={cn('relative flex min-w-0 cursor-pointer flex-col items-center gap-1 rounded-lg border px-1 py-2 text-[11px] font-semibold focus-visible:outline-2 focus-visible:outline-brand-terracota',
-                        activa ? 'border-brand-terracota bg-brand-tint text-brand-terracota'
-                          : 'border-surface-200 bg-white text-surface-700 hover:border-brand-terracota/40')}>
-                      <Coffee className="h-5 w-5" aria-hidden="true" />
-                      <span>Taza {indice + 1}</span>
-                      {confirmada && <Check className="absolute right-1 top-1 h-3 w-3 text-emerald-700" aria-hidden="true" />}
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          )}
+
         </div>
 
-        <div key={`${fase}-${indiceTaza}`} className="mt-4 max-h-[40dvh] overflow-y-auto pr-1">
+        <div key={`${fase}-${indiceGrupo}`} className="mt-4 max-h-[40dvh] overflow-y-auto pr-1">
+          {fase < 9 && <h2 className="mb-2 text-base font-bold text-surface-900">Grupo {indiceGrupo + 1} · {FASES[fase]}</h2>}
 
           {/* ════════════════════════════════════════════════════
               FASE 1 — EVALUACIÓN DESCRIPTIVA
@@ -306,31 +261,31 @@ export default function EvaluacionModal({ isOpen, onClose, evaluacion, onFinaliz
 
             {/* Nivel de tueste */}
             <SubSection label="Nivel de tueste">
-              <RoastLevelBar value={taza.nivelTueste} onChange={actualizar('nivelTueste')} />
+              <RoastLevelBar value={respuestas.nivelTueste} onChange={actualizar('nivelTueste')} />
             </SubSection>
 
             {/* Fragancia */}
             <SubSection label="Fragancia">
               <p className="text-[11px] text-surface-500 -mt-1">Intensidad</p>
-              <IntensityBar value={taza.intensidadFragancia} onChange={actualizar('intensidadFragancia')} />
+              <IntensityBar value={respuestas.intensidadFragancia} onChange={actualizar('intensidadFragancia')} />
             </SubSection>
 
             {/* Aroma */}
             <SubSection label="Aroma">
               <p className="text-[11px] text-surface-500 -mt-1">Intensidad</p>
-              <IntensityBar value={taza.intensidadAroma} onChange={actualizar('intensidadAroma')} />
+              <IntensityBar value={respuestas.intensidadAroma} onChange={actualizar('intensidadAroma')} />
             </SubSection>
 
             {/* Descriptores de fragancia */}
             <SubSection>
               <DescriptoresSelector
                 titulo="Selecciona al menos una opción:"
-                selected={taza.descriptoresFragancia}
+                selected={respuestas.descriptoresFragancia}
                 onChange={actualizar('descriptoresFragancia')}
               />
             </SubSection>
 
-            <NoteField value={taza.notaFragancia} onChange={actualizar('notaFragancia')} />
+            <NoteField value={respuestas.notaFragancia} onChange={actualizar('notaFragancia')} />
           </div>
 
 
@@ -340,14 +295,14 @@ export default function EvaluacionModal({ isOpen, onClose, evaluacion, onFinaliz
           <div className="py-4" hidden={fase !== 1}>
 
             <SubSection label="Fragancia">
-              <RatingScale1to9 value={taza.afectivaFragancia} onChange={actualizar('afectivaFragancia')} />
+              <RatingScale1to9 value={respuestas.afectivaFragancia} onChange={actualizar('afectivaFragancia')} />
             </SubSection>
 
             <SubSection label="Aroma">
-              <RatingScale1to9 value={taza.afectivaAroma} onChange={actualizar('afectivaAroma')} />
+              <RatingScale1to9 value={respuestas.afectivaAroma} onChange={actualizar('afectivaAroma')} />
             </SubSection>
 
-            <NoteField value={taza.notaAfectivaFragancia} onChange={actualizar('notaAfectivaFragancia')} />
+            <NoteField value={respuestas.notaAfectivaFragancia} onChange={actualizar('notaAfectivaFragancia')} />
           </div>
 
 
@@ -358,33 +313,33 @@ export default function EvaluacionModal({ isOpen, onClose, evaluacion, onFinaliz
 
             <SubSection label="Sabor">
               <p className="text-[11px] text-surface-500 -mt-1">Intensidad</p>
-              <IntensityBar value={taza.intensidadSabor} onChange={actualizar('intensidadSabor')} />
+              <IntensityBar value={respuestas.intensidadSabor} onChange={actualizar('intensidadSabor')} />
             </SubSection>
 
             <SubSection label="Sabor Residual (Aftertaste)">
               <p className="text-[11px] text-surface-500 -mt-1">Intensidad</p>
-              <IntensityBar value={taza.intensidadSaborResidual} onChange={actualizar('intensidadSaborResidual')} />
+              <IntensityBar value={respuestas.intensidadSaborResidual} onChange={actualizar('intensidadSaborResidual')} />
             </SubSection>
 
             <SubSection>
               <DescriptoresSelector
                 titulo="Descriptores de sabor:"
-                selected={taza.descriptoresSabor}
+                selected={respuestas.descriptoresSabor}
                 onChange={actualizar('descriptoresSabor')}
               />
             </SubSection>
 
             <SubSection label="Gustos Predominantes">
-              <Chips items={GUSTOS} selected={taza.gustos} onToggle={toggleMulti(actualizar('gustos'))} />
+              <Chips items={GUSTOS} selected={respuestas.gustos} onToggle={toggleMulti(actualizar('gustos'))} />
             </SubSection>
 
-            <NoteField value={taza.notaSabor} onChange={actualizar('notaSabor')} />
+            <NoteField value={respuestas.notaSabor} onChange={actualizar('notaSabor')} />
             <details className="mt-4 rounded-lg border border-surface-200 p-3 text-sm">
-              <summary className="cursor-pointer font-semibold">Comparar sabor entre tazas</summary>
+              <summary className="cursor-pointer font-semibold">Comparar sabor entre grupos</summary>
               <ul className="mt-2 divide-y divide-surface-100">
-                {tazas.map((item, indice) => (
+                {grupos.map((item, indice) => (
                   <li key={indice} className="py-2">
-                    <strong>Taza {indice + 1}</strong>{' · '}
+                    <strong>Grupo {indice + 1}</strong>{' · '}
                     {item.confirmadas.includes(2)
                       ? `Sabor ${item.respuestas.intensidadSabor} · Residual ${item.respuestas.intensidadSaborResidual}${item.respuestas.notaSabor ? ` · ${item.respuestas.notaSabor}` : ''}`
                       : 'Pendiente de confirmar'}
@@ -401,14 +356,14 @@ export default function EvaluacionModal({ isOpen, onClose, evaluacion, onFinaliz
           <div className="py-4" hidden={fase !== 3}>
 
             <SubSection label="Sabor">
-              <RatingScale1to9 value={taza.afectivoSabor} onChange={actualizar('afectivoSabor')} />
+              <RatingScale1to9 value={respuestas.afectivoSabor} onChange={actualizar('afectivoSabor')} />
             </SubSection>
 
             <SubSection label="Sabor Residual">
-              <RatingScale1to9 value={taza.afectivoSaborResidual} onChange={actualizar('afectivoSaborResidual')} />
+              <RatingScale1to9 value={respuestas.afectivoSaborResidual} onChange={actualizar('afectivoSaborResidual')} />
             </SubSection>
 
-            <NoteField value={taza.notaAfectivoSabor} onChange={actualizar('notaAfectivoSabor')} />
+            <NoteField value={respuestas.notaAfectivoSabor} onChange={actualizar('notaAfectivoSabor')} />
           </div>
 
 
@@ -418,14 +373,14 @@ export default function EvaluacionModal({ isOpen, onClose, evaluacion, onFinaliz
           <div className="py-4" hidden={fase !== 4}>
 
             <SubSection label="Intensidad">
-              <IntensityBar value={taza.intensidadAcidez} onChange={actualizar('intensidadAcidez')} />
+              <IntensityBar value={respuestas.intensidadAcidez} onChange={actualizar('intensidadAcidez')} />
             </SubSection>
 
             <SubSection label="Calidad / Agrado">
-              <RatingScale1to9 value={taza.afectivoAcidez} onChange={actualizar('afectivoAcidez')} />
+              <RatingScale1to9 value={respuestas.afectivoAcidez} onChange={actualizar('afectivoAcidez')} />
             </SubSection>
 
-            <NoteField value={taza.notaAcidez} onChange={actualizar('notaAcidez')} placeholder="Tipo: málica, cítrica, fosfórica..." />
+            <NoteField value={respuestas.notaAcidez} onChange={actualizar('notaAcidez')} placeholder="Tipo: málica, cítrica, fosfórica..." />
           </div>
 
 
@@ -435,14 +390,14 @@ export default function EvaluacionModal({ isOpen, onClose, evaluacion, onFinaliz
           <div className="py-4" hidden={fase !== 5}>
 
             <SubSection label="Intensidad">
-              <IntensityBar value={taza.intensidadDulzor} onChange={actualizar('intensidadDulzor')} />
+              <IntensityBar value={respuestas.intensidadDulzor} onChange={actualizar('intensidadDulzor')} />
             </SubSection>
 
             <SubSection label="Calidad / Agrado">
-              <RatingScale1to9 value={taza.afectivoDulzor} onChange={actualizar('afectivoDulzor')} />
+              <RatingScale1to9 value={respuestas.afectivoDulzor} onChange={actualizar('afectivoDulzor')} />
             </SubSection>
 
-            <NoteField value={taza.notaDulzor} onChange={actualizar('notaDulzor')} placeholder="Caña, panela, melaza, caramelo..." />
+            <NoteField value={respuestas.notaDulzor} onChange={actualizar('notaDulzor')} placeholder="Caña, panela, melaza, caramelo..." />
           </div>
 
 
@@ -452,18 +407,18 @@ export default function EvaluacionModal({ isOpen, onClose, evaluacion, onFinaliz
           <div className="py-4" hidden={fase !== 6}>
 
             <SubSection label="Intensidad">
-              <IntensityBar value={taza.intensidadBoca} onChange={actualizar('intensidadBoca')} />
+              <IntensityBar value={respuestas.intensidadBoca} onChange={actualizar('intensidadBoca')} />
             </SubSection>
 
             <SubSection label="Textura / Cualidad">
-              <Chips items={TEXTURAS} selected={taza.texturas} onToggle={toggleMulti(actualizar('texturas'))} />
+              <Chips items={TEXTURAS} selected={respuestas.texturas} onToggle={toggleMulti(actualizar('texturas'))} />
             </SubSection>
 
             <SubSection label="Calidad / Agrado">
-              <RatingScale1to9 value={taza.afectivoBoca} onChange={actualizar('afectivoBoca')} />
+              <RatingScale1to9 value={respuestas.afectivoBoca} onChange={actualizar('afectivoBoca')} />
             </SubSection>
 
-            <NoteField value={taza.notaBoca} onChange={actualizar('notaBoca')} placeholder="Sensación táctil, peso, textura..." />
+            <NoteField value={respuestas.notaBoca} onChange={actualizar('notaBoca')} placeholder="Sensación táctil, peso, textura..." />
           </div>
 
 
@@ -473,10 +428,10 @@ export default function EvaluacionModal({ isOpen, onClose, evaluacion, onFinaliz
           <div className="py-4" hidden={fase !== 7}>
 
             <SubSection label="Calidad / Agrado Global">
-              <RatingScale1to9 value={taza.afectivoGlobal} onChange={actualizar('afectivoGlobal')} />
+              <RatingScale1to9 value={respuestas.afectivoGlobal} onChange={actualizar('afectivoGlobal')} />
             </SubSection>
 
-            <NoteField value={taza.notaGlobal} onChange={actualizar('notaGlobal')} placeholder="Balance general, armonía, estructura..." />
+            <NoteField value={respuestas.notaGlobal} onChange={actualizar('notaGlobal')} placeholder="Balance general, armonía, estructura..." />
           </div>
 
 
@@ -489,22 +444,25 @@ export default function EvaluacionModal({ isOpen, onClose, evaluacion, onFinaliz
                 <AlertTriangle className="w-3 h-3" />
                 Defectos
               </span>
-              <span className="text-sm font-semibold text-surface-800">Uniformidad y Defectos en Taza</span>
+              <span className="text-sm font-semibold text-surface-800">Uniformidad y defectos · Grupo {indiceGrupo + 1}</span>
             </div>
+            <p className="mb-4 text-xs text-surface-600">Identifica excepciones entre las cinco tazas de este grupo. Las fases sensoriales se califican una sola vez para el grupo completo.</p>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
               <TazasSelector
+                groupNumber={indiceGrupo + 1}
                 label="Tazas No Uniformes"
-                sublabel="Selecciona las tazas con inconsistencia"
+                sublabel={`Solo las tazas con inconsistencia dentro del grupo ${indiceGrupo + 1}`}
                 selectedCups={tazasNoUniformes}
-                onToggleCup={(n) => setTazasNoUniformes((prev) => prev.includes(n) ? prev.filter((x) => x !== n) : [...prev, n])}
+                onToggleCup={(n) => actualizarUniformidad('tazasNoUniformes', (prev) => prev.includes(n) ? prev.filter((x) => x !== n) : [...prev, n])}
                 colorScheme="amber"
               />
               <TazasSelector
+                groupNumber={indiceGrupo + 1}
                 label="Tazas Defectuosas"
-                sublabel="Selecciona las tazas con defecto"
+                sublabel={`Solo las tazas con defecto dentro del grupo ${indiceGrupo + 1}`}
                 selectedCups={tazasDefectuosas}
-                onToggleCup={(n) => setTazasDefectuosas((prev) => prev.includes(n) ? prev.filter((x) => x !== n) : [...prev, n])}
+                onToggleCup={(n) => actualizarUniformidad('tazasDefectuosas', (prev) => prev.includes(n) ? prev.filter((x) => x !== n) : [...prev, n])}
                 colorScheme="red"
               />
             </div>
@@ -517,7 +475,7 @@ export default function EvaluacionModal({ isOpen, onClose, evaluacion, onFinaliz
                     <button
                       key={def.id}
                       type="button"
-                      onClick={() => setTipoDefecto(def.id)}
+                      onClick={() => actualizarUniformidad('tipoDefecto', def.id)}
                       className={cn(
                         'text-xs px-3 py-1.5 rounded-full font-semibold border transition-all cursor-pointer',
                         isSelected
@@ -541,14 +499,24 @@ export default function EvaluacionModal({ isOpen, onClose, evaluacion, onFinaliz
               RESULTADO FINAL
           ════════════════════════════════════════════════════ */}
           <div className="py-4 space-y-4" hidden={fase !== 9}>
-            {!completas && <p className="text-sm text-surface-600">Confirma las cinco tazas en cada fase para enviar la evaluación.</p>}
+            {!completas && <p className="text-sm text-surface-600">Completa todas las fases de los cinco grupos antes de enviar la evaluación.</p>}
+            <div className="overflow-x-auto rounded-xl border border-surface-200">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-surface-50 text-surface-600"><tr><th className="p-3">Grupo</th><th className="p-3">Evaluación conjunta</th><th className="p-3">Puntuación</th><th className="p-3">Revisión</th></tr></thead>
+                <tbody>{grupos.map((item, indice) => <tr key={item.numero} className="border-t border-surface-200">
+                  <td className="p-3 font-semibold">Grupo {item.numero}</td><td className="p-3">5 tazas · {item.confirmadas.length}/9 fases</td>
+                  <td className="p-3">{groupComplete(item) ? groupScore(item).toFixed(2) : 'Pendiente'}</td>
+                  <td className="p-3"><button type="button" disabled={enviando} onClick={() => { setIndiceGrupo(indice); setFase(0); }} className="font-semibold text-brand-terracota hover:underline">Revisar grupo</button></td>
+                </tr>)}</tbody>
+              </table>
+            </div>
             {/* Tarjeta de score */}
             <div className="bg-surface-50 border border-surface-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center gap-4">
               <div className="flex items-end gap-2">
                 <Award className="w-6 h-6 text-primary-600 mb-0.5 flex-shrink-0" />
                 <div>
                   <span className="text-[10px] uppercase tracking-widest text-surface-400 font-bold block">
-                    Puntuación SCA de la sesión
+                    Promedio de los cinco grupos
                   </span>
                   <div className="flex items-baseline gap-1.5">
                     <span className="text-4xl font-extrabold text-surface-900 font-mono leading-none">
@@ -592,13 +560,14 @@ export default function EvaluacionModal({ isOpen, onClose, evaluacion, onFinaliz
         {/* Botones */}
         <div className="mt-2 flex flex-wrap items-center justify-end gap-3 border-t border-surface-200 pt-3">
           <Button type="button" variant="outline" disabled={enviando} onClick={onClose}>Cerrar hoja</Button>
-          {fase < 8 ? (
-            <Button type="button" onClick={confirmarTaza}>Confirmar taza y continuar</Button>
-          ) : fase === 8 ? (
-            <Button type="button" onClick={() => setFase(9)}>Revisar resultado</Button>
+          {errorGrupo && <p role="alert" className="w-full text-sm text-danger-700">{errorGrupo}</p>}
+          {fase < 9 ? (
+            <Button type="button" disabled={enviando} onClick={confirmarFaseGrupo}>
+              {fase < 8 ? 'Confirmar fase y continuar' : indiceGrupo < 4 ? 'Terminar grupo y continuar' : 'Terminar grupo y revisar resultado'}
+            </Button>
           ) : (
             <Button type="submit" disabled={!completas} loading={enviando}>
-              <Send className="h-4 w-4" /> Enviar evaluación
+              <Send className="h-4 w-4" /> Enviar evaluación de los 5 grupos
             </Button>
           )}
         </div>

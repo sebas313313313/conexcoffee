@@ -12,6 +12,9 @@ class InspeccionFincaController extends BaseController {
       const { preofertaId } = req.params;
       return await this.service.getByPreoferta(preofertaId);
     });
+
+  getAll = (req, res) => this.execute(res, () =>
+    this.service.getAll(req.query, { userId: req.userId, userRole: req.userRole }));
 }
 
 export default InspeccionFincaController;

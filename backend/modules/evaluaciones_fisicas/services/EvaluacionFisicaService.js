@@ -2,6 +2,7 @@ import BaseService from '../../baseService.js';
 import { DomainError } from '../../../utils/DomainError.js';
 import { ERROR_CATALOG } from '../../../utils/errorCatalog.js';
 import { sequelize } from '../../../config/database.js';
+import { physicalDetails } from '../physicalDetails.js';
 
 const IS_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -88,7 +89,8 @@ class EvaluacionFisicaService extends BaseService {
           ? true
           : undefined;
 
-    const payload = { ...data };
+    const payload = { ...data, ...physicalDetails(data) };
+    delete payload.detalleAnalisisFisico;
     if (codigo_analisis) payload.codigo_analisis = codigo_analisis;
     if (etapa) payload.etapa = etapa;
     if (analista_nombre) payload.analista_nombre = analista_nombre;
@@ -135,6 +137,14 @@ class EvaluacionFisicaService extends BaseService {
 
   async getByPreoferta(preofertaId) {
     return await this.repository.findByPreofertaId(preofertaId);
+  }
+
+  async getAll(query = {}, actor = null) {
+    if (actor?.userRole !== 'LABORATORIO') return super.getAll(query);
+    const [rows] = await sequelize.query('SELECT id FROM personas.laboratorios WHERE usuario_id = :uid AND activo = true LIMIT 1',
+      { replacements: { uid: actor.userId } });
+    if (!rows[0]) return { data: [], meta: { page: 1, limit: 20, totalRecords: 0, totalPages: 0 } };
+    return super.getAll({ ...query, laboratorio_id: rows[0].id });
   }
 }
 

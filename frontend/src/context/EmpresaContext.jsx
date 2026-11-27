@@ -1,5 +1,12 @@
 import { createEmpresaPrecintosActions } from './empresa/precintos';
-import { listarOfertasExternas, invitarProductorExterno } from './empresa/ofertasExternas';
+import {
+  listarOfertasExternas,
+  invitarProductorExterno,
+  aceptarOfertaExterna,
+  listarOfertasLiberadas,
+  liberarPreofertaEmpresa,
+  aceptarOfertaLiberada,
+} from './empresa/ofertasExternas';
 import { createContext, useMemo } from 'react';
 import { useRoleData } from './shared/useRoleData';
 import { empresaData } from './empresa/data';
@@ -13,7 +20,7 @@ export const EmpresaContext = createContext(null);
 
 export const EmpresaProvider = ({ children }) => {
   const { state, setters, loading, error, refetch } = useRoleData(empresaData);
-  const actions = useMemo(() => createEmpresaActions(state, setters), [state, setters]);
+  const actions = useMemo(() => createEmpresaActions(state, setters, refetch), [state, setters, refetch]);
   const summary = useMemo(() => selectEmpresaSummary(state), [state]);
   const precintosActions = useMemo(() => createEmpresaPrecintosActions(setters), [setters]);
   const value = useMemo(() => ({
@@ -25,6 +32,10 @@ export const EmpresaProvider = ({ children }) => {
     ...precintosActions,
     listarOfertasExternas,
     invitarProductorExterno,
+    aceptarOfertaExterna,
+    listarOfertasLiberadas,
+    liberarPreofertaEmpresa,
+    aceptarOfertaLiberada,
     precintos: state.precintos,
     precintosMeta: state.precintosMeta,
     loading,
@@ -53,6 +64,9 @@ export const EmpresaProvider = ({ children }) => {
     updateMuestra: actions.updateMuestra,
     createPreoferta: actions.createPreoferta,
     updatePreoferta: actions.updatePreoferta,
+    asignarTecnico: actions.asignarTecnico,
+    asignarLaboratorio: actions.asignarLaboratorio,
+    decidirCompra: actions.decidirCompra,
     createOferta: actions.createOferta,
     updateOferta: actions.updateOferta,
     updateOfertaLibre: actions.updateOfertaLibre,

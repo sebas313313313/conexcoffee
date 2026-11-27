@@ -9,13 +9,20 @@ const date = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeZone: '
 const processes = { LAVADO: 'Lavado', NATURAL: 'Natural', HONEY: 'Honey', ANAEROBICO: 'Anaeróbico', DOBLE_FERMENTACION: 'Doble fermentación', OTRO: 'Otro' };
 
 export default function OfertasProductoresExternos() {
-  const { listarOfertasExternas, invitarProductorExterno } = useEmpresa();
+  const { listarOfertasExternas, invitarProductorExterno, aceptarOfertaExterna } = useEmpresa();
   const [page, setPage] = useState(1);
   const [refresh, setRefresh] = useState(0);
   const [result, setResult] = useState({ ofertas: [], hayMas: false });
   const [listError, setListError] = useState('');
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState(null);
+  const [acceptingOffer, setAcceptingOffer] = useState(null);
+  const [accountForm, setAccountForm] = useState({
+    tipo_documento: 'CC',
+    numero_documento: '',
+    genero: 'Prefiero no responder',
+    contrasena: '',
+  });
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState(null);
 
@@ -62,6 +69,25 @@ export default function OfertasProductoresExternos() {
     }
   }
 
+  async function acceptDirect(event) {
+    event.preventDefault();
+    setSending(true);
+    setNotice(null);
+    try {
+      const created = await aceptarOfertaExterna(acceptingOffer.id, accountForm);
+      setNotice({
+        text: `Cuenta creada para ${created.productor_nombre} (${created.correo_electronico}) y vinculada a ${created.empresa}. ${created.correo_enviado ? 'Se envió correo con su acceso.' : 'Comparte la contraseña asignada con el productor para que pueda iniciar sesión.'}`,
+      });
+      setAcceptingOffer(null);
+      setAccountForm({ tipo_documento: 'CC', numero_documento: '', genero: 'Prefiero no responder', contrasena: '' });
+      reload();
+    } catch (error) {
+      setNotice({ text: getErrorMessage(error), error: true });
+    } finally {
+      setSending(false);
+    }
+  }
+
   return (
     <section aria-labelledby="ofertas-externas" className="space-y-4 rounded-2xl border border-surface-200 bg-white p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -87,7 +113,54 @@ export default function OfertasProductoresExternos() {
                   : offer.estado === 'INVITADA' ? <p className="text-sm font-semibold text-surface-700">Invitación pendiente</p> : (
                     <>
                       <p className="text-xs text-surface-600">Vence el {date.format(new Date(offer.vence_en))}</p>
-                      {selected === offer.id ? (
+                      {acceptingOffer?.id === offer.id ? (
+                        <form onSubmit={acceptDirect} className="space-y-2.5 rounded-lg bg-surface-50 p-3">
+                          <p className="text-xs font-semibold text-surface-800">Crear cuenta de caficultor y vincular a tu empresa</p>
+                          <div className="grid grid-cols-2 gap-2">
+                            <select
+                              value={accountForm.tipo_documento}
+                              onChange={(e) => setAccountForm((prev) => ({ ...prev, tipo_documento: e.target.value }))}
+                              className="rounded-lg border border-surface-200 bg-white px-2 py-1.5 text-xs"
+                            >
+                              <option value="CC">CC</option>
+                              <option value="CE">CE</option>
+                              <option value="NIT">NIT</option>
+                              <option value="PASAPORTE">PASAPORTE</option>
+                            </select>
+                            <input
+                              type="text"
+                              required
+                              placeholder="N° documento"
+                              value={accountForm.numero_documento}
+                              onChange={(e) => setAccountForm((prev) => ({ ...prev, numero_documento: e.target.value }))}
+                              className="rounded-lg border border-surface-200 bg-white px-2 py-1.5 text-xs"
+                            />
+                          </div>
+                          <select
+                            value={accountForm.genero}
+                            onChange={(e) => setAccountForm((prev) => ({ ...prev, genero: e.target.value }))}
+                            className="w-full rounded-lg border border-surface-200 bg-white px-2 py-1.5 text-xs"
+                          >
+                            <option value="Prefiero no responder">Género: Prefiero no responder</option>
+                            <option value="Masculino">Masculino</option>
+                            <option value="Femenino">Femenino</option>
+                            <option value="Otro">Otro</option>
+                          </select>
+                          <input
+                            type="password"
+                            required
+                            minLength={8}
+                            placeholder="Contraseña para el productor (mín. 8 caracteres)"
+                            value={accountForm.contrasena}
+                            onChange={(e) => setAccountForm((prev) => ({ ...prev, contrasena: e.target.value }))}
+                            className="w-full rounded-lg border border-surface-200 bg-white px-2 py-1.5 text-xs"
+                          />
+                          <div className="flex flex-wrap gap-2">
+                            <Button size="sm" type="submit" loading={sending}>Aceptar y crear cuenta</Button>
+                            <Button size="sm" type="button" variant="ghost" disabled={sending} onClick={() => setAcceptingOffer(null)}>Cancelar</Button>
+                          </div>
+                        </form>
+                      ) : selected === offer.id ? (
                         <div className="space-y-2">
                           <p className="text-sm">Le enviaremos una invitación en nombre de tu empresa.</p>
                           <div className="flex flex-wrap gap-2">
@@ -95,7 +168,16 @@ export default function OfertasProductoresExternos() {
                             <Button size="sm" variant="ghost" disabled={sending} onClick={() => setSelected(null)}>Cancelar</Button>
                           </div>
                         </div>
-                      ) : <Button size="sm" variant="outline" className="self-start" disabled={sending} onClick={() => setSelected(offer.id)}>Invitar productor</Button>}
+                      ) : (
+                        <div className="flex flex-wrap gap-2">
+                          <Button size="sm" disabled={sending} onClick={() => { setSelected(null); setAcceptingOffer(offer); }}>
+                            Aceptar y crear cuenta
+                          </Button>
+                          <Button size="sm" variant="outline" disabled={sending} onClick={() => setSelected(offer.id)}>
+                            Invitar
+                          </Button>
+                        </div>
+                      )}
                     </>
                   )}
               </li>

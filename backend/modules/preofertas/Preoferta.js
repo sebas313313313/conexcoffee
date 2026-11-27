@@ -76,6 +76,13 @@ Preoferta.init(
       type: DataTypes.UUID,
       allowNull: true
     },
+    asistente_tecnico_id: {
+      type: DataTypes.UUID,
+      allowNull: true
+    },
+    laboratorio_asignado_id: { type: DataTypes.UUID, allowNull: true },
+    motivo_decision: { type: DataTypes.TEXT, allowNull: true },
+    fecha_decision: { type: DataTypes.DATE, allowNull: true },
     estado: {
       type: DataTypes.ENUM(
         'OFERTA_DIRECTA_ASIGNADA',

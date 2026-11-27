@@ -1,5 +1,9 @@
+import { Op } from 'sequelize';
 import BaseService from '../../baseService.js';
 import { sequelize } from '../../../config/database.js';
+import { DomainError } from '../../../utils/DomainError.js';
+import { ERROR_CATALOG } from '../../../utils/errorCatalog.js';
+import PreofertaWorkflowService from './PreofertaWorkflowService.js';
 
 const IS_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -50,6 +54,62 @@ class PreofertaService extends BaseService {
    */
   constructor(repository) {
     super(repository, 'Preoferta de Cosecha');
+  }
+
+  async getAll(queryParams = {}, actor = null) {
+    const { page, limit, sort, ...filters } = queryParams;
+    if (actor?.userRole === 'CAFICULTOR') {
+      const [rows] = await sequelize.query(
+        `SELECT id FROM personas.caficultores WHERE usuario_id = :uid LIMIT 1`,
+        { replacements: { uid: actor.userId } }
+      );
+      if (!rows?.[0]?.id) {
+        return { data: [], meta: { page: 1, limit: 20, totalRecords: 0, totalPages: 0 } };
+      }
+      filters.caficultor_id = rows[0].id;
+    } else if (actor?.userRole === 'EMPRESA_EXPORTADORA') {
+      const [empRows] = await sequelize.query(
+        `SELECT id FROM personas.empresas_exportadoras WHERE usuario_id = :uid LIMIT 1`,
+        { replacements: { uid: actor.userId } }
+      );
+      const empresaId = empRows?.[0]?.id;
+      if (!empresaId) {
+        return { data: [], meta: { page: 1, limit: 20, totalRecords: 0, totalPages: 0 } };
+      }
+      const [cafRows] = await sequelize.query(
+        `SELECT id FROM personas.caficultores WHERE empresa_exportadora_id = :empresaId`,
+        { replacements: { empresaId } }
+      );
+      const cafIds = cafRows.map((r) => r.id);
+      filters[Op.or] = [
+        { empresa_aliada_asignada_id: empresaId },
+        ...(cafIds.length
+          ? [{ empresa_aliada_asignada_id: null, caficultor_id: { [Op.in]: cafIds } }]
+          : []),
+      ];
+    } else if (actor?.userRole === 'ASISTENTE_TECNICO') {
+      const [rows] = await sequelize.query(
+        'SELECT id FROM personas.asistentes_tecnicos WHERE usuario_id = :uid AND activo = true LIMIT 1',
+        { replacements: { uid: actor.userId } }
+      );
+      if (!rows[0]) return { data: [], meta: { page: 1, limit: 20, totalRecords: 0, totalPages: 0 } };
+      filters.asistente_tecnico_id = rows[0].id;
+    } else if (actor?.userRole === 'LABORATORIO') {
+      const [rows] = await sequelize.query(
+        'SELECT id FROM personas.laboratorios WHERE usuario_id = :uid AND activo = true LIMIT 1',
+        { replacements: { uid: actor.userId } });
+      if (!rows[0]) return { data: [], meta: { page: 1, limit: 20, totalRecords: 0, totalPages: 0 } };
+      filters.laboratorio_asignado_id = rows[0].id;
+    }
+
+    const result = await this.repository.findAll({
+      page,
+      limit,
+      where: filters,
+    });
+    const snapshots = await new PreofertaWorkflowService().snapshots(result.rows.map((row) => row.id));
+    const flowById = new Map(snapshots.map((row) => [row.id, row]));
+    return { data: result.rows.map((row) => ({ ...(row.toJSON ? row.toJSON() : row), ...flowById.get(row.id) })), meta: result.meta };
   }
 
   async resolveIds(data = {}) {
@@ -180,18 +240,76 @@ class PreofertaService extends BaseService {
 
     const ids = await this.resolveIds(data);
     const payload = this.normalize({ ...data, ...ids, codigo_preoferta }, true);
+    delete payload.asistente_tecnico_id;
+    delete payload.laboratorio_asignado_id;
+    delete payload.motivo_decision;
+    delete payload.fecha_decision;
 
     return await super.create(payload, options);
   }
 
   async update(id, data, options = {}) {
     const payload = this.normalize(data, false);
+    // La asignación solo se modifica mediante la operación autorizada.
+    delete payload.asistente_tecnico_id;
+    delete payload.laboratorio_asignado_id;
+    delete payload.motivo_decision;
+    delete payload.fecha_decision;
+    if (['CONTRATADA', 'RECHAZADA_CALIDAD'].includes(payload.estado)) {
+      const current = await this.getById(id);
+      if ((current.asistente_tecnico_id || current.laboratorio_asignado_id) && current.estado !== payload.estado) {
+        throw new DomainError(ERROR_CATALOG.VALIDATION_ERROR.code, 'Registra la decisión de compra después de recibir las cataciones', null, 422);
+      }
+    }
     return await super.update(id, payload, options);
+  }
+
+  async asignarTecnico(id, tecnicoId, actor) {
+    const invalid = (message) => new DomainError(ERROR_CATALOG.VALIDATION_ERROR.code, message, null, 422);
+    const forbidden = () => new DomainError(ERROR_CATALOG.ROLE_UNAUTHORIZED.code, 'No puedes asignar esta preoferta', null, 403);
+    if (actor?.userRole !== 'EMPRESA_EXPORTADORA') throw forbidden();
+    if (!IS_UUID.test(String(tecnicoId))) throw invalid('Selecciona un asistente técnico válido');
+    return sequelize.transaction(async (transaction) => {
+      const [empresas] = await sequelize.query(
+        'SELECT id FROM personas.empresas_exportadoras WHERE usuario_id = :uid LIMIT 1',
+        { replacements: { uid: actor.userId }, transaction }
+      );
+      const empresaId = empresas[0]?.id;
+      if (!empresaId) throw forbidden();
+      const preoferta = await this.getById(id, { transaction, lock: transaction.LOCK.UPDATE });
+      if (preoferta.empresa_aliada_asignada_id) {
+        if (preoferta.empresa_aliada_asignada_id !== empresaId) throw forbidden();
+      } else {
+        const [caficultores] = await sequelize.query(
+          'SELECT id FROM personas.caficultores WHERE id = :cafId AND empresa_exportadora_id = :empresaId',
+          { replacements: { cafId: preoferta.caficultor_id, empresaId }, transaction }
+        );
+        if (!caficultores.length) throw forbidden();
+      }
+      if (!['OFERTA_DIRECTA_ASIGNADA', 'EN_INSPECCION_CAMPO', 'PENDIENTE_EVALUACION_LAB'].includes(preoferta.estado)) {
+        const message = preoferta.estado === 'OFERTA_LIBRE'
+          ? 'Acepta primero la oferta libre para asignarle un asistente técnico'
+          : `No se puede asignar un AT a una preoferta en estado ${preoferta.estado}`;
+        throw invalid(message);
+      }
+      const [tecnicos] = await sequelize.query(
+        'SELECT id FROM personas.asistentes_tecnicos WHERE id = :tecnicoId AND empresa_id = :empresaId AND activo = true',
+        { replacements: { tecnicoId, empresaId }, transaction }
+      );
+      if (!tecnicos.length) throw invalid('El técnico debe estar activo y pertenecer a tu empresa');
+      const estado = preoferta.estado === 'OFERTA_DIRECTA_ASIGNADA'
+        ? 'EN_INSPECCION_CAMPO' : preoferta.estado;
+      return preoferta.update({ asistente_tecnico_id: tecnicoId, estado }, { transaction });
+    });
   }
 
   async cambiarEstado(id, nuevoEstado) {
     const preoferta = await this.getById(id);
     const mapped = MAP_ESTADO[nuevoEstado] || nuevoEstado;
+    if (['CONTRATADA', 'RECHAZADA_CALIDAD'].includes(mapped)
+      && (preoferta.asistente_tecnico_id || preoferta.laboratorio_asignado_id) && preoferta.estado !== mapped) {
+      throw new DomainError(ERROR_CATALOG.VALIDATION_ERROR.code, 'Registra la decisión de compra después de recibir las cataciones', null, 422);
+    }
     return await preoferta.update({ estado: mapped });
   }
 }

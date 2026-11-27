@@ -103,6 +103,8 @@ export default function EvaluacionPage() {
         estado: 'Completada',
         puntuacionTotal: resultado.puntuacionTotal,
         puntuacion_sca_global: resultado.puntuacionTotal,
+        conclusion_catador: resultado.conclusion_catador,
+        detalle_evaluacion: resultado.detalle_evaluacion,
         categoria: resultado.categoria,
         unido: true,
 

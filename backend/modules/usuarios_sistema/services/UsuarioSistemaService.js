@@ -276,11 +276,29 @@ class UsuarioSistemaService extends BaseService {
   async getProfile(userId) {
     const user = await this.getById(userId);
     const enriched = await this.enrichUser(user);
-    return {
-      ...enriched,
-      user: enriched,
-      usuario: enriched,
+    const profileIds = [
+      'caficultor_id',
+      'empresa_id',
+      'administrador_id',
+      'tecnico_id',
+      'laboratorio_id',
+      'catador_id',
+      'broker_id',
+      'comprador_id',
+    ];
+    const clean = {
+      id: enriched.id,
+      nombre: enriched.nombre,
+      name: enriched.name,
+      email: enriched.email,
+      correo_electronico: enriched.correo_electronico,
+      role: enriched.role,
+      rol_principal: enriched.rol_principal,
     };
+    for (const key of profileIds) {
+      if (enriched[key]) clean[key] = enriched[key];
+    }
+    return clean;
   }
 
   /**

@@ -92,6 +92,7 @@ EvaluacionFisica.init(
       type: DataTypes.BOOLEAN,
       allowNull: false
     },
+    detalle_analisis_fisico: { type: DataTypes.JSONB, allowNull: true },
     motivo_no_conformidad: {
       type: DataTypes.TEXT,
       allowNull: true

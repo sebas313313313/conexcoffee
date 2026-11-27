@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Camera, PackageCheck } from 'lucide-react';
+import { Camera, PackageCheck, ClipboardCheck } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { ModalBase } from '@/components/modals';
 import { useTecnico } from '@/hooks/useTecnico';
 import useAuth from '@/hooks/useAuth';
 import { getErrorMessage } from '@/lib/axios';
+import { InspeccionTecnicaWizard } from '../components';
 
 export default function TecnicoPrecintosPage() {
   const { user } = useAuth();
@@ -21,6 +22,7 @@ export default function TecnicoPrecintosPage() {
   const [edicion, setEdicion] = useState(null);
   const [edicionPreofertaId, setEdicionPreofertaId] = useState('');
   const [edicionPeso, setEdicionPeso] = useState('');
+  const [modalWizard, setModalWizard] = useState(false);
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   useEffect(() => {
@@ -98,8 +100,22 @@ export default function TecnicoPrecintosPage() {
   const propias = (preofertas || []).filter((p) => p.empresa_aliada_asignada_id === user?.empresa_id);
   return (
     <div className="space-y-6">
-      <div><h1 className="text-2xl font-bold text-surface-900">Precintos bajo mi custodia</h1>
-        <p className="text-sm text-surface-600">Escanea el QR externo del precinto para vincularlo con un saco de una preoferta asignada a tu empresa.</p></div>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-surface-900">Precintos e Inspección en Finca</h1>
+          <p className="text-sm text-surface-600">
+            Verifica almacenamiento, mide humedad con hidrómetro, extrae muestras duales y vincula precintos QR.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setModalWizard(true)}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-terracota hover:bg-brand-terracota-dark text-white font-semibold text-sm shadow-md transition-colors cursor-pointer shrink-0"
+        >
+          <ClipboardCheck className="h-4 w-4" />
+          Nueva Inspección en Finca
+        </button>
+      </div>
       {error && <p role="alert" className="rounded-xl bg-danger-50 p-3 text-sm text-danger-700">{error}</p>}
       <form onSubmit={registrar} className="space-y-4 rounded-2xl border border-surface-200 bg-white p-5">
         <div className="flex items-center gap-2 font-bold"><PackageCheck className="h-5 w-5 text-brand-terracota" />Vincular saco</div>
@@ -147,6 +163,14 @@ export default function TecnicoPrecintosPage() {
           </div>
         </form>
       </ModalBase>
+
+      {/* MODAL WIZARD: INSPECCIÓN TÉCNICA EN FINCA */}
+      <InspeccionTecnicaWizard
+        isOpen={modalWizard}
+        onClose={() => setModalWizard(false)}
+        preofertas={propias}
+        onCompletado={() => cargarMisPrecintos(1)}
+      />
     </div>
   );
 }

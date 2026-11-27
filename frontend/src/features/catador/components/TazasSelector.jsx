@@ -6,6 +6,7 @@ import { Coffee } from 'lucide-react';
 
 export default function TazasSelector({
   label,
+  groupNumber,
   sublabel,
   selectedCups = [],
   onToggleCup,
@@ -42,6 +43,8 @@ export default function TazasSelector({
             <button
               key={cupNumber}
               type="button"
+              aria-pressed={isSelected}
+              aria-label={`${label}: taza ${cupNumber}${groupNumber ? ` del grupo ${groupNumber}` : ''}`}
               onClick={() => onToggleCup(cupNumber)}
               className={`flex flex-col items-center justify-center py-2.5 px-1 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
                 isSelected

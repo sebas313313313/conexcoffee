@@ -66,13 +66,18 @@ class SesionCatacionService extends BaseService {
 
     const [asignaciones, hojas] = await Promise.all([
       AsignacionSesionCatacion.findAll({ where: { catador_id: catador.id }, attributes: ['sesion_id'] }),
-      HojaCatacionCva.findAll({ where: { catador_id: catador.id }, attributes: ['sesion_id'] })
+      HojaCatacionCva.findAll({ where: { catador_id: catador.id }, attributes: ['sesion_id', 'puntuacion_catador_individual'] })
     ]);
     const ids = [...new Set([...asignaciones, ...hojas].map((row) => row.sesion_id))];
     if (!ids.length) return { data: [], meta: { page: 1, limit: 20, totalRecords: 0, totalPages: 0 } };
     const { page, limit, sort, ...filters } = query;
     const result = await this.repository.findAll({ page, limit, where: { ...filters, id: { [Op.in]: ids } } });
-    return { data: result.rows, meta: result.meta };
+    return { data: result.rows.map((row) => {
+      const hoja = hojas.find((h) => h.sesion_id === row.id && h.puntuacion_catador_individual != null);
+      return { ...(row.toJSON ? row.toJSON() : row), unido: true,
+        estado: hoja ? 'Completada' : 'En Proceso',
+        mi_puntuacion: hoja?.puntuacion_catador_individual ?? null };
+    }), meta: result.meta };
   }
 
   async getQrPreview(codigo) {

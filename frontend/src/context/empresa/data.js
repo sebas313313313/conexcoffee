@@ -32,12 +32,14 @@ export function selectEmpresaData({ rawCaficultores, rawEmpresas, rawTecnicos, r
       sesiones: rawSesionesCatacion,
       evalFisicas: rawEvaluacionesFisicas,
     });
+    const tecnico = mappedTecnicos.find((t) => t.id === p.asistente_tecnico_id);
     return {
       ...mapped,
+      tecnico_asignado: tecnico ? `${tecnico.primer_nombre} ${tecnico.primer_apellido}` : null,
       estado: mapped.estadoEmpresa,
     };
   });
-  const mappedOfertas = mappedPreofertas.map((p) => ({
+  const mappedOfertas = mappedPreofertas.filter((p) => p.rawEstado === 'CONTRATADA').map((p) => ({
     ...p,
     estado: p.estadoOferta,
   }));
@@ -111,13 +113,13 @@ export const empresaData = {
   endpoints: {
     rawCaficultores: '/caficultores',
     rawEmpresas: '/empresas-exportadoras',
-    rawTecnicos: '/asistentes-tecnicos',
-    rawLaboratorios: '/laboratorios',
+    rawTecnicos: { url: '/asistentes-tecnicos', allPages: true, strictResponse: true },
+    rawLaboratorios: { url: '/laboratorios', allPages: true, strictResponse: true },
     rawBrokers: '/brokers',
     rawFincas: '/fincas',
     rawVariedades: '/variedades-cafe',
     rawLotes: '/lotes-cultivo',
-    rawPreofertas: '/preofertas',
+    rawPreofertas: { url: '/preofertas', allPages: true, strictResponse: true },
     rawEvaluacionesFisicas: '/evaluaciones-fisicas',
     rawSesionesCatacion: '/sesiones-catacion',
     rawContenedores: '/contenedores-virtuales',
@@ -133,9 +135,9 @@ export const empresaData = {
     '/empresa/caficultores': ['rawCaficultores', 'rawEmpresas', 'rawFincas', 'rawLotes'],
     '/empresa/laboratorios': ['rawEvaluacionesFisicas', 'rawLaboratorios'],
     '/empresa/tecnicos': ['rawInspecciones', 'rawTecnicos'],
-    '/empresa/pre-ofertas': ['rawCaficultores', 'rawFincas', 'rawLotes', 'rawPreofertas', 'rawSesionesCatacion', 'rawVariedades'],
+    '/empresa/pre-ofertas': ['rawCaficultores', 'rawFincas', 'rawLaboratorios', 'rawLotes', 'rawPreofertas', 'rawSesionesCatacion', 'rawTecnicos', 'rawVariedades'],
     '/empresa/ofertas-libres': ['rawCaficultores', 'rawFincas', 'rawLotes', 'rawPreofertas', 'rawSesionesCatacion', 'rawVariedades'],
-    '/empresa/ofertas': ['rawCaficultores', 'rawContenedores', 'rawFincas', 'rawInspecciones', 'rawLotes', 'rawPreofertas', 'rawSesionesCatacion', 'rawTecnicos', 'rawVariedades'],
+    '/empresa/ofertas': ['rawCaficultores', 'rawContenedores', 'rawFincas', 'rawInspecciones', 'rawLaboratorios', 'rawLotes', 'rawPreofertas', 'rawSesionesCatacion', 'rawTecnicos', 'rawVariedades'],
     '/empresa/muestras': ['rawCaficultores', 'rawEvaluacionesFisicas', 'rawFincas', 'rawHojasMuestras', 'rawInspecciones', 'rawLaboratorios', 'rawLotes', 'rawPreofertas', 'rawSesionesCatacion', 'rawVariedades'],
     '/empresa/contenedores': ['rawBrokers', 'rawCaficultores', 'rawContenedores', 'rawFincas', 'rawLotes', 'rawPreofertas', 'rawSesionesCatacion', 'rawVariedades'],
   },

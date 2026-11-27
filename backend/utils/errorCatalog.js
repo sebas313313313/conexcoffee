@@ -89,7 +89,7 @@ export const ERROR_CATALOG = {
   HUMIDITY_OUT_OF_RANGE: {
     code: 'CC-0C21',
     category: 'CALIDAD_FISICA',
-    message: 'Humedad en pergamino seco fuera de rango permitido (10% - 12%)',
+    message: 'Humedad en pergamino seco fuera del rango óptimo permitido (10.0% - 11.0%)',
     statusCode: 422
   },
   TRILLA_CRITICAL_DEFECT: {

@@ -6,8 +6,9 @@ export function selectLaboratorioData({ rawCatadores, rawLaboratorios, rawCaficu
     mapCatador(c, { laboratorios: rawLaboratorios })
   );
 
-  const mappedFisicos = rawEvaluacionesFisicas.map((ev) =>
-    mapMuestraYAnalisisFisico(ev, {
+  const mappedFisicos = rawEvaluacionesFisicas.map((ev) => {
+    const pre = rawPreofertas.find((p) => p.id === ev.preoferta_id);
+    return { ...mapMuestraYAnalisisFisico(ev, {
       preofertas: rawPreofertas,
       caficultores: rawCaficultores,
       fincas: rawFincas,
@@ -15,8 +16,11 @@ export function selectLaboratorioData({ rawCatadores, rawLaboratorios, rawCaficu
       variedades: rawVariedades,
       laboratorios: rawLaboratorios,
       sesiones: rawSesionesCatacion,
-    })
-  );
+    }), catador_ids: pre?.evaluacion_fisica_id === ev.id ? (pre.catador_ids || []) : [],
+    puedeAsignarCatadores: ['EN_INSPECCION_CAMPO', 'PENDIENTE_EVALUACION_LAB'].includes(pre?.estado)
+      && pre.laboratorio_asignado_id === ev.laboratorio_id
+      && pre.evaluacion_fisica_id === ev.id };
+  });
 
   const mappedSensoriales = rawSesionesCatacion.map((ses) =>
     mapSesionYAnalisisSensorial(ses, {
@@ -48,6 +52,10 @@ export function selectLaboratorioData({ rawCatadores, rawLaboratorios, rawCaficu
   return {
     laboratorios: rawLaboratorios,
     preofertas: rawPreofertas,
+    preofertasAsignadas: rawPreofertas.filter((pre) => pre.laboratorio_asignado_id
+      && pre.estado === 'PENDIENTE_EVALUACION_LAB'
+      && !rawEvaluacionesFisicas.some((ev) => ev.preoferta_id === pre.id
+        && ev.laboratorio_id === pre.laboratorio_asignado_id && ev.etapa === 'FASE_1_FINCA_MUESTRA')),
     caficultores: rawCaficultores,
     fincas: rawFincas,
     lotes: rawLotes,
@@ -71,27 +79,28 @@ export const laboratorioData = {
     resultados: [],
     laboratorios: [],
     preofertas: [],
+    preofertasAsignadas: [],
     caficultores: [],
     fincas: [],
     lotes: [],
     variedades: [],
   }),
   endpoints: {
-    rawCatadores: '/catadores',
+    rawCatadores: { url: '/catadores', allPages: true, strictResponse: true },
     rawLaboratorios: '/laboratorios',
     rawCaficultores: '/caficultores',
     rawFincas: '/fincas',
     rawLotes: '/lotes-cultivo',
     rawVariedades: '/variedades-cafe',
-    rawPreofertas: '/preofertas',
-    rawEvaluacionesFisicas: '/evaluaciones-fisicas',
+    rawPreofertas: { url: '/preofertas', allPages: true, strictResponse: true },
+    rawEvaluacionesFisicas: { url: '/evaluaciones-fisicas', allPages: true, strictResponse: true },
     rawSesionesCatacion: '/sesiones-catacion',
     rawInspeccionesMuestras: { url: '/inspecciones-finca', allPages: true },
   },
   routes: {
     '/laboratorio/catadores': ['rawCatadores', 'rawLaboratorios'],
     '/laboratorio/dashboard': ['rawCaficultores', 'rawEvaluacionesFisicas', 'rawFincas', 'rawLaboratorios', 'rawLotes', 'rawPreofertas', 'rawSesionesCatacion', 'rawVariedades'],
-    '/laboratorio/analisis-fisico': ['rawCaficultores', 'rawEvaluacionesFisicas', 'rawFincas', 'rawLaboratorios', 'rawLotes', 'rawPreofertas', 'rawSesionesCatacion', 'rawVariedades'],
+    '/laboratorio/analisis-fisico': ['rawCaficultores', 'rawCatadores', 'rawEvaluacionesFisicas', 'rawFincas', 'rawLaboratorios', 'rawLotes', 'rawPreofertas', 'rawSesionesCatacion', 'rawVariedades'],
     '/laboratorio/muestras': ['rawCaficultores', 'rawEvaluacionesFisicas', 'rawFincas', 'rawInspeccionesMuestras', 'rawLaboratorios', 'rawLotes', 'rawPreofertas', 'rawSesionesCatacion', 'rawVariedades'],
     '/laboratorio/resultados': ['rawCaficultores', 'rawEvaluacionesFisicas', 'rawFincas', 'rawLaboratorios', 'rawLotes', 'rawPreofertas', 'rawSesionesCatacion', 'rawVariedades'],
     '/laboratorio/analisis-sensorial': ['rawCaficultores', 'rawCatadores', 'rawEvaluacionesFisicas', 'rawFincas', 'rawLaboratorios', 'rawLotes', 'rawPreofertas', 'rawSesionesCatacion', 'rawVariedades'],

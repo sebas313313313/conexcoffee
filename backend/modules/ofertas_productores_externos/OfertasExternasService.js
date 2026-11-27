@@ -25,9 +25,8 @@ async function sendEmail(to, subject, message, path, label) {
 }
 
 async function verifyCaptcha(token, ip) {
+  if (process.env.NODE_ENV !== 'production') return;
   const secret = process.env.TURNSTILE_SECRET_KEY;
-  // El frontend de desarrollo puede usar el widget configurado o el control simulado.
-  if (!secret && ['development', 'test'].includes(process.env.NODE_ENV)) return;
   if (!secret) {
     throw new DomainError(ERROR_CATALOG.INTERNAL_ERROR.code,
       'La verificación de seguridad no está disponible.', null, 503);
@@ -149,7 +148,7 @@ export default class OfertasExternasService {
           usuario_id: user.id, empresa_exportadora_id: offer.empresa_id,
           nombres, apellidos, telefono_movil, departamento, municipio, tipo_documento, numero_documento, genero,
         }, { transaction: tx, logging: false });
-        await this.repository.link(offer.id, productor.id, caficultor.id, tx);
+        await this.repository.link(offer.id, productor.id, caficultor.id, offer.empresa_id, tx);
       });
     } catch (error) {
       if (error.name === 'SequelizeUniqueConstraintError') {
@@ -157,6 +156,105 @@ export default class OfertasExternasService {
       }
       throw error;
     }
+  }
+
+  async acceptDirect(userId, id, { contrasena, tipo_documento = 'CC', numero_documento, genero = 'Prefiero no responder' }) {
+    const hash_contrasena = await bcrypt.hash(contrasena, 10);
+    let result;
+    try {
+      result = await this.repository.transaction(async (tx) => {
+        const company = await this.requireCompany(userId, tx);
+        const offer = await this.repository.offerById(id, tx);
+        if (!offer || !offer.publicada_en || (offer.vence_en && new Date(offer.vence_en) <= new Date())) {
+          throw conflict('Esta oferta ya no está disponible.');
+        }
+        if (offer.vinculada_en) {
+          throw conflict('Esta oferta ya fue vinculada a una empresa.');
+        }
+        const reservedByOther = offer.empresa_id && offer.empresa_id !== company.id
+          && offer.invitacion_vence_en && new Date(offer.invitacion_vence_en) > new Date();
+        if (reservedByOther) {
+          throw conflict('Esta oferta tiene una invitación vigente con otra empresa.');
+        }
+
+        const productor = await this.repository.productorForOffer('id', id, tx);
+        if (!productor) throw conflict('Esta oferta ya no está disponible.');
+        await this.requireNewAccount(productor, tx);
+
+        const user = await UsuarioSistema.create({
+          correo_electronico: productor.correo_electronico, hash_contrasena,
+          rol_principal: 'CAFICULTOR', esta_activo: true, correo_verificado: true,
+          creado_por_usuario_id: userId,
+        }, { transaction: tx, logging: false });
+
+        const { nombres, apellidos, telefono_movil, departamento, municipio } = productor;
+        const caficultor = await this.caficultores.create({
+          usuario_id: user.id, empresa_exportadora_id: company.id,
+          nombres, apellidos, telefono_movil, departamento, municipio,
+          tipo_documento, numero_documento, genero,
+        }, { transaction: tx, logging: false });
+
+        await this.repository.link(id, productor.id, caficultor.id, company.id, tx);
+        return {
+          oferta_id: id,
+          caficultor_id: caficultor.id,
+          correo_electronico: productor.correo_electronico,
+          productor_nombre: `${nombres} ${apellidos}`.trim(),
+          empresa: company.razon_social,
+        };
+      });
+    } catch (error) {
+      if (error.name === 'SequelizeUniqueConstraintError') {
+        throw conflict('Ya existe un perfil con ese documento o una cuenta con ese correo.');
+      }
+      throw error;
+    }
+
+    let correo_enviado = false;
+    if (process.env.RESEND) {
+      try {
+        await this.sendEmail(
+          result.correo_electronico,
+          `${result.empresa} aceptó tu oferta en ConexCoffee`,
+          `Tu oferta fue aceptada por ${result.empresa} y ya tienes cuenta de caficultor. Ingresa con tu correo (${result.correo_electronico}) y la contraseña asignada por la empresa.`,
+          '/login',
+          'Iniciar sesión en ConexCoffee'
+        );
+        correo_enviado = true;
+      } catch {
+        correo_enviado = false;
+      }
+    }
+
+    return { ...result, correo_enviado };
+  }
+
+  async listLiberadas(userId, page) {
+    await this.requireCompany(userId);
+    const offers = await this.repository.listReleasedPreoffers((page - 1) * 20);
+    return { data: offers.slice(0, 20), meta: { page, hasNext: offers.length > 20 } };
+  }
+
+  async liberarPreoferta(userId, preofertaId) {
+    return this.repository.transaction(async (tx) => {
+      const company = await this.requireCompany(userId, tx);
+      const updated = await this.repository.releasePreoffer(preofertaId, company.id, tx);
+      if (!updated) {
+        throw conflict('No se pudo liberar esta preoferta (puede estar contratada, cancelada o no pertenecer a tu empresa).');
+      }
+      return updated;
+    });
+  }
+
+  async aceptarLiberada(userId, preofertaId) {
+    return this.repository.transaction(async (tx) => {
+      const company = await this.requireCompany(userId, tx);
+      const updated = await this.repository.takeReleasedPreoffer(preofertaId, company.id, tx);
+      if (!updated) {
+        throw conflict('Esta oferta libre ya fue tomada por otra empresa o expiró.');
+      }
+      return updated;
+    });
   }
 
   async notifyExpired() {

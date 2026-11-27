@@ -1,16 +1,29 @@
+import { useState } from 'react';
 import { Card } from '@/components/ui';
 import { StatCard } from '@/components/data-display';
-import { MapPin, ClipboardList, CheckCircle2, ShieldAlert, Calendar, UserCheck } from 'lucide-react';
-import { VisitasTecnicasList } from '../components';
+import { MapPin, ClipboardList, CheckCircle2, ShieldAlert, Calendar, UserCheck, ClipboardCheck } from 'lucide-react';
+import { VisitasTecnicasList, InspeccionTecnicaWizard } from '../components';
 
 export default function TecnicoDashboardPage() {
+  const [modalWizard, setModalWizard] = useState(false);
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-surface-900">Panel Técnico / Asistencia Técnica</h1>
-        <p className="text-surface-500 mt-1">
-          Acompañamiento agronómico en campo, verificación de fincas cafetaleras y buenas prácticas agrícolas (BPA)
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-surface-900">Panel Técnico / Asistencia Técnica</h1>
+          <p className="text-surface-500 mt-1">
+            Acompañamiento agronómico en campo, verificación de fincas cafetaleras y buenas prácticas agrícolas (BPA)
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setModalWizard(true)}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-terracota hover:bg-brand-terracota-dark text-white font-semibold text-sm shadow-md transition-colors cursor-pointer shrink-0"
+        >
+          <ClipboardCheck className="h-4 w-4" />
+          Nueva Inspección en Finca
+        </button>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -49,6 +62,14 @@ export default function TecnicoDashboardPage() {
           </div>
         </Card>
       </div>
+
+      {/* Modal Wizard de Inspección Técnica General */}
+      {modalWizard && (
+        <InspeccionTecnicaWizard
+          isOpen={modalWizard}
+          onClose={() => setModalWizard(false)}
+        />
+      )}
     </div>
   );
 }
