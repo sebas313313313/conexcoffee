@@ -105,7 +105,7 @@ export default function PublicFooter() {
         {/* Línea divisoria y Copyright */}
         <div className="pt-6 border-t border-white/20 text-center">
           <p className="text-xs text-white/80 tracking-wide font-normal">
-            © BUXTAR Todos los derechos reservados - 2026
+            © 2026 INNPROCAFÉ &amp; BUXTAR. Todos los derechos reservados.
           </p>
         </div>
       </div>

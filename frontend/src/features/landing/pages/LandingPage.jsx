@@ -25,7 +25,22 @@ import { animate, stagger } from 'animejs';
 // ============================================
 const HERO_SLIDES = [
   { id: 1, image: "/images/pagina-web/carousel/bg_front_page_one.png", titleLine1: "Conectamos con el origen.", titleHighlight: "Encuentra los mejores cafés de Colombia", description: "Conectamos pequeños productores colombianos de café verde de especialidad con compradores internacionales. Reunimos ofertas de café, consolidamos lotes y coordinamos la logística hacia destinos planificados para facilitar negociaciones y entregas internacionales", primaryBtn: { text: "Ofrecer mi café", to: "/register" }, secondaryBtn: { text: "Explorar cafés", to: "/destinos" } },
-  { id: 2, image: "/images/pagina-web/carousel/bg_front_page_two.png", titleLine1: "Nuestra propuesta de valor", titleHighlight: "Pequeños lotes. Grandes conexiones.", description: "Hacemos que la comercialización internacional de pequeños lotes de café sea más accesible y eficiente. Sabemos que pequeños caficultores colombianos producen cafés extraordinarios, pero enfrentan barreras para llegar a compradores internacionales. Al mismo tiempo, compradores interesados en estos cafés encuentran dificultades para adquirir volúmenes pequeños debido a los costos logísticos y la complejidad del comercio exterior. En CONEXCOFFEE acercamos ambas partes y organizamos operaciones comerciales mediante la consolidación de lotes y la coordinación logística hacia destinos específicos. Así, buscamos reducir barreras, aprovechar mejor los costos de transporte y facilitar negocios que individualmente resultan difíciles de concretar.", primaryBtn: { text: "Descubre nuestro modelo", to: "/nosotros" }, secondaryBtn: { text: "Explorar destinos", to: "/destinos" } },
+  {
+    id: 2,
+    image: '/images/pagina-web/carousel/bg_front_page_two.png',
+    titleLine1: 'Explora los secretos del café Colombiano,',
+    titleHighlight: 'Un viaje culinario imprescindible',
+    description:
+      'Descubre las notas sensoriales únicas de nuestras cordilleras, procesos de fermentación artesanal y cosechas evaluadas bajo los rigurosos estándares de la SCA.',
+    primaryBtn: {
+      text: 'Conocer más',
+      to: '/nosotros',
+    },
+    secondaryBtn: {
+      text: 'Ver Destinos',
+      to: '/destinos',
+    },
+  },
   { id: 3, image: "/images/pagina-web/carousel/bg_front_page_three.jpg", titleLine1: "Destinos comerciales", titleHighlight: "Conectamos orígenes con destinos.", description: "En CONEXCOFFEE desarrollamos operaciones hacia destinos internacionales planificados, reuniendo ofertas de café y coordinando envíos consolidados según la demanda y las condiciones comerciales y logísticas. Este modelo nos permite concentrar esfuerzos en mercados específicos, organizar oportunidades periódicas y ampliar gradualmente nuestras rutas de comercialización. Descubre los destinos disponibles y las próximas oportunidades para comprar café colombiano de especialidad.", primaryBtn: { text: "Explorar destinos", to: "/destinos" }, secondaryBtn: { text: "Ofrecer mi café", to: "/agregar-producto" } },
 ];
 
@@ -387,7 +402,7 @@ export default function LandingPage() {
         id="hero"
         onMouseEnter={() => setIsPaused(true)}
         onMouseLeave={() => setIsPaused(false)}
-        className="relative min-h-[500px] sm:min-h-[540px] lg:min-h-[580px] lg:h-[calc(100vh-10px)] lg:max-h-[700px] flex flex-col justify-center pt-24 sm:pt-26 pb-[120px] sm:pb-[130px] px-4 sm:px-6 lg:px-8 bg-black overflow-hidden select-none"
+        className="relative flex min-h-[500px] flex-col justify-center overflow-hidden bg-black px-4 pt-24 pb-6 select-none sm:px-6 sm:pt-26 lg:min-h-[580px] lg:px-8 lg:pb-36"
       >
         {/* Imágenes de Fondo con transición fluida */}
         {HERO_SLIDES.map((slide, idx) => (
@@ -410,7 +425,7 @@ export default function LandingPage() {
         ))}
 
         {/* Contenido del Slide Activo (Alineación Izquierda) */}
-        <div className="relative z-10 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8">
+        <div className="relative z-10 mx-auto w-full max-w-7xl px-0 sm:px-6 lg:px-8">
           <div key={current.id} className="animate-fadeIn max-w-3xl text-left">
             <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black text-white tracking-tight mb-3 sm:mb-4 leading-snug uppercase text-left">
               {current.titleLine1}{' '}
@@ -449,7 +464,7 @@ export default function LandingPage() {
         </div>
 
         {/* Flechas de Navegación del Carrusel */}
-        <div className="absolute inset-y-0 left-2 sm:left-4 z-20 flex items-center">
+        <div className="absolute inset-y-0 left-4 z-20 hidden items-center lg:flex">
           <button
             onClick={prevSlide}
             aria-label="Diapositiva anterior"
@@ -458,7 +473,7 @@ export default function LandingPage() {
             <ChevronLeft className="h-5 w-5 group-hover:scale-110 transition-transform" />
           </button>
         </div>
-        <div className="absolute inset-y-0 right-2 sm:right-4 z-20 flex items-center">
+        <div className="absolute inset-y-0 right-4 z-20 hidden items-center lg:flex">
           <button
             onClick={nextSlide}
             aria-label="Siguiente diapositiva"
@@ -469,13 +484,14 @@ export default function LandingPage() {
         </div>
 
         {/* Indicadores de Paginación */}
-        <div className="absolute bottom-6 left-0 right-0 z-20 flex justify-center gap-2">
+        <div className="relative z-20 my-6 flex justify-center gap-6 lg:absolute lg:bottom-28 lg:left-0 lg:right-0 lg:my-0 lg:gap-4">
           {HERO_SLIDES.map((slide, idx) => (
             <button
               key={slide.id}
               onClick={() => setCurrentSlide(idx)}
               aria-label={`Ir a la diapositiva ${idx + 1}`}
-              className={`h-2 sm:h-2.5 rounded-full transition-all duration-300 cursor-pointer ${idx === currentSlide
+              aria-current={idx === currentSlide ? 'true' : undefined}
+              className={`relative before:absolute before:-inset-3 h-2 sm:h-2.5 rounded-full transition-all duration-300 cursor-pointer ${idx === currentSlide
                 ? 'w-7 sm:w-8 bg-brand-orange'
                 : 'w-2 sm:w-2.5 bg-white/40 hover:bg-white/70'
                 }`}

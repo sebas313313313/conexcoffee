@@ -276,7 +276,7 @@ export default function NosotrosPage() {
             <div className="lg:col-span-7 space-y-6">
               <div>
                 <span className="text-brand-orange font-bold text-xs uppercase tracking-widest block mb-2">
-                  Nuestro Compromiso Inquebrantable
+                  Nuestra propuesta de valor
                 </span>
                 <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-white tracking-tight">
                   PROMESA DE VALOR
@@ -287,11 +287,10 @@ export default function NosotrosPage() {
               {/* Frase textual oficial destacada en bloque */}
               <div className="promesa-quote p-6 rounded-xl bg-black/60 border-l-4 border-brand-orange border-r border-t border-b border-stone-800">
                 <p className="text-base sm:text-lg text-surface-100 font-medium leading-relaxed italic">
-                  &ldquo;Facilitamos la conexión entre pequeños caficultores de cafés de especialidad en Colombia
-                  y compradores internacionales, asegurando una experiencia basada en calidad, transparencia,
-                  precio justo y entrega puntual hasta su destino.&rdquo;
+                  Pequeños lotes. Grandes conexiones.
                 </p>
               </div>
+              <p className="promesa-quote text-base text-surface-100 leading-relaxed">Hacemos que la comercialización internacional de pequeños lotes de café sea más accesible y eficiente. Sabemos que pequeños caficultores colombianos producen cafés extraordinarios, pero enfrentan barreras para llegar a compradores internacionales. Al mismo tiempo, compradores interesados en estos cafés encuentran dificultades para adquirir volúmenes pequeños debido a los costos logísticos y la complejidad del comercio exterior. En CONEXCOFFEE acercamos ambas partes y organizamos operaciones comerciales mediante la consolidación de lotes y la coordinación logística hacia destinos específicos. Así, buscamos reducir barreras, aprovechar mejor los costos de transporte y facilitar negocios que individualmente resultan difíciles de concretar.</p>
 
               {/* 4 Pilares de la Promesa de Valor */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
