@@ -24,54 +24,9 @@ import { animate, stagger } from 'animejs';
 // Diapositivas Oficiales del Hero Carousel
 // ============================================
 const HERO_SLIDES = [
-  {
-    id: 1,
-    image: '/images/pagina-web/carousel/bg_front_page_one.png',
-    titleLine1: 'Compra café verde de especialidad',
-    titleHighlight: 'Directamente desde Colombia',
-    description:
-      'Conectamos pequeños Caficultores de cafés de especialidad en Colombia con compradores internacionales, garantizando la calidad, transparencia, precio justo y la entrega hasta su destino.',
-    primaryBtn: {
-      text: 'Crear Cuenta Gratis',
-      to: '/register',
-    },
-    secondaryBtn: {
-      text: 'Explorar Destinos Cafeteros',
-      to: '/destinos',
-    },
-  },
-  {
-    id: 2,
-    image: '/images/pagina-web/carousel/bg_front_page_two.png',
-    titleLine1: 'Explora los secretos del café Colombiano,',
-    titleHighlight: 'Un viaje culinario imprescindible',
-    description:
-      'Descubre las notas sensoriales únicas de nuestras cordilleras, procesos de fermentación artesanal y cosechas evaluadas bajo los rigurosos estándares de la SCA.',
-    primaryBtn: {
-      text: 'Conocer más',
-      to: '/nosotros',
-    },
-    secondaryBtn: {
-      text: 'Ver Destinos',
-      to: '/destinos',
-    },
-  },
-  {
-    id: 3,
-    image: '/images/pagina-web/carousel/bg_front_page_three.jpg',
-    titleLine1: 'Embárcate en un viaje sensorial:',
-    titleHighlight: 'El tesoro del café Colombiano',
-    description:
-      'Monitorea en tiempo real los contenedores marítimos activos y asegura lotes de origen certificado con trazabilidad garantizada hasta puerto de destino.',
-    primaryBtn: {
-      text: 'Conocer más',
-      to: '/destinos',
-    },
-    secondaryBtn: {
-      text: 'Publicar café',
-      to: '/agregar-producto',
-    },
-  },
+  { id: 1, image: "/images/pagina-web/carousel/bg_front_page_one.png", titleLine1: "Conectamos con el origen.", titleHighlight: "Encuentra los mejores cafés de Colombia", description: "Conectamos pequeños productores colombianos de café verde de especialidad con compradores internacionales. Reunimos ofertas de café, consolidamos lotes y coordinamos la logística hacia destinos planificados para facilitar negociaciones y entregas internacionales", primaryBtn: { text: "Ofrecer mi café", to: "/register" }, secondaryBtn: { text: "Explorar cafés", to: "/destinos" } },
+  { id: 2, image: "/images/pagina-web/carousel/bg_front_page_two.png", titleLine1: "Nuestra propuesta de valor", titleHighlight: "Pequeños lotes. Grandes conexiones.", description: "Hacemos que la comercialización internacional de pequeños lotes de café sea más accesible y eficiente. Sabemos que pequeños caficultores colombianos producen cafés extraordinarios, pero enfrentan barreras para llegar a compradores internacionales. Al mismo tiempo, compradores interesados en estos cafés encuentran dificultades para adquirir volúmenes pequeños debido a los costos logísticos y la complejidad del comercio exterior. En CONEXCOFFEE acercamos ambas partes y organizamos operaciones comerciales mediante la consolidación de lotes y la coordinación logística hacia destinos específicos. Así, buscamos reducir barreras, aprovechar mejor los costos de transporte y facilitar negocios que individualmente resultan difíciles de concretar.", primaryBtn: { text: "Descubre nuestro modelo", to: "/nosotros" }, secondaryBtn: { text: "Explorar destinos", to: "/destinos" } },
+  { id: 3, image: "/images/pagina-web/carousel/bg_front_page_three.jpg", titleLine1: "Destinos comerciales", titleHighlight: "Conectamos orígenes con destinos.", description: "En CONEXCOFFEE desarrollamos operaciones hacia destinos internacionales planificados, reuniendo ofertas de café y coordinando envíos consolidados según la demanda y las condiciones comerciales y logísticas. Este modelo nos permite concentrar esfuerzos en mercados específicos, organizar oportunidades periódicas y ampliar gradualmente nuestras rutas de comercialización. Descubre los destinos disponibles y las próximas oportunidades para comprar café colombiano de especialidad.", primaryBtn: { text: "Explorar destinos", to: "/destinos" }, secondaryBtn: { text: "Ofrecer mi café", to: "/agregar-producto" } },
 ];
 
 const FINCAS_MAPA = [
@@ -206,7 +161,7 @@ export default function LandingPage() {
   }, []);
 
   // ====================================================
-  // Efectos Anime.js: 5. Modelo de Negocio (3 Tarjetas)
+  // Efectos Anime.js: 5. Unimos pequeños lotes para crear grandes oportunidades. (3 Tarjetas)
   // ====================================================
   useEffect(() => {
     const el = modeloRef.current;
@@ -311,7 +266,7 @@ export default function LandingPage() {
   }, [activeFinca]);
 
   // ====================================================
-  // Efectos Anime.js: 7. Talento Humano Cafetero
+  // Efectos Anime.js: 7. ¿Quiénes somos?
   // ====================================================
   useEffect(() => {
     const el = equipoRef.current;
@@ -549,14 +504,14 @@ export default function LandingPage() {
       >
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 sm:gap-6">
           <h2 className="text-xl sm:text-2xl lg:text-3xl font-black text-white uppercase tracking-wider text-center sm:text-left drop-shadow-sm">
-            Conoce nuestros destinos
+            Conectamos orígenes con destinos.
           </h2>
           <Link to="/destinos" className="shrink-0">
             <button
               type="button"
               className="inline-flex items-center gap-2 px-6 py-2.5 bg-white text-brand-terracota hover:bg-surface-50 font-black text-xs sm:text-sm uppercase tracking-wider rounded-xl shadow-md hover:shadow-lg transition-all duration-200 cursor-pointer group"
             >
-              <span>Click aquí</span>
+              <span>Explorar destinos</span>
               <ChevronRight className="h-4 w-4 group-hover:translate-x-1 transition-transform text-brand-orange" />
             </button>
           </Link>
@@ -618,21 +573,20 @@ export default function LandingPage() {
       </section>
 
       {/* ============================================
-          5. Sección: Modelo de Negocio (3 tarjetas)
+          5. Sección: Unimos pequeños lotes para crear grandes oportunidades. (3 tarjetas)
           ============================================ */}
       <section ref={modeloRef} className="py-24 px-4 sm:px-6 lg:px-8 bg-white">
         <div className="max-w-7xl mx-auto">
           <div className="anime-modelo-header opacity-0 text-center max-w-3xl mx-auto mb-16 will-change-transform">
             <div className="inline-flex items-center gap-2 text-primary-700 font-bold text-xs uppercase tracking-wider mb-2">
               <TrendingUp className="h-4 w-4" />
-              <span>Flujo de Valor Integral</span>
+              <span>Nuestro modelo de comercialización</span>
             </div>
             <h2 className="text-3xl sm:text-4xl font-extrabold text-surface-900 tracking-tight mb-4">
-              Modelo de Negocio
+              Unimos pequeños lotes para crear grandes oportunidades.
             </h2>
             <p className="text-surface-600 text-base sm:text-lg">
-              Una sinergia directa estructurada en tres pilares que transforman la comercialización
-              del café desde la semilla hasta la taza.
+              Consolidamos ofertas. Optimizamos recursos. Conectamos destinos. Una compra individual de café en pequeños volúmenes puede resultar costosa cuando requiere asumir por separado los gastos de preparación, transporte y comercio internacional. En CONEXCOFFEE organizamos ofertas de diferentes productores hacia destinos comerciales comunes, facilitando la consolidación de carga y una mejor distribución de determinados costos logísticos. Nuestro objetivo es que el volumen deje de ser una barrera tan importante para acceder a cafés diferenciados y construir relaciones comerciales sostenibles.
             </p>
           </div>
 
@@ -653,12 +607,10 @@ export default function LandingPage() {
                 </div>
                 <div className="p-6">
                   <h3 className="text-xl font-bold text-surface-900 mb-3">
-                    Productores de café colombiano
+                    Para pequeños productores
                   </h3>
                   <p className="text-sm text-surface-600 leading-relaxed">
-                    Caficultores familiares y cooperativas regionales que cultivan micro-lotes de
-                    alta especialidad con prácticas sostenibles, accediendo a compradores
-                    nacionales e internacionales con pagos justos y sin comisiones abusivas.
+                    Tu café tiene calidad. Nosotros te ayudamos a conectarlo con nuevos mercados. No necesitas convertirte en exportador para explorar oportunidades internacionales. A través de CONEXCOFFEE puedes dar a conocer tu café, destacar su origen y atributos de calidad y acceder a compradores interesados. Nuestro modelo contempla la coordinación de servicios de comercialización y exportación para facilitar tu participación en operaciones internacionales.
                   </p>
                 </div>
               </div>
@@ -667,7 +619,7 @@ export default function LandingPage() {
                   to="/register"
                   className="text-xs font-bold text-brand-terracota hover:text-primary-800 inline-flex items-center gap-1"
                 >
-                  <span>Registrar como Productor</span>
+                  <span>Quiero ofrecer mi café</span>
                   <span className="anime-arrow-icon inline-block will-change-transform">
                     <ArrowRight className="h-3.5 w-3.5" />
                   </span>
@@ -694,12 +646,10 @@ export default function LandingPage() {
                 </div>
                 <div className="p-6">
                   <h3 className="text-xl font-bold text-surface-900 mb-3">
-                    ConexCoffee y Agenda Cafetera
+                    Conectamos a quienes producen calidad con quienes la buscan.
                   </h3>
                   <p className="text-sm text-surface-600 leading-relaxed">
-                    El motor tecnológico que sincroniza calendarios de cosecha, perfiles de catación
-                    SCA, contratos inteligentes, verificación de calidad en laboratorio y logística
-                    de entrega garantizada en un solo ecosistema confiable.
+                    Conectamos pequeños productores colombianos de café verde de especialidad con compradores internacionales. Reunimos ofertas de café, consolidamos lotes y coordinamos la logística hacia destinos planificados para facilitar negociaciones y entregas internacionales
                   </p>
                 </div>
               </div>
@@ -708,7 +658,7 @@ export default function LandingPage() {
                   to="/destinos"
                   className="text-xs font-bold text-brand-terracota hover:text-primary-800 inline-flex items-center gap-1"
                 >
-                  <span>Explorar el Ecosistema</span>
+                  <span>Conoce cómo funciona</span>
                   <span className="anime-arrow-icon inline-block will-change-transform">
                     <ArrowRight className="h-3.5 w-3.5" />
                   </span>
@@ -732,12 +682,10 @@ export default function LandingPage() {
                 </div>
                 <div className="p-6">
                   <h3 className="text-xl font-bold text-surface-900 mb-3">
-                    Consumidor Final
+                    Para compradores internacionales
                   </h3>
                   <p className="text-sm text-surface-600 leading-relaxed">
-                    Tostadores artesanales, cadenas de cafeterías, empresas gastronómicas y amantes
-                    del buen café que reciben lotes frescos con trazabilidad completa, respaldando la
-                    sostenibilidad social del campo cafetero.
+                    Encuentra cafés extraordinarios sin complicar tu operación. Descubre cafés colombianos de especialidad, conoce a sus productores y selecciona los perfiles que mejor se adaptan a tus necesidades. CONEXCOFFEE facilita la coordinación comercial, la consolidación de lotes y las soluciones logísticas disponibles para cada destino, incluyendo alternativas de gestión de importación y entrega mediante operadores habilitados.
                   </p>
                 </div>
               </div>
@@ -746,7 +694,7 @@ export default function LandingPage() {
                   to="/register"
                   className="text-xs font-bold text-primary-700 hover:text-primary-800 inline-flex items-center gap-1"
                 >
-                  <span>Comprar Café de Especialidad</span>
+                  <span>Quiero comprar café</span>
                   <span className="anime-arrow-icon inline-block will-change-transform">
                     <ArrowRight className="h-3.5 w-3.5" />
                   </span>
@@ -765,14 +713,13 @@ export default function LandingPage() {
           <div className="anime-fincas-header opacity-0 text-center max-w-3xl mx-auto mb-16 will-change-transform">
             <div className="inline-flex items-center gap-2 text-primary-700 font-bold text-xs uppercase tracking-wider mb-2">
               <MapPin className="h-4 w-4" />
-              <span>Geolocalización Productiva</span>
+              <span>Explora nuestros cafés</span>
             </div>
             <h2 className="text-3xl sm:text-4xl font-extrabold text-surface-900 tracking-tight mb-4">
-              Nuestras fincas
+              Cafés con identidad de origen, calidad y carácter.
             </h2>
             <p className="text-surface-600 text-base sm:text-lg">
-              Explora las fincas y predios cafetaleros georreferenciados que forman parte de la red
-              ConexCoffee a lo largo de la geografía colombiana.
+              Descubre ofertas de café verde de especialidad de pequeños productores colombianos. Explora sus regiones de origen, variedades, procesos, perfiles de taza y disponibilidad para encontrar cafés que respondan a tus necesidades. Conoce la historia de cada productor y consulta las oportunidades comerciales vinculadas a nuestros destinos planificados.
             </p>
           </div>
 
@@ -801,8 +748,7 @@ export default function LandingPage() {
               </div>
               <h3 className="text-2xl font-bold text-surface-900 mb-2">{activeFinca.nombre}</h3>
               <p className="text-sm text-surface-600 mb-6 leading-relaxed">
-                Finca certificada con trazabilidad de origen disponible. Sus lotes son auditados
-                periódicamente en laboratorio y comercializados bajo contratos transparentes.
+                Conoce al productor, su finca y la historia de su café. Accede a información disponible sobre el origen, los procesos y el recorrido de cada lote, fortaleciendo la transparencia comercial.
               </p>
 
               <div className="space-y-3 text-xs text-surface-600 border-t border-surface-100 pt-4 mb-6">
@@ -831,7 +777,7 @@ export default function LandingPage() {
       </section>
 
       {/* ============================================
-          7. Sección: "Contamos con un equipo dedicado y trabajador" + Imagen
+          7. Sección: "Nacimos en el origen para conectar nuevos mercados." + Imagen
           ============================================ */}
       <section ref={equipoRef} className="py-24 px-4 sm:px-6 lg:px-8 bg-white">
         <div className="max-w-7xl mx-auto">
@@ -839,21 +785,16 @@ export default function LandingPage() {
             <div className="anime-equipo-text opacity-0 will-change-transform">
               <div className="inline-flex items-center gap-2 text-primary-700 font-bold text-xs uppercase tracking-wider mb-3">
                 <Users className="h-4 w-4" />
-                <span>Talento Humano Cafetero</span>
+                <span>¿Quiénes somos?</span>
               </div>
               <h2 className="text-3xl sm:text-4xl font-extrabold text-surface-900 tracking-tight mb-6">
-                Contamos con un equipo dedicado y trabajador
+                Nacimos en el origen para conectar nuevos mercados.
               </h2>
               <p className="text-surface-600 text-base sm:text-lg leading-relaxed mb-6">
-                Detrás de cada contrato, cada cata y cada envío en ConexCoffee, hay agrónomos,
-                catadores con certificación Q-Grader, ingenieros de software y asesores de comercio
-                exterior comprometidos con el éxito de nuestros productores y la satisfacción de
-                los compradores.
+                CONEXCOFFEE es una plataforma colombiana de comercialización de café verde de especialidad, creada para acercar a pequeños productores y compradores internacionales mediante soluciones comerciales, tecnológicas y logísticas.
               </p>
               <p className="text-surface-600 text-sm sm:text-base leading-relaxed mb-8">
-                Trabajamos en campo de la mano con las familias caficultoras, brindando asesoría
-                técnica en procesos de fermentación controlada y empaque al vacío para garantizar
-                que la frescura llegue intacta al cliente final.
+                Reconocemos que muchos productores cuentan con cafés de gran calidad, pero no disponen de la estructura, el conocimiento o el volumen necesarios para exportar individualmente. También sabemos que los compradores internacionales necesitan alternativas para acceder a estos cafés sin asumir toda la complejidad de operaciones pequeñas y dispersas. Por eso, desarrollamos un modelo que combina visibilidad comercial, información de calidad, trazabilidad digital, consolidación de lotes y coordinación de servicios de comercio internacional. CONEXCOFFEE es resultado de la alianza estratégica entre INNPROCAFÉ S.A.S., empresa caucana con experiencia en producción y exportación de café, y BUXTAR CORP S.A.S., especializada en soluciones tecnológicas para el sector agropecuario. Creemos que cada café representa el trabajo de productores, familias y territorios que merecen acceder a nuevas oportunidades. Trabajamos para que el origen, la calidad y la eficiencia logística se conviertan en conexiones comerciales de valor para productores y compradores.
               </p>
 
               <div className="flex flex-wrap gap-4">
@@ -878,11 +819,10 @@ export default function LandingPage() {
                     Equipo en Campo & Laboratorio
                   </span>
                   <h3 className="text-2xl font-bold text-white mt-1 mb-2">
-                    Pasión por la Calidad en Cada Taza
+                    Del origen al destino, hacemos posibles nuevas oportunidades.
                   </h3>
                   <p className="text-xs sm:text-sm text-surface-300 leading-relaxed max-w-md">
-                    Nuestro equipo acompaña la evaluación de humedades, conteo de defectos y análisis
-                    sensorial para asegurar la excelencia en cada lote.
+                    Integramos conexión comercial, conocimiento del productor, información de calidad, trazabilidad y logística consolidada para facilitar el acceso al café colombiano de especialidad.
                   </p>
                 </div>
               </div>

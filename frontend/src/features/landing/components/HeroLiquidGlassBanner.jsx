@@ -6,12 +6,12 @@ import { useEffect, useRef, useState } from 'react';
 import { Sprout, FlaskConical, MapPin, Handshake, Globe, ShieldCheck } from 'lucide-react';
 
 const FEATURES = [
-  { label: 'Café verde de especialidad', icon: Sprout },
-  { label: 'Calidad verificada por laboratorios', icon: FlaskConical },
-  { label: 'Trazabilidad desde la finca', icon: MapPin },
-  { label: 'Compra directa con productores', icon: Handshake },
-  { label: 'Exportación internacional', icon: Globe },
-  { label: 'Pago seguro y confiable', icon: ShieldCheck },
+  { label: 'Conexión directa con pequeños productores', icon: Sprout },
+  { label: 'Calidad evaluada para comprar con confianza', icon: FlaskConical },
+  { label: 'Origen y trazabilidad digital', icon: MapPin },
+  { label: 'Consolidación de lotes y eficiencia logística', icon: Handshake },
+  { label: 'Comercio internacional más sencillo', icon: Globe },
+  { label: 'Transparencia en cada operación', icon: ShieldCheck },
 ];
 
 // ============================================

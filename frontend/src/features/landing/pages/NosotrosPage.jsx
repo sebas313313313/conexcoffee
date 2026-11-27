@@ -139,7 +139,7 @@ export default function NosotrosPage() {
             <div ref={heroRef} className="lg:col-span-6 text-left space-y-6">
               <div className="hero-anim inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-brand-terracota/30 border border-brand-orange/50 text-brand-orange text-xs font-bold uppercase tracking-wider">
                 <Sparkles className="h-3.5 w-3.5" />
-                <span>Sobre ConexCoffee & Agenda Cafetera</span>
+                <span>¿Quiénes somos?</span>
               </div>
 
               <h1 className="hero-anim text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white tracking-tight uppercase leading-tight">
@@ -148,9 +148,7 @@ export default function NosotrosPage() {
               </h1>
 
               <p className="hero-anim text-surface-200 text-base sm:text-lg leading-relaxed max-w-xl">
-                Somos el puente tecnológico y logístico que conecta a los pequeños caficultores de cafés
-                de especialidad en Colombia con tostadores y compradores de todo el mundo, garantizando
-                rigor de laboratorio, transparencia, precio justo y entregas directas en contenedores.
+                CONEXCOFFEE es una plataforma colombiana de comercialización de café verde de especialidad, creada para acercar a pequeños productores y compradores internacionales mediante soluciones comerciales, tecnológicas y logísticas.
               </p>
 
               {/* Sellos de confianza en el Hero */}
@@ -242,10 +240,7 @@ export default function NosotrosPage() {
                   <span>Laboratorio y Análisis de Calidad</span>
                 </h3>
                 <p className="text-sm text-surface-600 leading-relaxed">
-                  Agenda Cafetera es una plataforma web diseñada para ayudar a los caficultores a comercializar
-                  sus cultivos de café de manera efectiva. Nos encargamos de recolectar muestras de los cultivos
-                  y someterlas a rigurosas pruebas de laboratorio para determinar su tipo y puntaje de calidad SCA.
-                  Esto permite obtener una información detallada y precisa sobre cada grano.
+                  Reconocemos que muchos productores cuentan con cafés de gran calidad, pero no disponen de la estructura, el conocimiento o el volumen necesarios para exportar individualmente. También sabemos que los compradores internacionales necesitan alternativas para acceder a estos cafés sin asumir toda la complejidad de operaciones pequeñas y dispersas.
                 </p>
               </div>
 
@@ -255,10 +250,7 @@ export default function NosotrosPage() {
                   <span>Comercialización Internacional en Contenedores</span>
                 </h3>
                 <p className="text-sm text-surface-600 leading-relaxed">
-                  Una vez obtenidos los resultados analíticos, se asigna un precio adecuado al café y se procede
-                  a su comercialización a nivel internacional a través de contenedores consolidados. De esta manera,
-                  cualquier persona o empresa interesada en el café podrá realizar su compra con certeza,
-                  independientemente de su ubicación geográfica en el mundo.
+                  Por eso, desarrollamos un modelo que combina visibilidad comercial, información de calidad, trazabilidad digital, consolidación de lotes y coordinación de servicios de comercio internacional. CONEXCOFFEE es resultado de la alianza estratégica entre INNPROCAFÉ S.A.S., empresa caucana con experiencia en producción y exportación de café, y BUXTAR CORP S.A.S., especializada en soluciones tecnológicas para el sector agropecuario.
                 </p>
               </div>
 
@@ -268,10 +260,7 @@ export default function NosotrosPage() {
                   <span>Empoderamiento y Valor Real para el Caficultor</span>
                 </h3>
                 <p className="text-sm text-surface-600 leading-relaxed">
-                  El objetivo principal de Agenda Cafetera es proporcionar a los caficultores una plataforma
-                  confiable y eficiente para promover sus productos en el mercado global. Al utilizar esta herramienta,
-                  los productores obtienen un valor justo por su café de alta calidad y acceden a un público
-                  internacional, maximizando así sus oportunidades comerciales.
+                  Creemos que cada café representa el trabajo de productores, familias y territorios que merecen acceder a nuevas oportunidades. Trabajamos para que el origen, la calidad y la eficiencia logística se conviertan en conexiones comerciales de valor para productores y compradores.
                 </p>
               </div>
             </div>
@@ -442,17 +431,16 @@ export default function NosotrosPage() {
 
           <div className="max-w-3xl mx-auto space-y-5">
             <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-              ¿Listo para formar parte del ecosistema ConexCoffee?
+              Tu próxima conexión comercial comienza en el origen.
             </h2>
             <p className="text-sm sm:text-base text-surface-300 leading-relaxed max-w-xl mx-auto">
-              Si eres caficultor, broker, tostaduría o comprador internacional, conéctate directamente
-              con el mercado de cafés de especialidad más transparente de Colombia.
+              Ya sea que produzcas un café de especialidad o busques perfiles únicos para tu negocio, CONEXCOFFEE te acerca a nuevas oportunidades. Descubre cómo conectar con el café colombiano mediante un modelo de comercialización que integra calidad, trazabilidad y soluciones logísticas consolidadas.
             </p>
 
             <div className="pt-4 flex flex-wrap gap-4 justify-center">
               <Link to="/register">
                 <Button variant="primary" size="md" className="gap-2 bg-brand-orange hover:bg-brand-terracota text-white">
-                  <span>Registrarme Ahora</span>
+                  <span>Quiero ofrecer mi café</span>
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               </Link>
@@ -462,7 +450,7 @@ export default function NosotrosPage() {
                   className="inline-flex items-center justify-center gap-2 font-semibold rounded-lg px-4 py-2 text-sm border border-stone-600 bg-stone-800 text-white hover:bg-stone-700 hover:border-stone-500 transition-colors cursor-pointer"
                 >
                   <Ship className="h-4 w-4 text-brand-orange" />
-                  <span>Conocer Nuestros Destinos</span>
+                  <span>Quiero comprar café</span>
                 </button>
               </Link>
             </div>

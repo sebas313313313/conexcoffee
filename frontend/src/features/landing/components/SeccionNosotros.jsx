@@ -13,17 +13,29 @@ import { animate, stagger } from 'animejs';
 
 const FEATURES = [
   {
-    title: 'Precios Justos y Transparentes',
-    desc: 'El caficultor recibe el valor real de su dedicación y calidad, sin comisiones abusivas.',
+    "title": "Conexión directa con pequeños productores",
+    "desc": "Descubre cafés de especialidad desde su origen y conoce a los productores que los cultivan. Facilitamos relaciones comerciales cercanas y nuevas oportunidades para quienes producen cafés de alta calidad."
   },
   {
-    title: 'Trazabilidad Total de Cosecha',
-    desc: 'Datos verificables desde la finca y altimetría hasta el análisis de laboratorio.',
+    "title": "Origen y trazabilidad digital",
+    "desc": "Conoce al productor, su finca y la historia de su café. Accede a información disponible sobre el origen, los procesos y el recorrido de cada lote, fortaleciendo la transparencia comercial."
   },
   {
-    title: 'Contratos Seguros y Custodia de Fondos',
-    desc: 'Operaciones comerciales blindadas de inicio a fin con liquidación garantizada.',
+    "title": "Calidad evaluada para comprar con confianza",
+    "desc": "Consulta información de las evaluaciones físicas y sensoriales realizadas a los cafés ofrecidos. Identifica perfiles de taza, compara atributos y solicita muestras disponibles para tomar decisiones de compra mejor informadas."
   },
+  {
+    "title": "Consolidación de lotes y eficiencia logística",
+    "desc": "Agrupamos ofertas de distintos productores con destino a un mismo mercado, coordinando cargas consolidadas para aprovechar mejor la capacidad logística y buscar costos más competitivos frente a operaciones individuales."
+  },
+  {
+    "title": "Comercio internacional más sencillo",
+    "desc": "Facilitamos la estructuración de operaciones de compra y venta y coordinamos servicios de exportación, importación y entrega, según las condiciones de cada destino. Así, productores y compradores pueden participar sin tener que gestionar individualmente todos los procesos de comercio exterior."
+  },
+  {
+    "title": "Transparencia en cada operación",
+    "desc": "Promovemos negociaciones respaldadas por información clara sobre calidad, cantidades, precios, condiciones de pago, responsabilidades comerciales y entrega. Coordinamos el seguimiento de los lotes conforme a los servicios y acuerdos aplicables a cada operación."
+  }
 ];
 
 export default function SeccionNosotros() {
@@ -237,18 +249,15 @@ export default function SeccionNosotros() {
           <div ref={textColRef}>
             <div className="nosotros-anim-text inline-flex items-center gap-2 text-brand-terracota font-bold text-xs uppercase tracking-wider mb-3 px-3 py-1 rounded-full bg-brand-tint border border-brand-terracota/20">
               <Award className="h-4 w-4" />
-              <span>Ventaja ConexCoffee</span>
+              <span>¿Por qué elegir CONEXCOFFEE?</span>
             </div>
 
             <h2 className="nosotros-anim-text text-3xl sm:text-4xl font-extrabold text-surface-900 tracking-tight mb-6">
-              ¿Por qué elegirnos?
+              Del origen al destino, hacemos posibles nuevas oportunidades.
             </h2>
 
             <p className="nosotros-anim-text text-surface-600 text-base sm:text-lg leading-relaxed mb-6">
-              En ConexCoffee eliminamos la intermediación especulativa que afecta a los caficultores
-              y encarece los costos de los compradores. Facilitamos un canal transparente donde
-              cada grano cuenta con origen certificado, análisis físico y sensorial verificado, y
-              liquidaciones directas y seguras.
+              Integramos conexión comercial, conocimiento del productor, información de calidad, trazabilidad y logística consolidada para facilitar el acceso al café colombiano de especialidad.
             </p>
 
             <div ref={featureListRef} className="space-y-3 mb-8">
@@ -280,7 +289,7 @@ export default function SeccionNosotros() {
                   onMouseLeave={handleBtnLeave}
                   onMouseDown={handleBtnDown}
                 >
-                  <span>Conoce Más Sobre Nosotros</span>
+                  <span>Conoce CONEXCOFFEE</span>
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               </Link>
@@ -324,11 +333,10 @@ export default function SeccionNosotros() {
                   Café de Origen Colombiano
                 </span>
                 <h3 className="text-2xl sm:text-3xl font-extrabold text-white mt-1 mb-2 tracking-tight">
-                  Grano Seleccionado a Mano
+                  Pequeños lotes. Grandes conexiones.
                 </h3>
                 <p className="text-xs sm:text-sm text-surface-300 leading-relaxed max-w-md">
-                  Cosechas recolectadas en su punto óptimo de maduración por familias caficultoras,
-                  secadas al sol en camas africanas y evaluadas bajo los rigurosos estándares de la SCA.
+                  Hacemos que la comercialización internacional de pequeños lotes de café sea más accesible y eficiente.
                 </p>
 
                 {/* Badges animados */}
