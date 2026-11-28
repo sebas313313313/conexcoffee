@@ -40,9 +40,9 @@ const MAP_ESTADO = {
   Pendiente: 'OFERTA_DIRECTA_ASIGNADA',
   'En Evaluación': 'PENDIENTE_EVALUACION_LAB',
   Asignada: 'EN_INSPECCION_CAMPO',
-  Aprobada: 'CONTRATADA',
-  Aceptada: 'CONTRATADA',
-  Publicada: 'CONTRATADA',
+  Aprobada: 'OFERTA_PUBLICADA',
+  Aceptada: 'OFERTA_PUBLICADA',
+  Publicada: 'OFERTA_PUBLICADA',
   Rechazada: 'RECHAZADA_CALIDAD',
   Disponible: 'OFERTA_LIBRE',
   Reservada: 'EN_NEGOCIACION',
@@ -255,10 +255,10 @@ class PreofertaService extends BaseService {
     delete payload.laboratorio_asignado_id;
     delete payload.motivo_decision;
     delete payload.fecha_decision;
-    if (['CONTRATADA', 'RECHAZADA_CALIDAD'].includes(payload.estado)) {
+    if (['OFERTA_PUBLICADA', 'CONTRATADA', 'RECHAZADA_CALIDAD'].includes(payload.estado)) {
       const current = await this.getById(id);
       if ((current.asistente_tecnico_id || current.laboratorio_asignado_id) && current.estado !== payload.estado) {
-        throw new DomainError(ERROR_CATALOG.VALIDATION_ERROR.code, 'Registra la decisión de compra después de recibir las cataciones', null, 422);
+        throw new DomainError(ERROR_CATALOG.VALIDATION_ERROR.code, 'Publica la oferta desde la decisión de empresa después de recibir las cataciones', null, 422);
       }
     }
     return await super.update(id, payload, options);
@@ -306,9 +306,9 @@ class PreofertaService extends BaseService {
   async cambiarEstado(id, nuevoEstado) {
     const preoferta = await this.getById(id);
     const mapped = MAP_ESTADO[nuevoEstado] || nuevoEstado;
-    if (['CONTRATADA', 'RECHAZADA_CALIDAD'].includes(mapped)
+    if (['OFERTA_PUBLICADA', 'CONTRATADA', 'RECHAZADA_CALIDAD'].includes(mapped)
       && (preoferta.asistente_tecnico_id || preoferta.laboratorio_asignado_id) && preoferta.estado !== mapped) {
-      throw new DomainError(ERROR_CATALOG.VALIDATION_ERROR.code, 'Registra la decisión de compra después de recibir las cataciones', null, 422);
+      throw new DomainError(ERROR_CATALOG.VALIDATION_ERROR.code, 'Publica la oferta desde la decisión de empresa después de recibir las cataciones', null, 422);
     }
     return await preoferta.update({ estado: mapped });
   }

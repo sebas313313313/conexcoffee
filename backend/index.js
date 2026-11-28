@@ -39,6 +39,8 @@ import InventarioPrecintoQrRouter from './modules/inventario_precintos_qr/router
 import SacoCafeRouter from './modules/sacos_cafe/router/SacoCafeRouter.js';
 import TrazabilidadEscaneoRouter from './modules/trazabilidad_escaneos/router/TrazabilidadEscaneoRouter.js';
 import ContenedorVirtualRouter from './modules/contenedores_virtuales/router/ContenedorVirtualRouter.js';
+import TrillaRouter from './modules/logistica_empresa/TrillaRouter.js';
+import OfertasPublicasRouter from './modules/preofertas/router/OfertasPublicasRouter.js';
 import PedidoInternacionalRouter from './modules/pedidos_internacionales/router/PedidoInternacionalRouter.js';
 import PagosPasarelaRouter from './modules/pagos_pasarela/router/PagosPasarelaRouter.js';
 import AlertaSeguridadRouter from './modules/alertas_seguridad/router/AlertaSeguridadRouter.js';
@@ -161,6 +163,8 @@ app.use('/api/inventario-precintos-qr', InventarioPrecintoQrRouter);
 app.use('/api/sacos-cafe', SacoCafeRouter);
 app.use('/api/trazabilidad-escaneos', TrazabilidadEscaneoRouter);
 app.use('/api/contenedores-virtuales', ContenedorVirtualRouter);
+app.use('/api/trillas', TrillaRouter);
+app.use('/api/ofertas-publicas', OfertasPublicasRouter);
 app.use('/api/contenedores', ContenedorVirtualRouter);
 app.use('/api/pedidos-internacionales', PedidoInternacionalRouter);
 app.use('/api/pedidos', PedidoInternacionalRouter);

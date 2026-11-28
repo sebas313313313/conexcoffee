@@ -1,39 +1,33 @@
 import api from '@/lib/axios';
 import { readRoleCollection } from '../shared/readRoleCollection';
-import { seleccionarContenedoresTrilla } from './modeloTrilla.js';
 
 export async function cargarTrillaEmpresa(empresaId, signal) {
-  const leer = (url, params) => readRoleCollection(api, { url, params, allPages: true, strictResponse: true }, signal);
-  const porIds = async (url, campo, ids) => {
-    const unicos = [...new Set(ids.filter(Boolean))];
-    const resultado = [];
-    for (let inicio = 0; inicio < unicos.length; inicio += 30) {
-      resultado.push(...await leer(url, { [campo]: unicos.slice(inicio, inicio + 30) }));
-    }
-    return resultado;
-  };
-  const contenedores = (await leer('/contenedores-virtuales', { empresa_exportadora_id: empresaId }))
-    .filter((item) => String(item.empresa_exportadora_id) === String(empresaId)
-      && ['LLENO_CERRADO', 'EN_PREPARACION_PUERTO'].includes(item.estado));
-  const pedidos = await porIds('/pedidos-internacionales', 'contenedor_id', contenedores.map((item) => item.id));
-  const [preofertas, pagos, laboratorios] = await Promise.all([
-    porIds('/preofertas', 'id', pedidos.map((item) => item.preoferta_id)),
-    porIds('/pagos', 'pedido_id', pedidos.map((item) => item.id)),
-    leer('/laboratorios', { empresa_id: empresaId }),
+  const [response,laboratorios] = await Promise.all([
+    api.get('/trillas',{signal,strictResponse:true}),
+    readRoleCollection(api,{url:'/laboratorios',params:{empresa_id:empresaId},allPages:true,strictResponse:true},signal),
   ]);
-  const [caficultores, fincas, variedades, evaluaciones] = await Promise.all([
-    porIds('/caficultores', 'id', preofertas.map((item) => item.caficultor_id)),
-    porIds('/fincas', 'id', preofertas.map((item) => item.finca_id)),
-    preofertas.length ? leer('/variedades-cafe') : [],
-    porIds('/evaluaciones-fisicas', 'preoferta_id', preofertas.map((item) => item.id)),
-  ]);
-  return {
-    contenedores: seleccionarContenedoresTrilla({ empresaId, contenedores, pedidos, pagos, preofertas, caficultores, fincas, variedades }),
-    laboratorios: laboratorios.filter((item) => String(item.empresa_id) === String(empresaId)),
-    evaluaciones,
+  return { lotes:response.data.map(mapTrilla),laboratorios,contenedores:[],evaluaciones:[] };
+}
+
+export function mapTrilla(row) {
+  return { ...row,origenReal:true,clave:row.oferta_id,ofertaId:row.oferta_id,codigo:row.codigo_preoferta,
+    caficultor:[row.nombres,row.apellidos].filter(Boolean).join(' '),finca:row.nombre_finca,
+    identificacion:row.numero_documento,telefono:row.telefono_movil,kilosVendidos:Number(row.cantidad_kg),
+    laboratorio:row.nombre_laboratorio,
+    recepcion:row.trilla_id ? {pesoRecibido:Number(row.peso_recibido_kg),laboratorioId:row.laboratorio_id,
+      fecha:row.fecha_recepcion,observaciones:row.observaciones_recepcion} : null,
+    evaluacion:row.informe_id ? {...row,id:row.informe_id} : null,
+    preparacion:row.evaluacion_id ? {estado:row.estado,evaluacionId:row.evaluacion_id,malla:row.malla,norma:row.norma,
+      empaqueKg:row.empaque_kg,excelsoKg:row.excelso_kg??'',pasillasKg:row.pasillas_kg??'',observaciones:row.observaciones} : null,
   };
 }
 
+export async function registrarRecepcionTrilla(preId,payload) {
+  const {data}=await api.put('/trillas/preoferta/'+preId+'/recepcion',payload,{strictResponse:true});return data;
+}
+export async function registrarPreparacionTrilla(preId,payload,consolidar) {
+  const {data}=await api.put('/trillas/preoferta/'+preId+'/preparacion',{...payload,consolidar},{strictResponse:true});return data;
+}
 export const claveBorradoresTrilla = (empresaId, prueba = false) => `empresa:trilla${prueba ? '-demo' : ''}:v1:${empresaId}`;
 
 export function leerBorradoresTrilla(empresaId, prueba = false) {

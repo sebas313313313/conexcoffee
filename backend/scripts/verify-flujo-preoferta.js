@@ -40,7 +40,7 @@ try {
   const original = await Preoferta.findByPk(profile.original_id, { transaction });
   const base = original.toJSON();
   delete base.id;
-  for (const decision of ['COMPRAR', 'NO_COMPRAR']) {
+  for (const decision of ['PUBLICAR', 'NO_PUBLICAR']) {
     const pre = await Preoferta.create({ ...base, codigo_preoferta: `TEST-${randomUUID().slice(0, 12)}`,
       empresa_aliada_asignada_id: profile.empresa_id, estado: 'OFERTA_DIRECTA_ASIGNADA',
       asistente_tecnico_id: null, laboratorio_asignado_id: null, fecha_decision: null, motivo_decision: null }, { transaction });
@@ -49,7 +49,7 @@ try {
     assert.equal((await workflow.snapshots([pre.id], transaction))[0].puede_asignar_laboratorio, true);
     await workflow.asignarLaboratorio(pre.id, profile.laboratorio_id, company);
     assert.match((await workflow.snapshots([pre.id], transaction))[0].estado_flujo, /Laboratorio asignado/);
-    await assert.rejects(workflow.decidir(pre.id, { decision }, company), (e) => e.statusCode === 422);
+    await assert.rejects(workflow.decidir(pre.id, { decision, precio_kg_usd: 12 }, company), (e) => e.statusCode === 422);
     await assert.rejects(workflow.registrarAnalisis(pre.id, {}, laboratory), (e) => e.statusCode === 422);
     const analysis = await workflow.registrarAnalisis(pre.id, { analista_nombre: 'Verificación de flujo',
       peso_muestra_analizada_gramos: 350, humedad_porcentaje: 10.8, densidad_g_l: 700,
@@ -71,7 +71,7 @@ try {
     for (let index = 0; index < tasters.length; index++) {
       const before = (await workflow.snapshots([pre.id], transaction))[0];
       assert.equal(before.puede_decidir, false);
-      await assert.rejects(workflow.decidir(pre.id, { decision }, company), (e) => e.statusCode === 422);
+      await assert.rejects(workflow.decidir(pre.id, { decision, precio_kg_usd: 12 }, company), (e) => e.statusCode === 422);
       const detail = groupedDetail(createGroups().map((g) => ({ ...g, confirmadas: [0, 1, 2, 3, 4, 5, 6, 7, 8] })), 'Resultado de prueba');
       await workflow.registrarCatacion(session.id, { puntuacion_catador: 77.78,
         conclusion_catador: 'Resultado de prueba', detalle_evaluacion: detail },
@@ -84,12 +84,12 @@ try {
     assert.equal(saved.detalle_evaluacion.grupos.length, 5);
     assert.equal(saved.detalle_evaluacion.tazas_por_grupo, 5);
     assert.equal(saved.detalle_evaluacion.grupos[0].cantidad_tazas, 5);
-    const result = await workflow.decidir(pre.id, { decision, motivo: 'Prueba transaccional' }, company);
+    const result = await workflow.decidir(pre.id, { decision, precio_kg_usd: 12, motivo: 'Prueba transaccional' }, company);
     assert.equal(result.id, pre.id);
-    assert.equal(result.estado, decision === 'COMPRAR' ? 'CONTRATADA' : 'RECHAZADA_CALIDAD');
-    await assert.rejects(workflow.decidir(pre.id, { decision }, company), (e) => e.statusCode === 422);
+    assert.equal(result.estado, decision === 'PUBLICAR' ? 'OFERTA_PUBLICADA' : 'RECHAZADA_CALIDAD');
+    await assert.rejects(workflow.decidir(pre.id, { decision, precio_kg_usd: 12 }, company), (e) => e.statusCode === 422);
   }
-  console.log(`OK: flujo AT → laboratorio → análisis físico → ${tasters.length} catador(es) → comprar/no comprar. Registros de prueba revertidos.`);
+  console.log(`OK: flujo AT → laboratorio → análisis físico → ${tasters.length} catador(es) → publicar/no publicar. Registros de prueba revertidos.`);
 } catch (error) {
   console.error('Falló la verificación:', error.original?.code || error.code || error.name, error.message);
   process.exitCode = 1;

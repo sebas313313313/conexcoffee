@@ -6,6 +6,8 @@ import EmpresaExportadora from '../../empresas_exportadoras/EmpresaExportadora.j
 import AsignacionSesionCatacion from '../AsignacionSesionCatacion.js';
 import HojaCatacionCva from '../../hojas_catacion_cva/HojaCatacionCva.js';
 import { Op } from 'sequelize';
+import { sequelize } from '../../../config/database.js';
+import { assertHojaEditable } from '../../hojas_catacion_cva/finalization.js';
 
 class SesionCatacionService extends BaseService {
   /**
@@ -13,6 +15,24 @@ class SesionCatacionService extends BaseService {
    */
   constructor(repository) {
     super(repository, 'Sesión de Catación Sensorial');
+  }
+
+  async update(id, data) {
+    return sequelize.transaction(async transaction => {
+      await this.getById(id, { transaction, lock: transaction.LOCK.UPDATE });
+      const hojas = await HojaCatacionCva.findAll({ where: { sesion_id: id }, transaction });
+      hojas.forEach(hoja => assertHojaEditable(hoja));
+      return super.update(id, data, { transaction });
+    });
+  }
+
+  async delete(id) {
+    return sequelize.transaction(async transaction => {
+      await this.getById(id, { transaction, lock: transaction.LOCK.UPDATE });
+      const hojas = await HojaCatacionCva.findAll({ where: { sesion_id: id }, transaction });
+      hojas.forEach(hoja => assertHojaEditable(hoja));
+      return super.delete(id, { transaction });
+    });
   }
 
   async create(data, options = {}) {
@@ -66,7 +86,7 @@ class SesionCatacionService extends BaseService {
 
     const [asignaciones, hojas] = await Promise.all([
       AsignacionSesionCatacion.findAll({ where: { catador_id: catador.id }, attributes: ['sesion_id'] }),
-      HojaCatacionCva.findAll({ where: { catador_id: catador.id }, attributes: ['sesion_id', 'puntuacion_catador_individual'] })
+      HojaCatacionCva.findAll({ where: { catador_id: catador.id }, attributes: ['id', 'sesion_id', 'puntuacion_catador_individual', 'detalle_evaluacion', 'conclusion_catador', 'fecha_catacion'] })
     ]);
     const ids = [...new Set([...asignaciones, ...hojas].map((row) => row.sesion_id))];
     if (!ids.length) return { data: [], meta: { page: 1, limit: 20, totalRecords: 0, totalPages: 0 } };
@@ -76,7 +96,9 @@ class SesionCatacionService extends BaseService {
       const hoja = hojas.find((h) => h.sesion_id === row.id && h.puntuacion_catador_individual != null);
       return { ...(row.toJSON ? row.toJSON() : row), unido: true,
         estado: hoja ? 'Completada' : 'En Proceso',
-        mi_puntuacion: hoja?.puntuacion_catador_individual ?? null };
+        mi_puntuacion: hoja?.puntuacion_catador_individual ?? null,
+        mi_hoja_id: hoja?.id ?? null, detalle_evaluacion: hoja?.detalle_evaluacion ?? null,
+        conclusion_catador: hoja?.conclusion_catador ?? null, fecha_catacion: hoja?.fecha_catacion ?? null };
     }), meta: result.meta };
   }
 
@@ -100,11 +122,15 @@ class SesionCatacionService extends BaseService {
       throw new DomainError(ERROR_CATALOG.ROLE_UNAUTHORIZED.code, 'Tu cuenta no tiene un perfil de catador activo', null, 403);
     }
 
+    const hoja = await HojaCatacionCva.findOne({ where: { sesion_id: sesion.id, catador_id: catador.id } });
     const [asignacion, creada] = await AsignacionSesionCatacion.findOrCreate({
       where: { sesion_id: sesion.id, catador_id: catador.id },
       defaults: { estado: 'PENDIENTE' }
     });
-    return { sesion, asignacion, ya_asignada: !creada };
+    return { sesion: { ...sesion.toJSON(), estado: hoja?.puntuacion_catador_individual != null ? 'Completada' : 'En Proceso',
+      mi_puntuacion: hoja?.puntuacion_catador_individual ?? null, detalle_evaluacion: hoja?.detalle_evaluacion ?? null,
+      conclusion_catador: hoja?.conclusion_catador ?? null, fecha_catacion: hoja?.fecha_catacion ?? null },
+      asignacion, ya_asignada: !creada };
   }
 
   async createQrPayload(id, usuario) {

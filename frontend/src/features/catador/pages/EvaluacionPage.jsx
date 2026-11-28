@@ -61,6 +61,7 @@ export default function EvaluacionPage() {
 
   // Al hacer clic en "Unirse"
   const handleUnirse = (item) => {
+    if (item.estado === 'Completada') return;
     // Si aún no está unido, lo unimos
     if (!item.unido) {
       actualizar.mutate({
@@ -230,7 +231,7 @@ export default function EvaluacionPage() {
                       <Users className="w-3.5 h-3.5 text-primary-600" />
                       <span>
                         <strong className="text-surface-700">Participantes:</strong>{' '}
-                        {item.cantidadParticipantes} {item.cupoMaximo ? `/ ${item.cupoMaximo}` : ''} catadores
+                        {item.cantidadParticipantes ?? 'Sin registrar'} {item.cupoMaximo ? `/ ${item.cupoMaximo}` : ''} catadores
                       </span>
                     </div>
                   </div>

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { ModuloCabecera } from '@/components/data-display';
 import TrillaPanel from '../components/TrillaPanel';
+import { useEmpresa } from '@/hooks/useEmpresa';
 
 import {
   Search,
@@ -14,21 +15,23 @@ import {
   Plus,
   Users,
   PackageCheck,
+  Trash2,
+  LockKeyhole,
 } from 'lucide-react';
 import { QueryState } from '@/components/feedback';
 import {
   useEmpresaContenedores,
   useCrearEmpresaContenedor,
   useActualizarEmpresaContenedor,
-  useEmpresaOfertas,
   useEmpresaBrokers,
 } from '../hooks/useEmpresaData';
 
+const normalizarDestino = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, ' ').toLowerCase();
 export default function EmpresaContenedoresPage() {
+  const {asignarOfertasContenedor,retirarOfertaContenedor,cambiarEstadoContenedor,eliminarContenedor,comprasOfertas}=useEmpresa();
   const contenedoresQuery = useEmpresaContenedores();
   const contenedores = contenedoresQuery.data || [];
-  const ofertasQuery = useEmpresaOfertas();
-  const ofertasDisponibles = ofertasQuery.data || [];
+  const ofertasDisponibles = comprasOfertas;
   const brokersQuery = useEmpresaBrokers();
   const brokersDisponibles = brokersQuery.data || [];
   const crearMutation = useCrearEmpresaContenedor();
@@ -54,10 +57,10 @@ export default function EmpresaContenedoresPage() {
     cantidad_cafe_kg: 19000,
     capacidad_total_kg: 19000,
     fecha_apertura: new Date().toISOString().split('T')[0],
-    fecha_cierre_estimada: '2026-10-30',
-    fecha_envio: '2026-11-05',
-    fecha_entrega_estimada: '2026-12-01',
-    broker: 'OSCAR VALVERDE',
+    fecha_cierre_estimada: '',
+    fecha_envio: '',
+    fecha_entrega_estimada: '',
+    broker: '',
   });
 
   // Formulario para asignar oferta
@@ -65,10 +68,12 @@ export default function EmpresaContenedoresPage() {
   const [asignandoOfertas, setAsignandoOfertas] = useState(false);
   const ofertasPrevias = contenedorSeleccionado?.ofertas_asignadas ?? [];
   const asignables = ofertasDisponibles.filter((oferta) =>
-    Number(oferta.cantidad_kg) > 0 && !ofertasPrevias.some((previa) => previa.codigo === oferta.codigo)
+    oferta.esAsignableContenedor && Number(oferta.pesoTrilladoKg) > 0 && !ofertasPrevias.some((previa) => previa.id === oferta.id)
+      && normalizarDestino(oferta.pais_destino) === normalizarDestino(contenedorSeleccionado?.pais_destino)
+      && normalizarDestino(oferta.puerto_destino) === normalizarDestino(contenedorSeleccionado?.puerto_destino)
   );
   const seleccionadas = asignables.filter((oferta) => ofertasSeleccionadasIds.includes(oferta.id));
-  const pesoSeleccionado = seleccionadas.reduce((peso, oferta) => peso + Number(oferta.cantidad_kg), 0);
+  const pesoSeleccionado = seleccionadas.reduce((peso, oferta) => peso + Number(oferta.pesoTrilladoKg), 0);
   const pesoNuevo = Number(contenedorSeleccionado?.cantidad_cafe_kg ?? 0) + pesoSeleccionado;
   const excedeCapacidad = pesoNuevo > Number(contenedorSeleccionado?.capacidad_total_kg ?? 0);
 
@@ -97,7 +102,8 @@ export default function EmpresaContenedoresPage() {
       ...nuevoContenedor,
       cantidad_cafe_kg: 0,
       capacidad_total_kg: Number(nuevoContenedor.capacidad_total_kg) || 19000,
-      estado: 'Publicado',
+      estado: 'Oculto',
+      broker_destino_id: nuevoContenedor.broker,
       ofertas_asignadas: [],
       brokers_asignados: [nuevoContenedor.broker],
     };
@@ -112,10 +118,10 @@ export default function EmpresaContenedoresPage() {
           cantidad_cafe_kg: 19000,
           capacidad_total_kg: 19000,
           fecha_apertura: new Date().toISOString().split('T')[0],
-          fecha_cierre_estimada: '2026-10-30',
-          fecha_envio: '2026-11-05',
-          fecha_entrega_estimada: '2026-12-01',
-          broker: 'OSCAR VALVERDE',
+          fecha_cierre_estimada: '',
+          fecha_envio: '',
+          fecha_entrega_estimada: '',
+          broker: '',
         });
       },
     });
@@ -125,7 +131,13 @@ export default function EmpresaContenedoresPage() {
     e.preventDefault();
     if (!contenedorEdicion) return;
 
-    actualizarMutation.mutate(contenedorEdicion, {
+    actualizarMutation.mutate({id:contenedorEdicion.id,payload:{
+      codigo:contenedorEdicion.codigo,puerto_embarque_colombia:contenedorEdicion.puerto_embarque_colombia,
+      pais_destino:contenedorEdicion.pais_destino,puerto_destino:contenedorEdicion.puerto_destino,
+      broker_destino_id:contenedorEdicion.broker_destino_id,capacidad_total_kg:contenedorEdicion.capacidad_total_kg,
+      fecha_apertura:contenedorEdicion.fecha_apertura,fecha_cierre_estimada:contenedorEdicion.fecha_cierre_estimada,
+      fecha_envio:contenedorEdicion.fecha_envio,fecha_entrega_estimada:contenedorEdicion.fecha_entrega_estimada,
+    }}, {
       onSuccess: () => {
         setModalEditar(false);
       },
@@ -133,28 +145,15 @@ export default function EmpresaContenedoresPage() {
   };
 
   const handleTogglePublicacion = (contenedor) => {
-    const nuevoEstado = contenedor.estado === 'Publicado' ? 'Oculto' : 'Publicado';
-    actualizarMutation.mutate({ ...contenedor, estado: nuevoEstado });
+    actualizarMutation.mutate({id:contenedor.id,payload:{publicado:!contenedor.publicado}});
   };
 
   const handleAsignarOferta = async (e) => {
     e.preventDefault();
     if (!contenedorSeleccionado || !seleccionadas.length || excedeCapacidad || asignandoOfertas) return;
-    const nuevasOfertas = seleccionadas.map((oferta) => ({
-      id: oferta.id,
-      codigo: oferta.codigo,
-      variedad: oferta.variedad,
-      sacos: oferta.sacos,
-      peso_kg: Number(oferta.cantidad_kg),
-    }));
     setAsignandoOfertas(true);
     try {
-      await actualizarMutation.mutateAsync({
-        ...contenedorSeleccionado,
-        kilos_reservados: pesoNuevo,
-        cantidad_cafe_kg: pesoNuevo,
-        ofertas_asignadas: [...ofertasPrevias, ...nuevasOfertas],
-      });
+      await asignarOfertasContenedor(contenedorSeleccionado.id, seleccionadas.map(oferta=>oferta.id));
       setModalAsignar(false);
     } catch {
       // El provider informa el error. Se conserva la selección para reintentar.
@@ -163,6 +162,18 @@ export default function EmpresaContenedoresPage() {
     }
   };
 
+  const ejecutarOperacion = async (accion) => {
+    try { await accion(); setModalDetalle(false); setContenedorSeleccionado(null); }
+    catch { /* El Provider informa el error real del servidor. */ }
+  };
+  const retirarOferta = async (ofertaId) => {
+    try {
+      const registro = await retirarOfertaContenedor(contenedorSeleccionado.id, ofertaId);
+      setContenedorSeleccionado({ ...contenedorSeleccionado, ...registro,
+        cantidad_cafe_kg: Number(registro.kilos_carga), estadoLogistico: registro.estado,
+        estado: registro.publicado ? 'Publicado' : 'Oculto' });
+    } catch { /* Conservar el detalle si falla el retiro. */ }
+  };
   const abrirEdicion = (c) => {
     setContenedorEdicion({ ...c });
     setModalEditar(true);
@@ -180,6 +191,7 @@ export default function EmpresaContenedoresPage() {
       />
 
       {/* Selector de sub-módulos dentro de Contenedores */}
+      <div className="flex justify-end"><button type="button" onClick={()=>contenedoresQuery.refetch?.()} className="text-sm font-semibold text-brand-terracota hover:underline">Actualizar contenedores y excelso disponible</button></div>
       <div className="flex flex-wrap items-center gap-2 border-b border-stone-200 pb-3">
         <button
           type="button"
@@ -317,6 +329,8 @@ export default function EmpresaContenedoresPage() {
                         >
                           {c.estado}
                         </span>
+                        <p className="mt-1 text-[10px] text-surface-500">{c.labelEstadoLogistico}</p>
+                        {c.alerta_calidad&&<p className="text-xs text-danger-700">Revisar calidad de la carga</p>}
                       </td>
                       <td className="py-4 px-4 text-right">
                         <div className="flex items-center justify-end gap-1.5">
@@ -346,6 +360,7 @@ export default function EmpresaContenedoresPage() {
                           {/* 3. Asignar Oferta */}
                           <button
                             type="button"
+                            disabled={c.estadoLogistico!=='ABIERTO_RECOLECCION'}
                             onClick={() => {
                               setContenedorSeleccionado(c);
                               setOfertasSeleccionadasIds([]);
@@ -371,6 +386,13 @@ export default function EmpresaContenedoresPage() {
                           </button>
 
                           {/* 5. Ocultar / Publicar */}
+                          {['ABIERTO_RECOLECCION','LLENO_CERRADO'].includes(c.estadoLogistico)&&<button type="button"
+                            title={c.estadoLogistico==='ABIERTO_RECOLECCION'?'Cerrar carga':'Reabrir carga'}
+                            onClick={()=>ejecutarOperacion(()=>cambiarEstadoContenedor(c.id,c.estadoLogistico==='ABIERTO_RECOLECCION'?'LLENO_CERRADO':'ABIERTO_RECOLECCION'))}
+                            className="rounded-lg p-1.5 text-brand-terracota hover:bg-brand-tint"><LockKeyhole className="h-4 w-4" /></button>}
+                          {c.estadoLogistico==='ABIERTO_RECOLECCION'&&!c.publicado&&!c.ofertas_asignadas.length&&<button type="button"
+                            title="Eliminar contenedor vacío" onClick={()=>ejecutarOperacion(()=>eliminarContenedor(c.id))}
+                            className="rounded-lg p-1.5 text-danger-700 hover:bg-danger-50"><Trash2 className="h-4 w-4" /></button>}
                           <button
                             type="button"
                             onClick={() => handleTogglePublicacion(c)}
@@ -561,12 +583,14 @@ export default function EmpresaContenedoresPage() {
                   Broker Asignado *
                 </label>
                 <select
+                  required
                   value={nuevoContenedor.broker}
                   onChange={(e) => setNuevoContenedor({ ...nuevoContenedor, broker: e.target.value })}
                   className="w-full px-3 py-2 border border-stone-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-700/20 bg-white"
                 >
-                  {brokersDisponibles.map((b) => (
-                    <option key={b.id} value={`${b.primer_nombre} ${b.primer_apellido}`}>
+                  <option value="">Selecciona un broker</option>
+                  {brokersDisponibles.filter(b=>b.activo).map((b) => (
+                    <option key={b.id} value={b.id}>
                       {b.primer_nombre} {b.primer_apellido} ({b.zona_comercial})
                     </option>
                   ))}
@@ -670,8 +694,10 @@ export default function EmpresaContenedoresPage() {
                           <span className="font-medium text-stone-800">{of.variedad}</span>
                         </div>
                         <span className="font-bold text-stone-900">
-                          {of.peso_kg.toLocaleString('es-CO')} Kg ({of.sacos} sacos)
+                          {of.peso_kg.toLocaleString('es-CO')} kg ({of.sacos} sacos completos{of.saco_parcial_kg>0 ? ` + parcial de ${of.saco_parcial_kg} kg` : ''})
                         </span>
+                        {contenedorSeleccionado.estadoLogistico==='ABIERTO_RECOLECCION'&&<button type="button"
+                          onClick={()=>retirarOferta(of.id)} className="ml-3 text-xs font-semibold text-danger-700 hover:underline">Retirar</button>}
                       </div>
                     ))}
                   </div>
@@ -704,7 +730,7 @@ export default function EmpresaContenedoresPage() {
                 </div>
                 <button type="button" onClick={() => { setModalDetalle(false); setTabActiva('preparacion_lote'); }}
                   className="flex items-center gap-2 rounded-xl border border-surface-200 px-4 py-3 text-sm font-medium text-brand-terracota hover:bg-brand-tint">
-                  <PackageCheck className="h-4 w-4" aria-hidden="true" /> Ver preparación de los lotes vendidos
+                  <PackageCheck className="h-4 w-4" aria-hidden="true" /> Ver trilla de las ofertas asignadas
                 </button>
               </div>
             </div>
@@ -779,7 +805,7 @@ export default function EmpresaContenedoresPage() {
               </div>
 
               <fieldset disabled={asignandoOfertas}>
-                <legend className="mb-2 font-semibold text-stone-700">Selecciona una o varias ofertas</legend>
+                <legend className="mb-2 font-semibold text-stone-700">Pedidos comprados por sacos para este país y puerto</legend>
                 <div className="max-h-[32dvh] divide-y divide-stone-100 overflow-y-auto rounded-xl border border-stone-200">
                   {asignables.map((oferta) => (
                     <label key={oferta.id} className="flex cursor-pointer items-center gap-3 p-3 hover:bg-stone-50">
@@ -789,11 +815,11 @@ export default function EmpresaContenedoresPage() {
                           const { checked } = event.target;
                           setOfertasSeleccionadasIds((ids) => checked ? [...ids, oferta.id] : ids.filter((id) => id !== oferta.id));
                         }} />
-                      <span className="flex-1"><strong>{oferta.codigo}</strong> · {oferta.variedad}</span>
-                      <span className="whitespace-nowrap">{Number(oferta.cantidad_kg).toLocaleString('es-CO')} kg</span>
+                      <span className="flex-1"><strong>{oferta.codigo_pedido}</strong> · {oferta.codigo} · {oferta.variedad}<span className="block text-xs text-surface-500">{oferta.comprador} · {oferta.cantidad_unidades} sacos · {oferta.pais_destino}, {oferta.puerto_destino}</span></span>
+                      <span className="whitespace-nowrap">{Number(oferta.pesoTrilladoKg).toLocaleString('es-CO')} kg</span>
                     </label>
                   ))}
-                  {!asignables.length && <p className="p-3 text-stone-600">No hay ofertas disponibles para asignar.</p>}
+                  {!asignables.length && <p className="p-3 text-stone-600">No hay pedidos de compra sin asignar, con trilla consolidada, para el país y puerto de este contenedor.</p>}
                 </div>
                 <p className="mt-2 font-medium text-stone-700" aria-live="polite">
                   {seleccionadas.length} seleccionadas · {pesoSeleccionado.toLocaleString('es-CO')} kg
@@ -843,13 +869,21 @@ export default function EmpresaContenedoresPage() {
 
             <form onSubmit={handleGuardarEdicion} className="space-y-3 text-xs">
               <div className="grid grid-cols-2 gap-3">
+                <label className="font-semibold">Código<input required value={contenedorEdicion.codigo} onChange={e=>setContenedorEdicion({...contenedorEdicion,codigo:e.target.value})} className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-2" /></label>
+                <label className="font-semibold">Capacidad de excelso (kg)<input required type="number" min="0.01" step="0.01" value={contenedorEdicion.capacidad_total_kg} onChange={e=>setContenedorEdicion({...contenedorEdicion,capacidad_total_kg:e.target.value})} className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-2" /></label>
+                <label className="font-semibold">Puerto de destino<input required value={contenedorEdicion.puerto_destino} onChange={e=>setContenedorEdicion({...contenedorEdicion,puerto_destino:e.target.value})} className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-2" /></label>
+                <label className="font-semibold">Broker<select required value={contenedorEdicion.broker_destino_id} onChange={e=>setContenedorEdicion({...contenedorEdicion,broker_destino_id:e.target.value})} className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-2">{brokersDisponibles.filter(b=>b.activo).map(b=><option key={b.id} value={b.id}>{b.nombre_empresa||`${b.primer_nombre} ${b.primer_apellido}`}</option>)}</select></label>
+                <label className="font-semibold">Fecha de envío<input required type="date" value={contenedorEdicion.fecha_envio} onChange={e=>setContenedorEdicion({...contenedorEdicion,fecha_envio:e.target.value})} className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-2" /></label>
+                <label className="font-semibold">Fecha de entrega<input type="date" value={contenedorEdicion.fecha_entrega_estimada} onChange={e=>setContenedorEdicion({...contenedorEdicion,fecha_entrega_estimada:e.target.value})} className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-2" /></label>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-stone-700 mb-1">País Origen</label>
+                  <label className="block font-semibold text-stone-700 mb-1">Puerto de embarque</label>
                   <input
                     type="text"
-                    value={contenedorEdicion.pais_origen}
+                    value={contenedorEdicion.puerto_embarque_colombia}
                     onChange={(e) =>
-                      setContenedorEdicion({ ...contenedorEdicion, pais_origen: e.target.value })
+                      setContenedorEdicion({ ...contenedorEdicion, puerto_embarque_colombia: e.target.value })
                     }
                     className="w-full px-3 py-2 border border-stone-200 rounded-xl"
                   />

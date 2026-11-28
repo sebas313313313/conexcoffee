@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { AsignarLaboratorioPreofertaModal, DecisionCompraPreofertaModal } from '../components/PreofertaWorkflowModals';
+import InformeLaboratorioPreoferta from '../components/InformeLaboratorioPreoferta';
 import { QueryState } from '@/components/feedback';
 import { useEmpresa } from '@/hooks/useEmpresa';
 import { getErrorMessage } from '@/lib/axios';
@@ -38,6 +39,7 @@ export default function EmpresaOfertasPage({ vistaInicial = 'ofertas' }) {
   const { liberarPreofertaEmpresa, asignarTecnico, asignarLaboratorio, decidirCompra, laboratorios } = useEmpresa();
   const [preofertaLaboratorio, setPreofertaLaboratorio] = useState(null);
   const [decisionCompra, setDecisionCompra] = useState(null);
+  const [informePreoferta, setInformePreoferta] = useState(null);
   const [asignandoTecnico, setAsignandoTecnico] = useState(false);
 
   // Estados de datos vía TanStack Query
@@ -73,6 +75,7 @@ export default function EmpresaOfertasPage({ vistaInicial = 'ofertas' }) {
   // Filtrado de Preofertas
   // ----------------------------------------------------
   const preofertasFiltradas = preofertas.filter((p) => {
+    if (['OFERTA_PUBLICADA','CONTRATADA'].includes(p.rawEstado)) return false;
     const term = searchTerm.toLowerCase();
     const matchTerm =
       p.codigo.toLowerCase().includes(term) ||
@@ -142,10 +145,10 @@ export default function EmpresaOfertasPage({ vistaInicial = 'ofertas' }) {
   };
 
   const handleAbrirRechazar = (item) => {
-    setDecisionCompra({ preoferta: item, decision: 'NO_COMPRAR' });
+    setDecisionCompra({ preoferta: item, decision: 'NO_PUBLICAR' });
   };
   const handleAbrirConversion = (item) => {
-    setDecisionCompra({ preoferta: item, decision: 'COMPRAR' });
+    setDecisionCompra({ preoferta: item, decision: 'PUBLICAR' });
   };
 
   // ----------------------------------------------------
@@ -313,7 +316,7 @@ export default function EmpresaOfertasPage({ vistaInicial = 'ofertas' }) {
                       <td className="px-6 py-4 text-center">
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-50 text-amber-900 border border-amber-200">
                           <Award className="w-3.5 h-3.5 text-amber-700" />
-                          {item.puntaje_sca} SCA
+                          {item.puntaje_sca == null ? 'Sin resultado' : `${item.puntaje_sca} SCA`}
                         </span>
                       </td>
                       <td className="px-6 py-4 text-center">
@@ -420,8 +423,13 @@ export default function EmpresaOfertasPage({ vistaInicial = 'ofertas' }) {
                               : 'bg-rose-100 text-rose-800'
                           }`}
                         >
-                          {item.estado}
+                          {item.estadoFlujo}
                         </span>
+                        {Number(item.catadores_total) > 0 && <p className="mt-1 text-xs text-surface-600">
+                          Catadores: {item.catadores_completados}/{item.catadores_total}
+                          {item.puntaje_sca != null && <> · SCA {Number(item.catadores_completados) < Number(item.catadores_total) ? 'parcial' : 'final'}: {item.puntaje_sca.toFixed(2)}</>}
+                        </p>}
+                        {item.laboratorio_asignado && <p className="mt-1 text-xs text-surface-500">{item.laboratorio_asignado}</p>}
                         {item.tecnico_asignado && (
                           <div className="text-[10px] text-stone-400 mt-0.5 line-clamp-1">
                             {item.tecnico_asignado}
@@ -440,7 +448,12 @@ export default function EmpresaOfertasPage({ vistaInicial = 'ofertas' }) {
                             <Eye className="w-4 h-4" />
                           </button>
 
-                          {/* Permite corregir también las asignaciones anteriores. */}
+                          {item.evaluacion_fisica_id && <button type="button"
+                            onClick={() => setInformePreoferta(item)} title="Ver resultados de laboratorio" aria-label="Ver resultados de laboratorio"
+                            className="p-1.5 rounded-lg text-brand-terracota hover:bg-brand-tint">
+                            <FlaskConical className="w-4 h-4" />
+                          </button>}
+                          {/* La asignación de AT corresponde a la etapa de campo. */}
                           {item.puedeAsignarTecnico && (
                             <button
                               type="button"
@@ -462,7 +475,7 @@ export default function EmpresaOfertasPage({ vistaInicial = 'ofertas' }) {
                             <button
                               type="button"
                               onClick={() => handleAbrirRechazar(item)}
-                              title="No comprar preoferta"
+                              title="No publicar preoferta"
                               className="p-1.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors"
                             >
                               <Ban className="w-4 h-4" />
@@ -474,7 +487,7 @@ export default function EmpresaOfertasPage({ vistaInicial = 'ofertas' }) {
                             <button
                               type="button"
                               onClick={() => handleAbrirConversion(item)}
-                              title="Comprar preoferta"
+                              title="Publicar como oferta"
                               className="p-1.5 text-emerald-700 hover:text-emerald-900 hover:bg-emerald-50 rounded-lg transition-colors"
                             >
                               <Send className="w-4 h-4" />
@@ -570,6 +583,18 @@ export default function EmpresaOfertasPage({ vistaInicial = 'ofertas' }) {
 
             {/* Contenido según pestaña activa */}
             <div className="p-6 text-xs text-stone-700 space-y-4 max-h-[65vh] overflow-y-auto">
+              <div className="rounded-xl border border-surface-200 bg-surface-50 p-4 space-y-1">
+                <p className="font-semibold text-surface-900">{preofertaSeleccionada.estadoFlujo}</p>
+                {preofertaSeleccionada.evaluacion_fisica_id && <button type="button"
+                  onClick={() => { setModalDetallePreoferta(false); setInformePreoferta(preofertaSeleccionada); }}
+                  className="text-sm font-semibold text-brand-terracota underline">Ver resultados de laboratorio</button>}
+                {Number(preofertaSeleccionada.catadores_total) > 0 && <p>
+                  Catadores completados: {preofertaSeleccionada.catadores_completados}/{preofertaSeleccionada.catadores_total}.
+                  {preofertaSeleccionada.puntaje_sca != null && <> Puntaje SCA {Number(preofertaSeleccionada.catadores_completados) < Number(preofertaSeleccionada.catadores_total) ? 'parcial' : 'final'}: {preofertaSeleccionada.puntaje_sca.toFixed(2)}.</>}
+                </p>}
+                {preofertaSeleccionada.conclusiones_catacion && <p className="whitespace-pre-line">{preofertaSeleccionada.conclusiones_catacion}</p>}
+                {!preofertaSeleccionada.puedeDecidir && Number(preofertaSeleccionada.catadores_total) > Number(preofertaSeleccionada.catadores_completados) && <p>La decisión de publicación estará disponible cuando todos los catadores asignados registren su resultado.</p>}
+              </div>
               {/* PESTAÑA 1: PREOFERTA */}
               {tabDetallePreoferta === 'preoferta' && (
                 <div className="space-y-4">
@@ -809,9 +834,14 @@ export default function EmpresaOfertasPage({ vistaInicial = 'ofertas' }) {
                     className="px-3 py-1.5 bg-emerald-700 text-white rounded-xl text-xs font-semibold hover:bg-emerald-800 flex items-center gap-1.5"
                   >
                     <Send className="w-3.5 h-3.5" />
-                    Comprar preoferta
+                    Publicar como oferta
                   </button>
                 )}
+                {preofertaSeleccionada.puedeDecidir && <button type="button"
+                  onClick={() => { setModalDetallePreoferta(false); handleAbrirRechazar(preofertaSeleccionada); }}
+                  className="rounded-xl bg-danger-50 px-3 py-2 text-xs font-semibold text-danger-700">
+                  No publicar
+                </button>}
               </div>
 
               <button
@@ -1207,6 +1237,7 @@ export default function EmpresaOfertasPage({ vistaInicial = 'ofertas' }) {
         </div>
       )}
 
+      {informePreoferta && <InformeLaboratorioPreoferta key={informePreoferta.id} preoferta={informePreoferta} onClose={() => setInformePreoferta(null)} />}
     </div>
   );
 }

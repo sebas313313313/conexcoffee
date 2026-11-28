@@ -2,6 +2,10 @@ import BaseService from '../../baseService.js';
 import { DomainError } from '../../../utils/DomainError.js';
 import { ERROR_CATALOG } from '../../../utils/errorCatalog.js';
 import Catador from '../../catadores/Catador.js';
+import { sequelize } from '../../../config/database.js';
+import SesionCatacion from '../../sesiones_catacion/SesionCatacion.js';
+import HojaCatacionCva from '../HojaCatacionCva.js';
+import { assertHojaEditable } from '../finalization.js';
 
 class HojaCatacionCvaService extends BaseService {
   /**
@@ -10,6 +14,32 @@ class HojaCatacionCvaService extends BaseService {
   constructor(repository) {
     super(repository, 'Hoja de Catación CVA');
   }
+
+  async create(data) {
+    return sequelize.transaction(async transaction => {
+      await SesionCatacion.findByPk(data.sesion_id, { transaction, lock: transaction.LOCK.UPDATE });
+      const existing = await HojaCatacionCva.findOne({ where: { sesion_id: data.sesion_id, catador_id: data.catador_id }, transaction });
+      assertHojaEditable(existing);
+      return super.create(data, { transaction });
+    });
+  }
+
+  async mutateDraft(id, data, deleting = false) {
+    return sequelize.transaction(async transaction => {
+      const reference = await this.getById(id, { transaction });
+      await SesionCatacion.findByPk(reference.sesion_id, { transaction, lock: transaction.LOCK.UPDATE });
+      const current = await this.getById(id, { transaction, lock: transaction.LOCK.UPDATE });
+      assertHojaEditable(current);
+      if (!deleting && ((data.sesion_id && data.sesion_id !== current.sesion_id)
+        || (data.catador_id && data.catador_id !== current.catador_id))) {
+        throw new DomainError(ERROR_CATALOG.VALIDATION_ERROR.code, 'No se puede cambiar la sesión ni el autor de una hoja', null, 422);
+      }
+      return deleting ? super.delete(id, { transaction }) : super.update(id, data, { transaction });
+    });
+  }
+
+  async update(id, data) { return this.mutateDraft(id, data); }
+  async delete(id) { return this.mutateDraft(id, null, true); }
 
   /**
    * Ingesta un payload JSON CVA completo del panel de catación,

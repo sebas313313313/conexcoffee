@@ -15,6 +15,8 @@ class EvaluacionFisicaController extends BaseController {
 
   getAll = (req, res) => this.execute(res, () => this.service.getAll(req.query,
     { userId: req.userId, userRole: req.userRole }));
+  update = (req,res)=>this.execute(res,()=>this.service.updateForActor(req.params.id,req.body,
+    {userId:req.userId,userRole:req.userRole}));
 }
 
 export default EvaluacionFisicaController;

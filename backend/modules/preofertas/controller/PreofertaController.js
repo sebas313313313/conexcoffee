@@ -33,6 +33,8 @@ class PreofertaController extends BaseController {
     req.params.id, req.body.catador_ids, { userId: req.userId, userRole: req.userRole }, req.body.evaluacion_fisica_id));
   decidir = (req, res) => this.execute(res, () => this.workflow.decidir(
     req.params.id, req.body, { userId: req.userId, userRole: req.userRole }));
+  resultadosEmpresa = (req, res) => this.execute(res, () => this.workflow.resultadosEmpresa(
+    req.params.id, { userId: req.userId, userRole: req.userRole }));
 }
 
 export default PreofertaController;

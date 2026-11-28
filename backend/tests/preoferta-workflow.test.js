@@ -13,6 +13,9 @@ test('el flujo distingue AT, laboratorio, análisis físico y resultados incompl
   const physical = { ...lab, evaluacion_fisica_id: 'ef' };
   assert.match(describeFlow(physical).estado_flujo, /Pendiente de catadores/);
   assert.equal(describeFlow(physical).puede_asignar_laboratorio, false);
+  assert.equal(describeFlow(physical).puede_asignar_tecnico, false);
+  assert.equal(describeFlow(lab).puede_asignar_tecnico, false);
+  assert.equal(describeFlow({ estado: 'OFERTA_DIRECTA_ASIGNADA' }).puede_asignar_tecnico, true);
   const partial = describeFlow({ ...physical, catadores_total: 2, catadores_completados: 1, resultado_catacion: 90 });
   assert.equal(partial.puede_decidir, false);
   assert.equal(partial.estado_flujo, 'En catación · 1/2 resultados');
@@ -23,7 +26,8 @@ test('todos los catadores deben terminar y la empresa conserva la decisión de c
     analisis_fisico_conforme: false, resultado_catacion: 70 };
   const complete = describeFlow(row);
   assert.equal(complete.puede_decidir, true);
-  assert.match(complete.estado_flujo, /Pendiente de decisión/);
+  assert.equal(complete.puede_asignar_tecnico, false);
+  assert.match(complete.estado_flujo, /Pendiente de publicación/);
   for (const estado of ['CONTRATADA', 'RECHAZADA_CALIDAD', 'CANCELADA', 'EXPIRADA', 'OFERTA_LIBRE', 'EN_NEGOCIACION']) {
     const closed = describeFlow({ ...row, estado });
     assert.equal(closed.puede_decidir, false);
@@ -43,10 +47,10 @@ test('la decisión incompleta no escribe en la preoferta y una decisión válida
     let updated;
     service.deEmpresa = async () => ({ pre: { update: async (input) => { updated = { id: 'misma-preoferta', ...input }; return updated; } } });
     service.snapshots = async () => [{ puede_decidir: false }];
-    await assert.rejects(service.decidir('misma-preoferta', { decision: 'COMPRAR' }, {}), (e) => e.statusCode === 422);
+    await assert.rejects(service.decidir('misma-preoferta', { decision: 'PUBLICAR', precio_kg_usd: 12 }, {}), (e) => e.statusCode === 422);
     assert.equal(updated, undefined);
     service.snapshots = async () => [{ puede_decidir: true }];
-    const result = await service.decidir('misma-preoferta', { decision: 'NO_COMPRAR', motivo: 'Criterio comercial' }, {});
+    const result = await service.decidir('misma-preoferta', { decision: 'NO_PUBLICAR', motivo: 'Criterio comercial' }, {});
     assert.equal(result.id, 'misma-preoferta');
     assert.equal(result.estado, 'RECHAZADA_CALIDAD');
     assert.equal(result.motivo_decision, 'Criterio comercial');

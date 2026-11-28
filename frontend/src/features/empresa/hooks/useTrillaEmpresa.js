@@ -3,7 +3,8 @@ import { useEmpresa } from '@/hooks/useEmpresa';
 import { resolverLoteTrilla, validarPreparacion, validarRecepcion } from '@/context/empresa/modeloTrilla';
 
 export function useTrillaEmpresa(empresaId, prueba = false) {
-  const { cargarTrillaEmpresa, crearTrillaDemo, leerBorradoresTrilla, guardarBorradorTrilla } = useEmpresa();
+  const { cargarTrillaEmpresa, crearTrillaDemo, leerBorradoresTrilla, guardarBorradorTrilla,
+    registrarRecepcionTrilla, registrarPreparacionTrilla } = useEmpresa();
   const [demo] = useState(() => prueba ? crearTrillaDemo() : null);
   const [resultado, setResultado] = useState(null);
   const [intento, setIntento] = useState(0);
@@ -39,8 +40,9 @@ export function useTrillaEmpresa(empresaId, prueba = false) {
     lotes: contenedor.lotes.map((lote) => resolverLoteTrilla(lote, registros[lote.clave],
       prueba && registros[lote.clave]?.evaluacionPrueba ? [registros[lote.clave].evaluacionPrueba] : data.evaluaciones, data.laboratorios)),
   }));
-  const buscar = (clave) => contenedores.flatMap((item) => item.lotes).find((item) => item.clave === clave);
-  const guardarRecepcion = (clave, recepcion) => {
+  const buscar = (clave) => (prueba ? contenedores.flatMap((item) => item.lotes) : data?.lotes || []).find((item) => item.clave === clave);
+  const guardarRecepcion = async (clave, recepcion) => {
+    if (!prueba) { await registrarRecepcionTrilla(clave,recepcion);reintentar();return; }
     const lote = buscar(clave);
     if (!lote || ['en_trilla', 'consolidado'].includes(lote.estado)) throw new Error('La recepción no se puede modificar durante la trilla.');
     const error = validarRecepcion(recepcion, data.laboratorios);
@@ -49,7 +51,8 @@ export function useTrillaEmpresa(empresaId, prueba = false) {
       recepcion: { ...recepcion, pesoRecibido: Number(recepcion.pesoRecibido), fecha: new Date().toISOString() },
     }, prueba));
   };
-  const guardarPreparacion = (clave, preparacion, consolidar) => {
+  const guardarPreparacion = async (clave, preparacion, consolidar) => {
+    if (!prueba) { await registrarPreparacionTrilla(clave,preparacion,consolidar);reintentar();return; }
     const lote = buscar(clave);
     if (!lote) throw new Error('El lote ya no está disponible.');
     const error = validarPreparacion(lote, preparacion, consolidar);
@@ -81,6 +84,6 @@ export function useTrillaEmpresa(empresaId, prueba = false) {
     }, true));
   };
 
-  return { contenedores, laboratorios: data?.laboratorios ?? [], cargando: !prueba && !vigente, error: prueba ? null : vigente?.error,
+  return { contenedores,lotes:data?.lotes || [], laboratorios: data?.laboratorios ?? [], cargando: !prueba && !vigente, error: prueba ? null : vigente?.error,
     reintentar, guardarRecepcion, guardarPreparacion, simularRespuesta };
 }

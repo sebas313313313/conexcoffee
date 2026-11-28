@@ -4,6 +4,10 @@ import { mapCaficultor, mapPreoferta, mapTecnico, mapLaboratorio, mapBroker, map
 import { crearDetalleSensorial, vincularFichaMuestra } from '../muestras/detalle.js';
 
 export function createEmpresaActions(state, setters, refetch) {
+  const consultarResultadosLaboratorio = async (id) => {
+    const { data } = await axiosClient.get(`/preofertas/${id}/resultados-laboratorio`, { strictResponse: true });
+    return data;
+  };
   const { caficultores, laboratorios, preofertas, fincas, lotes, variedades } = state;
   const { setBrokers, setCaficultores, setContenedores, setLaboratorios, setMuestras, setPreofertas, setOfertas, setOfertasLibres, setTecnicos } = setters;
 
@@ -62,10 +66,11 @@ export function createEmpresaActions(state, setters, refetch) {
   // ── CONTENEDORES ───────────────────────────────────────────────────────────
   const createContenedor = async (payload) => {
     try {
-      const { data } = await axiosClient.post('/contenedores-virtuales', payload);
+      const { data } = await axiosClient.post('/contenedores-virtuales', payload,{strictResponse:true});
       const mapped = mapContenedor({ ...payload, ...data }, { preofertas, fincas, lotes, variedades, caficultores });
       setContenedores((prev) => [mapped, ...prev]);
       toast.success('Contenedor creado correctamente');
+      await refetch?.();
       return mapped;
     } catch (err) {
       toast.error(getErrorMessage(err));
@@ -79,16 +84,28 @@ export function createEmpresaActions(state, setters, refetch) {
       setContenedores((prev) =>
         prev.map((c) =>
           c.id === id
-            ? mapContenedor({ ...c, ...payload, ...data }, { preofertas, fincas, lotes, variedades, caficultores })
+            ? mapContenedor(data, { preofertas, fincas, lotes, variedades, caficultores })
             : c
         )
       );
       toast.success('Contenedor actualizado correctamente');
+      await refetch?.();
     } catch (err) {
       toast.error(getErrorMessage(err));
       throw err;
     }
   };
+
+  const contenedorOperation=async(path,method,payload,message)=>{
+    try{
+      const {data}=await axiosClient.request({url:path,method,data:payload,strictResponse:true});
+      await refetch?.();toast.success(message);return data;
+    }catch(err){toast.error(getErrorMessage(err));throw err;}
+  };
+  const asignarOfertasContenedor=(id,ids)=>contenedorOperation(`/contenedores-virtuales/${id}/ofertas`,'post',{pedido_ids:ids},'Sacos del pedido asignados al contenedor');
+  const retirarOfertaContenedor=(id,preId)=>contenedorOperation(`/contenedores-virtuales/${id}/ofertas/${preId}`,'delete',undefined,'Oferta retirada del contenedor');
+  const cambiarEstadoContenedor=(id,estado)=>contenedorOperation(`/contenedores-virtuales/${id}/estado`,'patch',{estado},'Estado logístico actualizado');
+  const eliminarContenedor=(id)=>contenedorOperation(`/contenedores-virtuales/${id}`,'delete',undefined,'Contenedor eliminado');
 
   // ── LABORATORIOS ───────────────────────────────────────────────────────────
   const createLaboratorio = async (payload) => {
@@ -207,11 +224,11 @@ export function createEmpresaActions(state, setters, refetch) {
     } catch (err) { toast.error(getErrorMessage(err)); throw err; }
   };
 
-  const decidirCompra = async (id, decision, motivo) => {
+  const decidirCompra = async (id, decision, motivo, precio_kg_usd) => {
     try {
-      await axiosClient.post(`/preofertas/${id}/decision`, { decision, motivo }, { strictResponse: true });
+      await axiosClient.post(`/preofertas/${id}/decision`, { decision, motivo, precio_kg_usd }, { strictResponse: true });
       await refetch?.();
-      toast.success(decision === 'COMPRAR' ? 'Compra de preoferta confirmada' : 'Decisión de no comprar registrada');
+      toast.success(decision === 'PUBLICAR' ? 'Oferta publicada para los compradores' : 'Preoferta no aprobada para publicación');
     } catch (err) { toast.error(getErrorMessage(err)); throw err; }
   };
 
@@ -274,5 +291,5 @@ export function createEmpresaActions(state, setters, refetch) {
     }
   };
 
-  return { asignarLaboratorio, decidirCompra, asignarTecnico, createBroker, updateBroker, createCaficultor, updateCaficultor, createContenedor, updateContenedor, createLaboratorio, updateLaboratorio, createMuestra, updateMuestra, createPreoferta, updatePreoferta, createOferta, updateOferta, updateOfertaLibre, createTecnico, updateTecnico };
+  return { consultarResultadosLaboratorio, asignarOfertasContenedor,retirarOfertaContenedor,cambiarEstadoContenedor,eliminarContenedor,asignarLaboratorio, decidirCompra, asignarTecnico, createBroker, updateBroker, createCaficultor, updateCaficultor, createContenedor, updateContenedor, createLaboratorio, updateLaboratorio, createMuestra, updateMuestra, createPreoferta, updatePreoferta, createOferta, updateOferta, updateOfertaLibre, createTecnico, updateTecnico };
 }

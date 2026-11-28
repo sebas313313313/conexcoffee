@@ -16,6 +16,7 @@ import { OfertasExternasProvider } from '@/context/OfertasExternasContext';
 import { BrokerProvider } from '@/context/BrokerContext';
 import { CaficultorProvider } from '@/context/CaficultorContext';
 import { CompradorProvider } from '@/context/CompradorContext';
+import { OfertasPublicasProvider } from '@/context/OfertasPublicasContext';
 import { LaboratorioProvider } from '@/context/LaboratorioContext';
 import { TecnicoProvider } from '@/context/TecnicoContext';
 import { TrazabilidadProvider } from '@/context/TrazabilidadContext';
@@ -125,6 +126,7 @@ const comprador = () => import('@/features/comprador');
 const CompradorDashboardPage = lazyPage(comprador, 'CompradorDashboardPage');
 const CompradorContenedoresPage = lazyPage(comprador, 'CompradorContenedoresPage');
 const DetalleVariedadPage = lazyPage(comprador, 'DetalleVariedadPage');
+const OfertasPublicasPage = lazy(() => import('@/features/comprador/pages/OfertasPublicasPage'));
 
 // ---------- Laboratorio ----------
 const laboratorio = () => import('@/features/laboratorio');
@@ -181,6 +183,7 @@ const router = createBrowserRouter([
     children: [
       { path: '/', element: page(LandingPage) },
       { path: '/destinos', element: page(DestinosPage) },
+      { path: '/ofertas', element: <OfertasPublicasProvider>{page(OfertasPublicasPage)}</OfertasPublicasProvider> },
       { path: '/destinos/:destinoId', element: page(DestinoContenedorPage) },
       { path: '/nosotros', element: page(NosotrosPage) },
       { path: '/blog', element: page(BlogPage) },
@@ -284,6 +287,7 @@ const router = createBrowserRouter([
       roleRoutes(ROLES.COMPRADOR, CompradorProvider, [
         { path: '/comprador',                      element: <Navigate to="/comprador/dashboard" replace /> },
         { path: '/comprador/dashboard',            element: page(CompradorDashboardPage) },
+        { path: '/comprador/ofertas', element: <OfertasPublicasProvider>{page(OfertasPublicasPage)}</OfertasPublicasProvider> },
         { path: '/comprador/contenedores',         element: page(CompradorContenedoresPage) },
         { path: '/comprador/catalogo/:variedadId', element: page(DetalleVariedadPage) },
       ]),

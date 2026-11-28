@@ -2,7 +2,7 @@ import { mapCaficultor, mapFinca, mapLote, mapPreoferta, mapTecnico, mapLaborato
 
 import { crearDetalleSensorial, vincularFichaMuestra } from '../muestras/detalle.js';
 
-export function selectEmpresaData({ rawCaficultores, rawEmpresas, rawTecnicos, rawLaboratorios, rawBrokers, rawFincas, rawVariedades, rawLotes, rawPreofertas, rawEvaluacionesFisicas, rawSesionesCatacion, rawContenedores, rawInspecciones, rawHojasMuestras = [] }) {
+export function selectEmpresaData({ rawCaficultores, rawEmpresas, rawTecnicos, rawLaboratorios, rawBrokers, rawFincas, rawVariedades, rawLotes, rawPreofertas, rawEvaluacionesFisicas, rawSesionesCatacion, rawContenedores, rawInspecciones, rawHojasMuestras = [],rawTrillas=[],rawComprasOfertas=[] }) {
   const mappedFincas = rawFincas.map((f) =>
     mapFinca(f, { caficultores: rawCaficultores, lotes: rawLotes })
   );
@@ -33,13 +33,16 @@ export function selectEmpresaData({ rawCaficultores, rawEmpresas, rawTecnicos, r
       evalFisicas: rawEvaluacionesFisicas,
     });
     const tecnico = mappedTecnicos.find((t) => t.id === p.asistente_tecnico_id);
+    const trilla=rawTrillas.find(t=>t.oferta_id===p.id);
     return {
       ...mapped,
+      trilla,pesoTrilladoKg:Number(trilla?.excelso_kg||0),
+      esAsignableContenedor:false,
       tecnico_asignado: tecnico ? `${tecnico.primer_nombre} ${tecnico.primer_apellido}` : null,
       estado: mapped.estadoEmpresa,
     };
   });
-  const mappedOfertas = mappedPreofertas.filter((p) => p.rawEstado === 'CONTRATADA').map((p) => ({
+  const mappedOfertas = mappedPreofertas.filter((p) => ['OFERTA_PUBLICADA','CONTRATADA'].includes(p.rawEstado)).map((p) => ({
     ...p,
     estado: p.estadoOferta,
   }));
@@ -78,6 +81,9 @@ export function selectEmpresaData({ rawCaficultores, rawEmpresas, rawTecnicos, r
   );
 
   return {
+    comprasOfertas:rawComprasOfertas.map(order=>({...order,id:order.id,codigo:order.codigo_preoferta,
+      pesoTrilladoKg:Number(order.total_kilos),esAsignableContenedor:!order.contenedor_id&&order.estado_trilla==='consolidado'
+        &&!['CANCELADO','REEMBOLSADO','LOTE_SUSTITUIDO'].includes(order.estado)})),
     fincas: mappedFincas,
     lotes: mappedLotes,
     variedades: rawVariedades,
@@ -95,6 +101,7 @@ export function selectEmpresaData({ rawCaficultores, rawEmpresas, rawTecnicos, r
 
 export const empresaData = {
   createInitialState: () => ({
+    comprasOfertas: [],
     precintos: [],
     precintosMeta: null,
     brokers: [],
@@ -111,23 +118,25 @@ export const empresaData = {
     variedades: [],
   }),
   endpoints: {
+    rawComprasOfertas:{url:'/ofertas-publicas/compras',strictResponse:true},
     rawCaficultores: '/caficultores',
     rawEmpresas: '/empresas-exportadoras',
     rawTecnicos: { url: '/asistentes-tecnicos', allPages: true, strictResponse: true },
     rawLaboratorios: { url: '/laboratorios', allPages: true, strictResponse: true },
-    rawBrokers: '/brokers',
+    rawBrokers: {url:'/brokers',allPages:true,strictResponse:true},
     rawFincas: '/fincas',
     rawVariedades: '/variedades-cafe',
     rawLotes: '/lotes-cultivo',
     rawPreofertas: { url: '/preofertas', allPages: true, strictResponse: true },
     rawEvaluacionesFisicas: '/evaluaciones-fisicas',
     rawSesionesCatacion: '/sesiones-catacion',
-    rawContenedores: '/contenedores-virtuales',
+    rawContenedores: {url:'/contenedores-virtuales',allPages:true,strictResponse:true},
+    rawTrillas:{url:'/trillas',strictResponse:true},
     rawInspecciones: '/inspecciones-campo',
     rawHojasMuestras: { url: '/hojas-catacion-cva', allPages: true },
   },
   routes: {
-    '/empresa/configurar-oferta': ['rawCaficultores', 'rawContenedores', 'rawEvaluacionesFisicas', 'rawFincas', 'rawPreofertas', 'rawSesionesCatacion', 'rawVariedades'],
+    '/empresa/configurar-oferta': ['rawCaficultores', 'rawContenedores', 'rawEvaluacionesFisicas', 'rawFincas', 'rawPreofertas', 'rawSesionesCatacion', 'rawVariedades','rawTrillas'],
     '/empresa/ventas': [],
     '/empresa/trilla': [],
     '/empresa/precintos': ['rawTecnicos', 'rawInspecciones'],
@@ -139,7 +148,7 @@ export const empresaData = {
     '/empresa/ofertas-libres': ['rawCaficultores', 'rawFincas', 'rawLotes', 'rawPreofertas', 'rawSesionesCatacion', 'rawVariedades'],
     '/empresa/ofertas': ['rawCaficultores', 'rawContenedores', 'rawFincas', 'rawInspecciones', 'rawLaboratorios', 'rawLotes', 'rawPreofertas', 'rawSesionesCatacion', 'rawTecnicos', 'rawVariedades'],
     '/empresa/muestras': ['rawCaficultores', 'rawEvaluacionesFisicas', 'rawFincas', 'rawHojasMuestras', 'rawInspecciones', 'rawLaboratorios', 'rawLotes', 'rawPreofertas', 'rawSesionesCatacion', 'rawVariedades'],
-    '/empresa/contenedores': ['rawBrokers', 'rawCaficultores', 'rawContenedores', 'rawFincas', 'rawLotes', 'rawPreofertas', 'rawSesionesCatacion', 'rawVariedades'],
+    '/empresa/contenedores': ['rawComprasOfertas','rawBrokers', 'rawCaficultores', 'rawContenedores', 'rawFincas', 'rawLotes', 'rawPreofertas', 'rawSesionesCatacion', 'rawVariedades','rawTrillas'],
   },
   allSources: ['rawCaficultores', 'rawEmpresas', 'rawTecnicos', 'rawLaboratorios', 'rawBrokers', 'rawFincas', 'rawVariedades', 'rawLotes', 'rawPreofertas', 'rawEvaluacionesFisicas', 'rawSesionesCatacion', 'rawContenedores', 'rawInspecciones'],
   select: selectEmpresaData,

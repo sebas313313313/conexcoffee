@@ -22,8 +22,10 @@ PedidoInternacional.init(
     },
     contenedor_id: {
       type: DataTypes.UUID,
-      allowNull: false
+      allowNull: true
     },
+    pais_destino: { type: DataTypes.STRING(60), allowNull: true },
+    puerto_destino: { type: DataTypes.STRING(50), allowNull: true },
     preoferta_id: {
       type: DataTypes.UUID,
       allowNull: false

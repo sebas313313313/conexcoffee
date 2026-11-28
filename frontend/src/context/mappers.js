@@ -160,8 +160,12 @@ export function mapPreoferta(
   const caf = caficultores.find((c) => c.id === (raw.caficultor_id || finca.caficultor_id)) || caficultores[0] || {};
   const variedadObj = variedades.find((v) => Number(v.id) === Number(raw.variedad_id));
   const loteMatch = lotes.find((l) => (l.finca_id || l.fincaId) === finca.id) || lotes[0] || {};
-  const efMatch = evalFisicas.find((ef) => ef.preoferta_id === raw.id);
-  const sesionMatch = efMatch ? sesiones.find((s) => s.evaluacion_fisica_id === efMatch.id) : sesiones[0];
+  const efMatch = raw.evaluacion_fisica_id
+    ? evalFisicas.find((ef) => ef.id === raw.evaluacion_fisica_id)
+    : evalFisicas.find((ef) => ef.preoferta_id === raw.id && ef.etapa === 'FASE_1_FINCA_MUESTRA');
+  const sesionMatch = raw.sesion_catacion_id
+    ? sesiones.find((s) => s.id === raw.sesion_catacion_id)
+    : efMatch ? sesiones.find((s) => s.evaluacion_fisica_id === efMatch.id) : null;
   const granulometria = efMatch ? resumirGranulometria(efMatch) : resumirGranulometria(raw);
   const malla = raw.malla ?? raw.malla_ofertada ?? raw.malla_seleccionada ?? granulometria?.malla ?? 16;
 
@@ -172,7 +176,9 @@ export function mapPreoferta(
   const sacos = Math.max(1, Math.round(cantidadKg / 70));
   const precioCop = Number(raw.precio_esperado_cop ?? raw.precioEstimadoCop ?? raw.precio_estimado_cop ?? 3200000);
   const precioKgUsd = Number(raw.precio_kg_usd ?? raw.precioKg ?? (precioCop / 125 / 4200).toFixed(2));
-  const puntajeSca = Number(sesionMatch?.puntuacion_sca_global ?? raw.puntaje_sca ?? raw.puntajeSca ?? 86.5);
+  const score = Object.hasOwn(raw, 'resultado_catacion') ? raw.resultado_catacion
+    : sesionMatch?.puntuacion_sca_global ?? raw.puntaje_sca ?? raw.puntajeSca;
+  const puntajeSca = score == null || score === '' || !Number.isFinite(Number(score)) ? null : Number(score);
 
   const procesoMap = {
     LAVADO: 'Lavado',
@@ -201,7 +207,12 @@ export function mapPreoferta(
   let estadoOferta = 'Publicada';
   let estadoLibre = 'Disponible';
 
-  if (raw.estado === 'CONTRATADA' || raw.estado === 'Aprobada' || raw.estado === 'Aceptada') {
+  if (raw.estado === 'OFERTA_PUBLICADA') {
+    estadoCaficultor = 'Publicada';
+    estadoEmpresa = 'Publicada';
+    estadoOferta = 'Publicada';
+    estadoLibre = 'Aceptada';
+  } else if (raw.estado === 'CONTRATADA' || raw.estado === 'Aprobada' || raw.estado === 'Aceptada') {
     estadoCaficultor = 'Aprobada';
     estadoEmpresa = 'Aprobada';
     estadoOferta = 'Publicada';
@@ -293,7 +304,9 @@ export function mapPreoferta(
     empresa_cedente: 'Improcafé Colombia S.A.S.',
     empresa: 'Improcafé Colombia S.A.S.',
     tecnico_asignado: raw.tecnico_asignado || null,
-    puedeAsignarTecnico: ['OFERTA_DIRECTA_ASIGNADA', 'EN_INSPECCION_CAMPO', 'PENDIENTE_EVALUACION_LAB'].includes(raw.estado),
+    puedeAsignarTecnico: raw.puede_asignar_tecnico ?? (
+      ['OFERTA_DIRECTA_ASIGNADA', 'EN_INSPECCION_CAMPO'].includes(raw.estado)
+      && !raw.laboratorio_asignado_id && !raw.evaluacion_fisica_id && !raw.sesion_catacion_id),
     estadoFlujo: raw.estado_flujo || estadoEmpresa,
     puedeAsignarLaboratorio: Boolean(raw.puede_asignar_laboratorio),
     puedeDecidir: Boolean(raw.puede_decidir),
@@ -657,29 +670,27 @@ export function mapSesionSensorial(
   { evalFisicas = [], evaluacionesFisicas = evalFisicas, preofertas = [], fincas = [], caficultores = [], variedades = [], hojas = [], catadores = [] } = {}
 ) {
   const ef = evaluacionesFisicas.find((e) => e.id === raw.evaluacion_fisica_id) || {};
-  const pre = preofertas.find((p) => p.id === ef.preoferta_id) || preofertas[0] || {};
-  const finca = fincas.find((f) => f.id === pre.finca_id) || fincas[0] || {};
-  const caf = caficultores.find((c) => c.id === pre.caficultor_id) || caficultores[0] || {};
+  const pre = preofertas.find((p) => p.id === ef.preoferta_id) || {};
+  const finca = fincas.find((f) => f.id === pre.finca_id) || {};
+  const caf = caficultores.find((c) => c.id === pre.caficultor_id) || {};
   const variedadObj = variedades.find((v) => Number(v.id) === Number(pre.variedad_id));
   const misHojas = hojas.filter((h) => h.sesion_id === raw.id);
   const catadorObj =
-    catadores.find((c) => c.id === misHojas[0]?.catador_id) || catadores[0] || {};
+    catadores.find((c) => c.id === misHojas[0]?.catador_id) || {};
 
-  const codigoLote = pre.codigo_preoferta || raw.codigo_sesion || 'PRE-2026-0001';
-  const variedad = variedadObj?.nombre || 'Geisha';
-  const fincaNombre = finca.nombre_finca || finca.nombre || 'Finca La Esperanza';
+  const codigoLote = pre.codigo_preoferta || raw.codigo_sesion || raw.id || 'Sin registrar';
+  const variedad = variedadObj?.nombre || 'Sin registrar';
+  const fincaNombre = finca.nombre_finca || finca.nombre || 'Sin registrar';
   const cafNombre =
     `${caf.nombres || caf.primerNombre || ''} ${caf.apellidos || caf.primerApellido || ''}`.trim() ||
-    'Pedro Nel García';
+    'Sin registrar';
   const catadorNombre =
-    `${catadorObj.nombres || 'Ana María'} ${catadorObj.apellidos || 'López Q-Grader'}`.trim();
+    `${catadorObj.nombres || ''} ${catadorObj.apellidos || ''}`.trim() || 'Sin registrar';
   const valorPuntaje = Object.hasOwn(raw, 'mi_puntuacion') ? raw.mi_puntuacion : raw.puntuacion_sca_global;
   const puntaje = valorPuntaje == null ? null : Number(valorPuntaje);
   const conclusion =
-    misHojas[0]?.conclusion_catador ||
-    raw.objetivo ||
-    'Taza limpia y compleja con notas florales, miel de caña y acidez brillante.';
-  const fechaStr = raw.fecha_sesion ? String(raw.fecha_sesion).slice(0, 10) : '2026-10-22';
+    raw.conclusion_catador || misHojas[0]?.conclusion_catador || 'Sin observaciones registradas';
+  const fechaStr = raw.fecha_sesion ? String(raw.fecha_sesion).slice(0, 10) : 'Sin registrar';
 
   return {
     ...raw,
@@ -694,9 +705,9 @@ export function mapSesionSensorial(
     lote: codigoLote,
     nombre: raw.titulo || `Sesión CVA ${codigoLote}`,
     tituloPerfil: raw.titulo || `Evaluación CVA ${variedad}`,
-    objetivo: raw.objetivo || 'Certificación de perfil sensorial CVA / SCA >= 80',
+    objetivo: raw.objetivo || 'Sin objetivo registrado',
     variedad,
-    proceso: pre.proceso || 'Natural',
+    proceso: pre.proceso || 'Sin registrar',
     finca: fincaNombre,
     caficultor: cafNombre,
     productor: cafNombre,
@@ -709,22 +720,22 @@ export function mapSesionSensorial(
     perfilSensorialCatador: conclusion,
     perfilSensorial: conclusion,
     notas: conclusion,
-    fragancia: 8.8,
-    sabor: 8.8,
-    balance: 8.7,
-    acidez: 8.8,
-    cuerpo: 8.6,
-    dulzor: 10,
-    limpiezaTaza: 10,
+    fragancia: raw.fragancia ?? null,
+    sabor: raw.sabor ?? null,
+    balance: raw.balance ?? null,
+    acidez: raw.acidez ?? null,
+    cuerpo: raw.cuerpo ?? null,
+    dulzor: raw.dulzor ?? null,
+    limpiezaTaza: raw.limpiezaTaza ?? null,
     fecha: fechaStr,
     fechaCreacion: fechaStr,
     cantidadMuestras: Number(raw.total_muestras || 1),
-    cantidadParticipantes: Math.max(1, misHojas.length),
-    cupoMaximo: 5,
+    cantidadParticipantes: raw.cantidad_participantes ?? null,
+    cupoMaximo: raw.cupo_maximo ?? null,
     unido: raw.unido ?? true,
-    laboratorio: 'Laboratorio de Calidad Tecnicafé',
+    laboratorio: raw.laboratorio || 'Sin registrar',
     categoria: puntaje == null ? 'Pendiente' : puntaje >= 85 ? 'Especial Excelente' : puntaje >= 80 ? 'Especial Muy Bueno' : 'Estándar',
-    estado: raw.estado || (raw.aprobado_para_exportacion ? 'Certificado SCA' : 'En Proceso'),
+    estado: raw.mi_puntuacion != null ? 'Completada' : raw.estado || (raw.aprobado_para_exportacion ? 'Certificado SCA' : 'En Proceso'),
     estadoHoja: raw.aprobado_para_exportacion ? 'Completada' : 'En Proceso',
     estadoEvaluacion: misHojas.length > 0 ? 'Completada' : 'Pendiente',
   };
@@ -737,19 +748,20 @@ export function mapContenedor(
   const emp = empresas.find((e) => e.id === raw.empresa_exportadora_id) || empresas[0] || {};
   const brk = brokers.find((b) => b.id === raw.broker_destino_id) || brokers[0] || {};
   const totalKg = Number(raw.capacidad_total_kg ?? 20000);
-  const reservadosKg = Number(raw.kilos_reservados ?? 2500);
+  const reservadosKg = Number(raw.kilos_carga ?? raw.kilos_reservados ?? 0);
   const codigo = raw.codigo_contenedor || raw.codigo || 'CONT-USA-2026-01';
   const fechaApertura = raw.fecha_apertura ? String(raw.fecha_apertura).slice(0, 10) : '2026-10-01';
   const fechaCierre = raw.fecha_cierre_reservas ? String(raw.fecha_cierre_reservas).slice(0, 10) : '2026-11-30';
   const fechaZarpe = raw.fecha_estimada_zarpe ? String(raw.fecha_estimada_zarpe).slice(0, 10) : '2026-12-15';
 
   // Construir variedades disponibles dentro del contenedor a partir de las preofertas reales
-  const variedadesCatalogo = preofertas.map((pre, idx) => {
+  const asignaciones=Array.isArray(raw.ofertas_asignadas)?raw.ofertas_asignadas:[];
+  const variedadesCatalogo = preofertas.filter(pre=>asignaciones.some(a=>(a.preoferta_id||a.id)===pre.id)).map((pre, idx) => {
     const finca = fincas.find((f) => f.id === pre.finca_id) || fincas[0] || {};
     const caf = caficultores.find((c) => c.id === pre.caficultor_id) || caficultores[0] || {};
     const varObj = variedades.find((v) => Number(v.id) === Number(pre.variedad_id)) || {};
     const varNombre = varObj.nombre || pre.variedad || 'Geisha';
-    const kg = Number(pre.cantidad_kg || 1500);
+    const kg = asignaciones.filter(a=>(a.preoferta_id||a.id)===pre.id).reduce((sum,a)=>sum+Number(a.peso_kg||0),0);
     const precioCop = Number(pre.precio_esperado_cop || 3500000);
     const precioUsd = Number((precioCop / 125 / 4000 + 8).toFixed(2));
     const cafNombre =
@@ -835,17 +847,19 @@ export function mapContenedor(
     fecha_apertura: fechaApertura,
     fecha_cierre_estimada: fechaCierre,
     fecha_envio: fechaZarpe,
-    fecha_entrega_estimada: fechaZarpe,
+    fecha_entrega_estimada: raw.fecha_estimada_arribo ? String(raw.fecha_estimada_arribo).slice(0,10) : '',
     totalKg,
     capacidad_total_kg: totalKg,
     cantidad_cafe_kg: reservadosKg,
     kgDisponibles: Math.max(0, totalKg - reservadosKg),
     temperatura_controlada: raw.temperatura_controlada || '18°C / 60% HR',
-    estado: raw.estado === 'LLENO_CERRADO' ? 'Creado' : 'Publicado',
+    estado: raw.publicado === true ? 'Publicado' : 'Oculto',
     estadoLogistico: raw.estadoLogistico ?? raw.estado,
+    labelEstadoLogistico: {ABIERTO_RECOLECCION:'Carga abierta',LLENO_CERRADO:'Carga cerrada',EN_PREPARACION_PUERTO:'Preparación de puerto',
+      ZARPADO_EN_TRANSITO:'En tránsito',EN_PUERTO_DESTINO:'Puerto de destino',EN_BODEGA_BROKER:'Bodega del broker',LIQUIDADO_FINALIZADO:'Finalizado'}[raw.estadoLogistico??raw.estado]||'Sin estado',
     estadoComprador: 'Disponible',
     ofertas_asignadas: ofertasAsignadas,
-    brokers_asignados: [brk.nombre_empresa || 'Green Horizon Specialty Coffee LLC'],
+    brokers_asignados: [raw.broker_nombre || brk.nombre_empresa || 'Broker sin información'],
     variedades: variedadesCatalogo,
   };
 }

@@ -91,6 +91,7 @@ Preoferta.init(
         'OFERTA_LIBRE',
         'EN_NEGOCIACION',
         'CONTRATADA',
+        'OFERTA_PUBLICADA',
         'RECHAZADA_CALIDAD',
         'EXPIRADA',
         'CANCELADA'

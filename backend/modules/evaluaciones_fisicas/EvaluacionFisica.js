@@ -93,6 +93,7 @@ EvaluacionFisica.init(
       allowNull: false
     },
     detalle_analisis_fisico: { type: DataTypes.JSONB, allowNull: true },
+    trilla_id: { type: DataTypes.UUID, allowNull: true },
     motivo_no_conformidad: {
       type: DataTypes.TEXT,
       allowNull: true

@@ -148,7 +148,7 @@ export default function EvaluacionModal({ isOpen, onClose, evaluacion, onFinaliz
   const [notaFinal, setNotaFinal] = useState(borrador?.notaFinal ?? '');
 
   useEffect(() => {
-    if (!isOpen || !clave) return;
+    if (!isOpen || !clave || evaluacion?.estado === 'Completada') return;
     try {
       sessionStorage.setItem(clave, JSON.stringify({
         version: 2, fase, indiceGrupo, grupos, notaFinal,
@@ -156,7 +156,7 @@ export default function EvaluacionModal({ isOpen, onClose, evaluacion, onFinaliz
     } catch {
       // El formulario sigue disponible si el navegador bloquea el almacenamiento.
     }
-  }, [isOpen, clave, fase, indiceGrupo, grupos, notaFinal]);
+  }, [isOpen, clave, fase, indiceGrupo, grupos, notaFinal, evaluacion?.estado]);
 
   // ── Puntuación ───────────────────────────────────────────────────────────────
   const { puntuacionTotal, categoria } = (() => {
@@ -173,7 +173,7 @@ export default function EvaluacionModal({ isOpen, onClose, evaluacion, onFinaliz
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (fase !== 9 || !completas || enviando) return;
+    if (evaluacion?.estado === 'Completada' || fase !== 9 || !completas || enviando) return;
     setEnviando(true);
     try {
       await onFinalizar({
@@ -194,6 +194,28 @@ export default function EvaluacionModal({ isOpen, onClose, evaluacion, onFinaliz
       setEnviando(false);
     }
   };
+
+  if (evaluacion?.estado === 'Completada') return (
+    <ModalBase isOpen={isOpen} onClose={onClose} title="Hoja de catación enviada" size="full">
+      <div className="space-y-4 p-6">
+        <p className="font-semibold text-surface-900">Esta hoja está finalizada. Sus resultados son de solo consulta.</p>
+        <p>Puntaje SCA: {evaluacion.puntuacionTotal ?? 'Sin registro'}</p>
+        {evaluacion.fecha_catacion && <p>Fecha de envío: {new Date(evaluacion.fecha_catacion).toLocaleString('es-CO')}</p>}
+        {evaluacion.conclusion_catador && <p className="whitespace-pre-line">{evaluacion.conclusion_catador}</p>}
+        {evaluacion.detalle_evaluacion?.grupos?.map(item => <details key={item.numero} className="rounded-lg border border-surface-200 p-4">
+          <summary className="cursor-pointer font-semibold">Grupo {item.numero} · {item.cantidad_tazas} tazas · {item.puntuacion} puntos</summary>
+          <dl className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {Object.entries({ ...item.respuestas, ...item.uniformidad }).map(([label, value]) => <div key={label}>
+              <dt className="text-sm text-surface-500 capitalize">{label.replace(/([A-Z])/g, ' $1')}</dt>
+              <dd className="text-sm text-surface-900">{Array.isArray(value) ? value.join(', ') || 'Ninguno' : String(value ?? '') || 'Sin observación'}</dd>
+            </div>)}
+          </dl>
+        </details>)}
+        {!evaluacion.detalle_evaluacion?.grupos?.length && <p>Esta hoja no tiene detalle por grupos guardado.</p>}
+        <Button type="button" variant="outline" onClick={onClose}>Cerrar</Button>
+      </div>
+    </ModalBase>
+  );
 
   return (
     <ModalBase

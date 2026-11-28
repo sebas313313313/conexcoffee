@@ -1,4 +1,7 @@
 import BaseService from '../../baseService.js';
+import { sequelize } from '../../../config/database.js';
+import { DomainError } from '../../../utils/DomainError.js';
+import { ERROR_CATALOG } from '../../../utils/errorCatalog.js';
 
 class PedidoInternacionalService extends BaseService {
   /**
@@ -9,6 +12,10 @@ class PedidoInternacionalService extends BaseService {
   }
 
   async create(data, options = {}) {
+    if(data.preoferta_id){
+      const [rows]=await sequelize.query('SELECT preoferta_id FROM cosechas.ofertas_publicadas WHERE preoferta_id=:id',{replacements:{id:data.preoferta_id},transaction:options.transaction});
+      if(rows.length)throw new DomainError(ERROR_CATALOG.VALIDATION_ERROR.code,'Compra esta oferta desde el catálogo público seleccionando sacos enteros',null,422);
+    }
     const year = new Date().getFullYear();
     const count = await this.repository.count();
     const codigo_pedido = data.codigo_pedido || `PED-${year}-${String(count + 1).padStart(4, '0')}`;
@@ -39,6 +46,7 @@ class PedidoInternacionalService extends BaseService {
 
   async cambiarEstado(id, nuevoEstado) {
     const pedido = await this.getById(id);
+    if(pedido.pais_destino&&pedido.contenedor_id&&['CANCELADO','REEMBOLSADO','LOTE_SUSTITUIDO'].includes(nuevoEstado))throw new DomainError(ERROR_CATALOG.VALIDATION_ERROR.code,'Retira primero el pedido del contenedor antes de cancelarlo',null,409);
     return await pedido.update({ estado: nuevoEstado });
   }
 

@@ -153,6 +153,12 @@ export function createLaboratorioActions(state, setters, refetch) {
       toast.success('Sesión de catación asignada a los catadores seleccionados');
     } catch (err) { toast.error(getErrorMessage(err)); throw err; }
   };
+  const registrarEvaluacionTrilla=async(id,payload)=>{
+    try{
+      const {data}=await axiosClient.post(`/trillas/${id}/evaluacion`,payload,{strictResponse:true});
+      await refetch?.();toast.success('Segunda evaluación registrada para la empresa');return data;
+    }catch(err){toast.error(getErrorMessage(err));throw err;}
+  };
 
-  return { registrarAnalisisPreoferta, asignarCatadoresPreoferta, createCatador, updateCatador, createAnalisisFisico, updateAnalisisFisico, createMuestra, updateMuestra, updateResultado, createAnalisisSensorial, updateAnalisisSensorial, createHojaCatacion, updateHojaCatacion };
+  return { registrarEvaluacionTrilla,registrarAnalisisPreoferta, asignarCatadoresPreoferta, createCatador, updateCatador, createAnalisisFisico, updateAnalisisFisico, createMuestra, updateMuestra, updateResultado, createAnalisisSensorial, updateAnalisisSensorial, createHojaCatacion, updateHojaCatacion };
 }

@@ -1,0 +1,13 @@
+import { Router } from 'express';
+import BaseController from '../../baseController.js';
+import OfertasPublicasService from '../services/OfertasPublicasService.js';
+import checkAuth from '../../../middleware/checkAuth.js';
+import checkRoles from '../../../middleware/checkRoles.js';
+const router = Router();
+const service = new OfertasPublicasService();
+const controller = new BaseController(service);
+const actor = req => ({ userId: req.userId, userRole: req.userRole });
+router.get('/', (_req, res) => controller.execute(res, () => service.listar()));
+router.get('/compras', checkAuth, checkRoles('EMPRESA_EXPORTADORA','COMPRADOR_INTERNACIONAL'), (req, res) => controller.execute(res, () => service.compras(actor(req))));
+router.post('/:id/comprar', checkAuth, checkRoles('COMPRADOR_INTERNACIONAL'), (req, res) => controller.execute(res, () => service.comprar(req.params.id, req.body, actor(req)), 201));
+export default router;

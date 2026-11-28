@@ -110,6 +110,7 @@ class EvaluacionFisicaService extends BaseService {
   }
 
   async create(data, options = {}) {
+    if(data.trilla_id)throw new DomainError(ERROR_CATALOG.VALIDATION_ERROR.code,'Registra la segunda evaluación desde la recepción de trilla asignada',null,422);
     const refs = await this.resolveReferences(data);
     const payload = this.normalize({ ...data, ...refs }, true);
     const humedad = parseFloat(payload.humedad_porcentaje);
@@ -128,11 +129,41 @@ class EvaluacionFisicaService extends BaseService {
 
   async update(id, data, options = {}) {
     const payload = this.normalize(data, false);
+    delete payload.trilla_id;
     if (data.laboratorio) {
       const refs = await this.resolveReferences(data);
       if (refs.laboratorio_id) payload.laboratorio_id = refs.laboratorio_id;
     }
     return await super.update(id, payload, options);
+  }
+
+  async updateForActor(id,data,actor) {
+    return sequelize.transaction(async(transaction)=>{
+      const record=await this.getById(id,{transaction});
+      const denied=()=>new DomainError(ERROR_CATALOG.ROLE_UNAUTHORIZED.code,'No puedes modificar este análisis físico',null,403);
+      if(actor.userRole==='LABORATORIO'){
+        const [labs]=await sequelize.query('SELECT id FROM personas.laboratorios WHERE usuario_id=:uid AND activo=true',
+          {replacements:{uid:actor.userId},transaction});
+        if(labs[0]?.id!==record.laboratorio_id)throw denied();
+      }else if(actor.userRole==='EMPRESA_EXPORTADORA'){
+        if(record.trilla_id)throw denied();
+        const [rows]=await sequelize.query(`SELECT p.id FROM cosechas.preofertas p JOIN personas.caficultores c ON c.id=p.caficultor_id
+          JOIN personas.empresas_exportadoras e ON e.id=COALESCE(p.empresa_aliada_asignada_id,c.empresa_exportadora_id)
+          WHERE p.id=:id AND e.usuario_id=:uid`,{replacements:{id:record.preoferta_id,uid:actor.userId},transaction});
+        if(!rows.length)throw denied();
+      }else if(actor.userRole!=='ADMINISTRADOR')throw denied();
+      if(record.trilla_id){
+        const [operations]=await sequelize.query('SELECT estado FROM cosechas.trillas WHERE id=:id FOR UPDATE',
+          {replacements:{id:record.trilla_id},transaction});
+        if(operations[0]?.estado!=='en_evaluacion')throw new DomainError(ERROR_CATALOG.VALIDATION_ERROR.code,'La trilla ya comenzó; su informe no puede modificarse',null,422);
+      }
+      const payload=this.normalize(data,false);
+      for(const field of ['trilla_id','preoferta_id','laboratorio_id','etapa','codigo_analisis'])delete payload[field];
+      if(record.trilla_id && Number(payload.humedad_porcentaje??record.humedad_porcentaje)>12.5){
+        payload.es_conforme=false;payload.motivo_no_conformidad='Humedad superior al límite de trilla configurado (12.5 %)';
+      }
+      return record.update(payload,{transaction});
+    });
   }
 
   async getByPreoferta(preofertaId) {
@@ -144,7 +175,26 @@ class EvaluacionFisicaService extends BaseService {
     const [rows] = await sequelize.query('SELECT id FROM personas.laboratorios WHERE usuario_id = :uid AND activo = true LIMIT 1',
       { replacements: { uid: actor.userId } });
     if (!rows[0]) return { data: [], meta: { page: 1, limit: 20, totalRecords: 0, totalPages: 0 } };
-    return super.getAll({ ...query, laboratorio_id: rows[0].id });
+    const laboratorioId = rows[0].id;
+    const result = await super.getAll({ ...query, laboratorio_id: laboratorioId });
+    if (!result.data.length) return result;
+    const [origins] = await sequelize.query(`
+      SELECT e.id, f.nombre_finca AS finca_origen,
+        NULLIF(TRIM(CONCAT_WS(' ', c.nombres, c.apellidos)), '') AS caficultor_origen,
+        v.nombre AS variedad_origen
+      FROM calidad.evaluaciones_fisicas e
+      LEFT JOIN cosechas.preofertas p ON p.id = e.preoferta_id
+      LEFT JOIN agronomia.fincas f ON f.id = p.finca_id
+      LEFT JOIN personas.caficultores c ON c.id = p.caficultor_id
+      LEFT JOIN agronomia.variedades_cafe v ON v.id = p.variedad_id
+      WHERE e.id IN (:ids) AND e.laboratorio_id = :laboratorioId`,
+      { replacements: { ids: result.data.map(row => row.id), laboratorioId } });
+    const originById = new Map(origins.map(origin => [origin.id, origin]));
+    return { ...result, data: result.data.map(row => ({
+      ...(row.toJSON ? row.toJSON() : row),
+      finca_origen: null, caficultor_origen: null, variedad_origen: null,
+      ...originById.get(row.id),
+    })) };
   }
 }
 

@@ -37,7 +37,7 @@ test('la empresa muestra el estado real y solo permite asignar en los estados ad
   for (const [estado, etiqueta, puedeAsignar] of [
     ['OFERTA_DIRECTA_ASIGNADA', 'Pendiente', true],
     ['EN_INSPECCION_CAMPO', 'Asignada', true],
-    ['PENDIENTE_EVALUACION_LAB', 'En evaluación de laboratorio', true],
+    ['PENDIENTE_EVALUACION_LAB', 'En evaluación de laboratorio', false],
     ['OFERTA_LIBRE', 'Oferta libre', false],
     ['EN_NEGOCIACION', 'En negociación', false],
     ['CONTRATADA', 'Aprobada', false],

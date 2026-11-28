@@ -1,5 +1,47 @@
 # Vinculación de caficultores con empresas en conex5
 
+## Contenedores y trilla persistidos
+
+Ejecutar `npm run db:migrate:contenedores-trilla` desde backend y reiniciar el servidor.
+El script JavaScript es independiente y no requiere subir archivos `.sql`.
+
+La empresa prepara ofertas publicadas (`OFERTA_PUBLICADA`) y los registros históricos
+aceptados (`CONTRATADA`). Registra recepción,
+asigna un laboratorio de su empresa y espera la segunda evaluación en la pantalla de
+Análisis físico del laboratorio. Después registra trilla, excelso, pasillas, malla,
+norma y empaque, y consolida el lote. El comprador compra una cantidad entera de sacos
+de ese empaque; la empresa asigna cada pedido al contenedor del mismo país y puerto.
+Una oferta puede abastecer varios pedidos y contenedores, sin exceder el excelso. La carga física se
+calcula con el excelso real, en `kilos_carga`; `kilos_reservados` conserva su significado
+comercial. El backend bloquea sobrecarga, duplicados y cambios de una trilla ya asignada.
+
+Las recepciones antiguas de `localStorage` no se importan automáticamente: pueden
+contener datos ficticios y no tienen confirmación del laboratorio. Los contenedores
+existentes quedan ocultos hasta que se revisen y carguen con ofertas trilladas.
+No se convierten automáticamente pesos reservados ni datos de prueba en carga real.
+
+Rutas principales:
+
+- `GET /api/trillas` (empresa: café aceptado; laboratorio: recepciones asignadas).
+- `PUT /api/trillas/preoferta/:id/recepcion`.
+- `POST /api/trillas/:id/evaluacion` (laboratorio asignado).
+- `PUT /api/trillas/preoferta/:id/preparacion` (`consolidar: true` al terminar).
+- `GET/POST /api/contenedores-virtuales` y `GET/PUT/DELETE /api/contenedores-virtuales/:id`.
+- `POST /api/contenedores-virtuales/:id/ofertas` con `pedido_ids`.
+- `DELETE /api/contenedores-virtuales/:id/ofertas/:pedidoId`.
+- `PATCH /api/contenedores-virtuales/:id/estado` para cerrar/reabrir carga y preparar puerto.
+
+La publicación se modifica con `PUT { publicado: boolean }`. Un contenedor vacío no
+puede publicarse. Retirar un pedido de la carga conserva su compra y reserva, y permite
+asignarlo a otro contenedor del mismo destino. Solo se pueden eliminar
+contenedores vacíos, ocultos, abiertos y sin historial de pedidos.
+
+Verificación transaccional contra PostgreSQL: `npm run test:contenedores-trilla`.
+Todos los registros de esa prueba se revierten al terminar.
+Prueba simultánea: `npm run test:logistica-concurrency`. Crea fixtures temporales
+identificados como pruebas, comprueba las asignaciones desde transacciones distintas
+y los elimina al finalizar, sin modificar las ofertas reales.
+
 Los archivos `.sql` son copias locales y están excluidos de Git. Para preparar otra
 base con los cambios de asignación y calidad, ejecutar desde `backend`, en este orden:
 
@@ -39,8 +81,36 @@ En Empresa → Preofertas, después del AT se habilita “Asignar laboratorio”
 recibe la preoferta en Análisis físico, registra las mediciones y asigna uno o varios
 catadores activos de su laboratorio. Cada catador guarda una hoja individual. Los estados
 del flujo se calculan a partir de las asignaciones y resultados persistidos; una puntuación
-global parcial no habilita la compra. Cuando todos terminan, la empresa puede comprar o
-no comprar la misma preoferta. Comprar la incorpora a Ofertas sin duplicarla.
+global parcial no habilita la publicación. Cuando todos terminan, la empresa puede
+publicar o no publicar la misma preoferta. Publicarla la incorpora a Ofertas sin duplicarla.
+
+## Ofertas públicas y compra por sacos
+
+Después de las migraciones anteriores y `db:migrate:contenedores-trilla`, ejecutar
+`npm run db:migrate:ofertas-publicas` y reiniciar el backend. Es un script JavaScript
+independiente; no necesita archivos `.sql`. No publica ni convierte datos históricos
+automáticamente. La decisión de Empresa ahora acepta `PUBLICAR` (con `precio_kg_usd`)
+o `NO_PUBLICAR`, y conserva los resultados de laboratorio de la preoferta original.
+
+El catálogo público está en `/ofertas` y el comprador lo encuentra también en
+`/comprador/ofertas`. Se publica tras la catación; la compra se habilita cuando la
+trilla confirma kilos finales y empaque de 25, 35 o 70 kg. El stock comercial es el
+número de sacos completos del excelso menos las unidades de pedidos activos; los kilos
+restantes de un saco incompleto no se venden como sacos. Se bloquea la preoferta durante
+la compra para evitar sobreventa. El precio, peso, identidad y país del comprador se
+obtienen del servidor; el comprador indica cantidad entera y puerto de destino.
+
+Los pedidos nacen pendientes de anticipo y sin contenedor. Empresa ve los pedidos
+en Contenedores y solo puede cargarlos en un destino coincidente. La capacidad se
+calcula con los kilos de esos pedidos, no con el lote completo. Las asignaciones nuevas
+se guardan en `logistica.contenedor_pedidos`; las cargas históricas se conservan.
+
+- `GET /api/ofertas-publicas`: catálogo sin autenticación.
+- `POST /api/ofertas-publicas/:id/comprar`: comprador autenticado, `cantidad_sacos` entera y `puerto_destino`.
+- `GET /api/ofertas-publicas/compras`: compras propias del comprador o ventas de la empresa autenticada.
+
+Verificar con `npm run test:ofertas-publicas` (revierte la transacción) y
+`npm run test:logistica-concurrency` (elimina fixtures temporales al terminar).
 
 ## Asignación de preofertas a asistentes técnicos
 

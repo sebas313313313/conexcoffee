@@ -1,7 +1,7 @@
 import { mapCatador, mapMuestraYAnalisisFisico, mapSesionYAnalisisSensorial } from '../mappers.js';
 import { vincularFichaMuestra } from '../muestras/detalle.js';
 
-export function selectLaboratorioData({ rawCatadores, rawLaboratorios, rawCaficultores, rawFincas, rawLotes, rawVariedades, rawPreofertas, rawEvaluacionesFisicas, rawSesionesCatacion, rawInspeccionesMuestras = [] }) {
+export function selectLaboratorioData({ rawCatadores, rawLaboratorios, rawCaficultores, rawFincas, rawLotes, rawVariedades, rawPreofertas, rawEvaluacionesFisicas, rawSesionesCatacion, rawInspeccionesMuestras = [],rawTrillasLab=[] }) {
   const mappedCatadores = rawCatadores.map((c) =>
     mapCatador(c, { laboratorios: rawLaboratorios })
   );
@@ -50,6 +50,7 @@ export function selectLaboratorioData({ rawCatadores, rawLaboratorios, rawCaficu
   }));
 
   return {
+    trillasPendientes:rawTrillasLab.filter(t=>t.trilla_id&&!t.informe_id&&t.estado==='en_evaluacion'),
     laboratorios: rawLaboratorios,
     preofertas: rawPreofertas,
     preofertasAsignadas: rawPreofertas.filter((pre) => pre.laboratorio_asignado_id
@@ -80,12 +81,14 @@ export const laboratorioData = {
     laboratorios: [],
     preofertas: [],
     preofertasAsignadas: [],
+    trillasPendientes:[],
     caficultores: [],
     fincas: [],
     lotes: [],
     variedades: [],
   }),
   endpoints: {
+    rawTrillasLab:{url:'/trillas',strictResponse:true},
     rawCatadores: { url: '/catadores', allPages: true, strictResponse: true },
     rawLaboratorios: '/laboratorios',
     rawCaficultores: '/caficultores',
@@ -99,8 +102,8 @@ export const laboratorioData = {
   },
   routes: {
     '/laboratorio/catadores': ['rawCatadores', 'rawLaboratorios'],
-    '/laboratorio/dashboard': ['rawCaficultores', 'rawEvaluacionesFisicas', 'rawFincas', 'rawLaboratorios', 'rawLotes', 'rawPreofertas', 'rawSesionesCatacion', 'rawVariedades'],
-    '/laboratorio/analisis-fisico': ['rawCaficultores', 'rawCatadores', 'rawEvaluacionesFisicas', 'rawFincas', 'rawLaboratorios', 'rawLotes', 'rawPreofertas', 'rawSesionesCatacion', 'rawVariedades'],
+    '/laboratorio/dashboard': ['rawTrillasLab', 'rawCaficultores', 'rawEvaluacionesFisicas', 'rawFincas', 'rawLaboratorios', 'rawLotes', 'rawPreofertas', 'rawSesionesCatacion', 'rawVariedades'],
+    '/laboratorio/analisis-fisico': ['rawTrillasLab','rawCaficultores', 'rawCatadores', 'rawEvaluacionesFisicas', 'rawFincas', 'rawLaboratorios', 'rawLotes', 'rawPreofertas', 'rawSesionesCatacion', 'rawVariedades'],
     '/laboratorio/muestras': ['rawCaficultores', 'rawEvaluacionesFisicas', 'rawFincas', 'rawInspeccionesMuestras', 'rawLaboratorios', 'rawLotes', 'rawPreofertas', 'rawSesionesCatacion', 'rawVariedades'],
     '/laboratorio/resultados': ['rawCaficultores', 'rawEvaluacionesFisicas', 'rawFincas', 'rawLaboratorios', 'rawLotes', 'rawPreofertas', 'rawSesionesCatacion', 'rawVariedades'],
     '/laboratorio/analisis-sensorial': ['rawCaficultores', 'rawCatadores', 'rawEvaluacionesFisicas', 'rawFincas', 'rawLaboratorios', 'rawLotes', 'rawPreofertas', 'rawSesionesCatacion', 'rawVariedades'],

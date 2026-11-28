@@ -4,6 +4,7 @@ import { ClipboardCheck, FlaskConical, PackageCheck, Scale } from 'lucide-react'
 import { ModalBase } from '@/components/modals';
 import { Button, Input } from '@/components/ui';
 import { estadosTrilla, validarPreparacion } from '@/context/empresa/modeloTrilla';
+import { getErrorMessage } from '@/lib/axios';
 import { calcularEmpaque, empaquesOferta } from '../lib/configuracionOferta';
 
 export const numeroTrilla = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2 });
@@ -19,7 +20,7 @@ function Dato({ titulo, children }) {
 function EncabezadoLote({ lote }) {
   return <div className="rounded-xl bg-surface-50 p-4">
     <p className="font-semibold text-surface-900">{lote.caficultor}</p>
-    <p className="mt-1 text-sm text-surface-600">{lote.variedad || 'Variedad sin registrar'} · {peso(lote.kilosVendidos)} vendidos</p>
+    <p className="mt-1 text-sm text-surface-600">{lote.variedad || 'Variedad sin registrar'} · {peso(lote.kilosVendidos)} {lote.origenReal ? 'aceptados por la empresa' : 'vendidos'}</p>
   </div>;
 }
 
@@ -31,14 +32,18 @@ export function RecepcionTrillaModal({ lote, laboratorios, onClose, onGuardar })
     observaciones: lote.recepcion?.observaciones ?? '',
   }));
   const [error, setError] = useState('');
+  const [guardando,setGuardando] = useState(false);
   const cambiar = (campo, valor) => setForm((anterior) => ({ ...anterior, [campo]: valor }));
-  const guardar = (event) => {
+  const guardar = async (event) => {
     event.preventDefault();
+    if(guardando)return;
+    setGuardando(true);
     try {
-      onGuardar(lote.clave, form);
-      toast.success('Recepción guardada como borrador local');
+      await onGuardar(lote.clave, form);
+      toast.success(lote.origenReal ? 'Recepción registrada y enviada al laboratorio' : 'Recepción guardada como borrador local');
       onClose();
-    } catch (err) { setError(err.message || 'No se pudo guardar la recepción en este navegador.'); }
+    } catch (err) { setError(getErrorMessage(err,'No se pudo guardar la recepción')); }
+    finally {setGuardando(false);}
   };
   return <ModalBase isOpen title={`${lote.recepcion ? 'Editar recepción' : 'Recibir café'} · ${lote.codigo}`} onClose={onClose} size="2xl">
     <form onSubmit={guardar} className="space-y-5">
@@ -60,19 +65,20 @@ export function RecepcionTrillaModal({ lote, laboratorios, onClose, onGuardar })
           onChange={(event) => cambiar('observaciones', event.target.value)} placeholder="Condiciones del café, diferencias de peso o novedades" />
       </div>
       <p className="rounded-xl bg-brand-tint p-3 text-sm text-brand-terracota">
-        La recepción y la selección del laboratorio se guardan en este navegador. La solicitud al laboratorio todavía no se envía.
+        {lote.origenReal ? 'La recepción quedará guardada en el backend y el laboratorio recibirá la segunda evaluación.' : 'La recepción y la selección del laboratorio se guardan solo en este navegador de prueba.'}
         {lote.recepcion && ' Al guardar de nuevo se requerirá un informe posterior a esta nueva recepción.'}
       </p>
       {error && <p role="alert" className="text-sm text-danger-700">{error}</p>}
       <div className="flex flex-wrap justify-end gap-2 border-t border-surface-200 pt-4">
         <Button variant="outline" onClick={onClose}>Cancelar</Button>
-        <Button type="submit" disabled={!disponibles.length}><Scale className="h-4 w-4" aria-hidden="true" /> Guardar recepción</Button>
+        <Button type="submit" loading={guardando} disabled={!disponibles.length}><Scale className="h-4 w-4" aria-hidden="true" /> Guardar recepción</Button>
       </div>
     </form>
   </ModalBase>;
 }
 
 export function PreparacionTrillaModal({ lote, onClose, onGuardar }) {
+  const [guardando,setGuardando] = useState(false);
   const [form, setForm] = useState(() => ({
     malla: lote.malla ?? '', norma: lote.norma ?? '', empaqueKg: lote.preparacion?.empaqueKg ?? '',
     excelsoKg: lote.preparacion?.excelsoKg ?? '', pasillasKg: lote.preparacion?.pasillasKg ?? '',
@@ -82,16 +88,19 @@ export function PreparacionTrillaModal({ lote, onClose, onGuardar }) {
   const cambiar = (campo, valor) => setForm((anterior) => ({ ...anterior, [campo]: valor }));
   const iniciada = lote.estado === 'en_trilla';
   const { sacos, restante } = calcularEmpaque(Number(form.excelsoKg), Number(form.empaqueKg));
-  const guardar = (event) => {
+  const guardar = async (event) => {
     event.preventDefault();
+    if(guardando)return;
     const consolidar = event.nativeEvent.submitter?.value === 'consolidar';
     const mensaje = validarPreparacion(lote, form, consolidar);
     if (mensaje) { setError(mensaje); return; }
+    setGuardando(true);
     try {
-      onGuardar(lote.clave, { ...form, norma: form.norma.trim() }, consolidar);
-      toast.success(consolidar ? 'Consolidación guardada en este navegador' : 'Trilla guardada en este navegador');
+      await onGuardar(lote.clave, { ...form, norma: form.norma.trim() }, consolidar);
+      toast.success(lote.origenReal ? (consolidar ? 'Trilla consolidada: excelso disponible para contenedor' : 'Avance de trilla registrado') : 'Preparación de prueba guardada');
       onClose();
-    } catch (err) { setError(err.message || 'No se pudo guardar la preparación.'); }
+    } catch (err) { setError(getErrorMessage(err,'No se pudo guardar la preparación')); }
+    finally {setGuardando(false);}
   };
   return <ModalBase isOpen onClose={onClose} title={`${iniciada ? 'Trilla y consolidación' : 'Iniciar trilla'} · ${lote.codigo}`} size="2xl">
     <form onSubmit={guardar} className="space-y-5">
@@ -126,7 +135,7 @@ export function PreparacionTrillaModal({ lote, onClose, onGuardar }) {
           <div className="rounded-xl bg-surface-50 p-4"><p className="text-xs text-surface-500">Empaque calculado sobre el excelso</p>
             <p className="mt-1 text-sm font-semibold text-surface-900">{sacos} sacos completos{restante > 0 ? ` + 1 parcial de ${numeroTrilla.format(restante)} kg` : ''}</p></div>
           <div className="rounded-xl bg-brand-tint p-4"><p className="text-xs text-brand-terracota">Rendimiento automático</p>
-            <p className="mt-1 text-sm font-semibold text-brand-terracota">Pendiente de definir fórmula</p></div>
+            <p className="mt-1 text-sm font-semibold text-brand-terracota">{Number(form.excelsoKg)>0 ? `${numeroTrilla.format(Number(form.excelsoKg)/Number(lote.recepcion?.pesoRecibido)*100)} % de excelso` : 'Pendiente de pesos'}</p></div>
         </div>
       </section>
       <div><label htmlFor="notas-trilla" className="mb-1.5 block text-sm font-medium text-surface-700">Observaciones de consolidación</label>
@@ -134,8 +143,8 @@ export function PreparacionTrillaModal({ lote, onClose, onGuardar }) {
       {error && <p role="alert" className="text-sm text-danger-700">{error}</p>}
       <div className="flex flex-wrap justify-end gap-2 border-t border-surface-200 pt-4">
         <Button variant="outline" onClick={onClose}>Cancelar</Button>
-        <Button type="submit" value="guardar" variant={iniciada ? 'outline' : 'primary'}>{iniciada ? 'Guardar avance' : 'Iniciar trilla'}</Button>
-        {iniciada && <Button type="submit" value="consolidar"><PackageCheck className="h-4 w-4" aria-hidden="true" /> Confirmar consolidación</Button>}
+        <Button type="submit" value="guardar" loading={guardando} variant={iniciada ? 'outline' : 'primary'}>{iniciada ? 'Guardar avance' : 'Iniciar trilla'}</Button>
+        {iniciada && <Button type="submit" disabled={guardando} value="consolidar"><PackageCheck className="h-4 w-4" aria-hidden="true" /> Confirmar consolidación</Button>}
       </div>
     </form>
   </ModalBase>;
@@ -176,7 +185,8 @@ export function DetalleTrillaModal({ lote, onClose, onSimular }) {
         {!['en_trilla', 'consolidado'].includes(lote.estado) && <p role="status" className="text-sm text-danger-700">La preparación anterior ya no está autorizada por el informe vigente.</p>}
         <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3"><Dato titulo="Empaque">Saco de {lote.preparacion.empaqueKg} kg</Dato>
           <Dato titulo="Excelso">{peso(lote.preparacion.excelsoKg)}</Dato><Dato titulo="Pasillas">{peso(lote.preparacion.pasillasKg)}</Dato>
-          <Dato titulo="Rendimiento">Pendiente de fórmula</Dato></dl>
+          <Dato titulo="Rendimiento de excelso">{Number(lote.preparacion.excelsoKg)>0 ? `${numeroTrilla.format(Number(lote.preparacion.excelsoKg)/Number(lote.recepcion.pesoRecibido)*100)} %` : 'Pendiente de pesos'}</Dato>
+          <Dato titulo="Diferencia de peso / merma">{Number(lote.preparacion.excelsoKg)>0 ? peso(Number(lote.recepcion.pesoRecibido)-Number(lote.preparacion.excelsoKg)-Number(lote.preparacion.pasillasKg)) : null}</Dato></dl>
         {lote.preparacion.observaciones && <p className="text-sm text-surface-600">{lote.preparacion.observaciones}</p>}
       </section>}
       <div className="flex justify-end border-t border-surface-200 pt-4"><Button variant="outline" onClick={onClose}>Cerrar</Button></div>

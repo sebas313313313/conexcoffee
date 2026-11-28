@@ -20,8 +20,9 @@ export default function LaboratorioAnalisisFisicoPage() {
   const [searchParams] = useSearchParams();
   const tokenQr = searchParams.get('token');
   const { cargarFlujoPrecinto, registrarAnalisisQr, preofertasAsignadas = [],
-    registrarAnalisisPreoferta, asignarCatadoresPreoferta } = useLaboratorio();
+    registrarAnalisisPreoferta, asignarCatadoresPreoferta,trillasPendientes=[],registrarEvaluacionTrilla } = useLaboratorio();
   const [preofertaNueva, setPreofertaNueva] = useState(null);
+  const [trillaNueva,setTrillaNueva]=useState(null);
   const query = useAnalisisFisicos();
   const analisisList = query.data ?? [];
   const actualizar = useActualizarAnalisisFisico();
@@ -48,7 +49,9 @@ export default function LaboratorioAnalisisFisicoPage() {
   }, [tokenQr, cargarFlujoPrecinto]);
 
   const guardarNuevo = async (datos) => {
-    if (preofertaNueva) {
+    if(trillaNueva){
+      await registrarEvaluacionTrilla(trillaNueva.trilla_id,datos);
+    }else if (preofertaNueva) {
       await registrarAnalisisPreoferta(preofertaNueva.id, datos);
     } else if (tokenQr) {
       await registrarAnalisisQr(tokenQr, datos);
@@ -59,6 +62,7 @@ export default function LaboratorioAnalisisFisicoPage() {
   const cerrarNuevo = () => {
     setModalNuevo(false);
     setPreofertaNueva(null);
+    setTrillaNueva(null);
   };
 
   const handleUpdate = (actualizado) => actualizar.mutateAsync(actualizado);
@@ -96,6 +100,15 @@ export default function LaboratorioAnalisisFisicoPage() {
 
       {/* Tabla Principal */}
       <Card>
+        <h2 className="mb-3 font-semibold text-surface-900">Segunda evaluación · Café recibido para trilla</h2>
+        {!trillasPendientes.length&&<p className="text-sm text-surface-500">No hay recepciones de trilla pendientes.</p>}
+        {trillasPendientes.map(t=><div key={t.trilla_id} className="flex flex-wrap items-center justify-between gap-3 border-t border-surface-200 py-3">
+          <p><strong>{t.codigo_preoferta}</strong><span className="ml-2 text-sm text-surface-600">{Number(t.peso_recibido_kg).toLocaleString('es-CO')} kg recibidos</span></p>
+          <button type="button" onClick={()=>{setPreofertaNueva(null);setTrillaNueva(t);setModalNuevo(true);}}
+            className="rounded-xl bg-brand-terracota px-4 py-2 text-sm font-semibold text-white">Realizar segunda evaluación</button>
+        </div>)}
+      </Card>
+      <Card>
         <div className="flex items-center justify-between gap-3 mb-3">
           <h2 className="font-semibold text-surface-900">Preofertas asignadas · Pendientes de análisis físico</h2>
           <button type="button" onClick={() => query.refetch?.()} className="text-sm text-brand-terracota hover:underline">Actualizar</button>
@@ -105,6 +118,7 @@ export default function LaboratorioAnalisisFisicoPage() {
           <div><p className="font-mono font-semibold">{pre.codigo_preoferta}</p><p className="text-sm text-surface-600">{pre.estado_flujo}</p></div>
           <button type="button" onClick={() => {
             setPreofertaNueva(pre);
+            setTrillaNueva(null);
             setErrorQr('');
             setModalNuevo(true);
           }} className="rounded-xl bg-brand-terracota px-4 py-2 text-sm font-semibold text-white">Realizar análisis físico</button>
@@ -217,7 +231,7 @@ export default function LaboratorioAnalisisFisicoPage() {
         isOpen={modalNuevo}
         nuevo
         analisis={{
-          codigo: preofertaNueva?.codigo_preoferta || flujoQr?.codigo_preoferta,
+          codigo: trillaNueva?.codigo_preoferta ? `${trillaNueva.codigo_preoferta} · Segunda evaluación de trilla` : preofertaNueva?.codigo_preoferta || flujoQr?.codigo_preoferta,
           preoferta_id: preofertaNueva?.id || flujoQr?.preoferta_id,
         }}
         onClose={cerrarNuevo}

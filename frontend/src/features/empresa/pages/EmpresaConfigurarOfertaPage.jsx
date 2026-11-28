@@ -4,9 +4,10 @@ import toast from 'react-hot-toast';
 import { Button, Card } from '@/components/ui';
 import { ModalBase } from '@/components/modals';
 import useAuthStore from '@/store/useAuthStore';
-import { useActualizarEmpresaContenedor, useEmpresaContenedores, useEmpresaOfertas } from '../hooks/useEmpresaData';
+import { useEmpresaContenedores, useEmpresaOfertas } from '../hooks/useEmpresaData';
+import { useEmpresa } from '@/hooks/useEmpresa';
 import ConfigurarOfertaModal from '../components/ConfigurarOfertaModal';
-import { calcularEmpaque, esOfertaAceptada } from '../lib/configuracionOferta';
+import { esOfertaAceptada } from '../lib/configuracionOferta';
 
 const kg = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2 });
 const sca = new Intl.NumberFormat('es-CO', { minimumFractionDigits: 1, maximumFractionDigits: 2 });
@@ -34,7 +35,7 @@ function leerConfiguraciones(clave) {
 function ConfigurarOfertas({ empresaId }) {
   const ofertas = useEmpresaOfertas();
   const contenedores = useEmpresaContenedores();
-  const actualizarContenedor = useActualizarEmpresaContenedor();
+  const {asignarOfertasContenedor}=useEmpresa();
   const clave = `empresa:configuracion-ofertas:v1:${empresaId}`;
   const [configuraciones, setConfiguraciones] = useState(() => leerConfiguraciones(clave));
   const [editar, setEditar] = useState(null);
@@ -45,7 +46,7 @@ function ConfigurarOfertas({ empresaId }) {
     && (!item.empresa_aliada_asignada_id || item.empresa_aliada_asignada_id === empresaId));
   const disponibles = (contenedores.data ?? []).filter((item) => item.empresa_exportadora_id === empresaId
     && item.estadoLogistico === 'ABIERTO_RECOLECCION'
-    && asignar && espacio(item) >= Number(asignar.cantidad_kg));
+    && asignar && asignar.esAsignableContenedor && espacio(item) >= Number(asignar.pesoTrilladoKg));
 
   const guardarConfiguracion = (id, configuracion) => {
     const siguientes = { ...configuraciones, [id]: configuracion };
@@ -62,28 +63,15 @@ function ConfigurarOfertas({ empresaId }) {
     if (guardando || !asignar) return;
     const configuracion = configuraciones[asignar.id];
     const contenedor = disponibles.find((item) => String(item.id) === destino);
-    if (!configuracion || configuracion.contenedorId || !contenedor) return;
+    if (!configuracion || !asignar.esAsignableContenedor || !contenedor) return;
     const ofertasPrevias = contenedor.ofertas_asignadas ?? [];
     if (ofertasPrevias.some((item) => item.id === asignar.id || item.codigo === asignar.codigo)) {
       toast.error('La oferta ya figura en ese contenedor.');
       return;
     }
-    const peso = Number(asignar.cantidad_kg);
-    const nuevoPeso = Number(contenedor.cantidad_cafe_kg ?? 0) + peso;
-    const { sacos } = calcularEmpaque(peso, configuracion.empaqueKg);
     setGuardando(true);
     try {
-      await actualizarContenedor.mutateAsync({
-        id: contenedor.id,
-        payload: {
-          kilos_reservados: nuevoPeso,
-          cantidad_cafe_kg: nuevoPeso,
-          ofertas_asignadas: [...ofertasPrevias, {
-            id: asignar.id, codigo: asignar.codigo, variedad: asignar.variedad, peso_kg: peso, sacos,
-          }],
-        },
-      });
-      guardarConfiguracion(asignar.id, { ...configuracion, contenedorId: contenedor.id, contenedorCodigo: contenedor.codigo });
+      await asignarOfertasContenedor(contenedor.id,[asignar.id]);
       setAsignar(null);
     } catch {
       // El provider muestra el error y permite reintentar con la misma selección.
@@ -125,13 +113,13 @@ function ConfigurarOfertas({ empresaId }) {
                         <Button size="sm" variant="outline" disabled={Boolean(config?.contenedorId)} onClick={() => setEditar(item)}>
                           <Settings className="h-4 w-4" aria-hidden="true" /> Configurar
                         </Button>
-                        <Button size="sm" disabled={!config || Boolean(config.contenedorId) || Number(item.cantidad_kg) <= 0}
+                        <Button size="sm" disabled={!config || !item.esAsignableContenedor}
                           onClick={() => { setDestino(''); setAsignar(item); }}>
                           <Ship className="h-4 w-4" aria-hidden="true" /> Asignar a contenedor marítimo
                         </Button>
                       </div>
                       <p className="mt-1 text-xs text-surface-600">
-                        {config?.contenedorId ? `Contenedor ${config.contenedorCodigo}`
+                        {item.trilla?.contenedor_id ? `Contenedor ${item.trilla.codigo_contenedor}`
                           : config ? 'Configuración aceptada' : 'Pendiente de configurar'}
                       </p>
                     </td>
@@ -146,7 +134,7 @@ function ConfigurarOfertas({ empresaId }) {
             </tbody>
           </table>
         </div>
-        <p className="mt-3 text-xs text-surface-600">La configuración y el detalle de asignación se conservan en este navegador.</p>
+        <p className="mt-3 text-xs text-surface-600">El precio y empaque de esta configuración son un borrador local. La asignación al contenedor se registra en el backend y exige trilla consolidada.</p>
       </Card>
       {editar && (
         <ConfigurarOfertaModal oferta={editar} configuracion={configuraciones[editar.id]} onClose={() => setEditar(null)}

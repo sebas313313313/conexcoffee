@@ -1,6 +1,8 @@
 import BaseRepository from '../../baseRepository.js';
 import HojaCatacionCva from '../HojaCatacionCva.js';
 import { sequelize } from '../../../config/database.js';
+import SesionCatacion from '../../sesiones_catacion/SesionCatacion.js';
+import { assertHojaEditable } from '../finalization.js';
 
 class HojaCatacionCvaRepository extends BaseRepository {
   constructor() {
@@ -45,6 +47,12 @@ class HojaCatacionCvaRepository extends BaseRepository {
    * y activa automáticamente el trigger trg_recalcular_promedio_sesion_cva.
    */
   async guardarDesdeJson({ payload, catadorId, evaluacionFisicaId = null, puntuacionCatador = null }) {
+    return sequelize.transaction(async transaction => {
+    const sesion = await SesionCatacion.findOne({ where: { codigo_sesion: payload.evaluacion.codigo }, transaction, lock: transaction.LOCK.UPDATE });
+    if (sesion) {
+      const existing = await this.model.findOne({ where: { sesion_id: sesion.id, catador_id: catadorId }, transaction });
+      assertHojaEditable(existing);
+    }
     const [results] = await sequelize.query(
       `SELECT calidad.fn_guardar_evaluacion_cva_desde_json(
         :payload::jsonb, 
@@ -53,6 +61,7 @@ class HojaCatacionCvaRepository extends BaseRepository {
         :puntuacionCatador::numeric
       ) AS hoja_id`,
       {
+        transaction,
         replacements: {
           payload: typeof payload === 'string' ? payload : JSON.stringify(payload),
           catadorId,
@@ -63,6 +72,7 @@ class HojaCatacionCvaRepository extends BaseRepository {
     );
 
     return results?.[0]?.hoja_id || null;
+    });
   }
 
   /**

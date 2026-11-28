@@ -100,6 +100,7 @@ const NAV_BY_ROLE = {
   ],
   [ROLES.COMPRADOR]: [
     { label: 'Dashboard',     path: '/comprador/dashboard',    icon: LayoutDashboard },
+    { label: 'Ofertas de café', path: '/comprador/ofertas', icon: Tag },
     { label: 'Contenedores', path: '/comprador/contenedores', icon: Package },
     { label: 'Página Web',   path: '/',                       icon: Globe },
   ],

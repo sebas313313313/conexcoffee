@@ -66,7 +66,8 @@ test('la pantalla de brokers de Empresa carga su directorio y blog/configuració
   const request = async (url) => { requested.push(url); return []; };
   const empresa = createRoleDataController(empresaData, request);
   await empresa.load('brokers', empresaData.routes['/empresa/brokers']);
-  assert.deepEqual(requested, ['/brokers']);
+  assert.deepEqual(requested.map((source) => typeof source === 'string' ? source : source.url), ['/brokers']);
+  assert.equal(empresaData.endpoints.rawBrokers.allPages,true);
   const admin = createRoleDataController(superAdminData, request);
   await admin.load('blog', superAdminData.routes['/superadmin/blog']);
   await admin.load('settings', superAdminData.routes['/superadmin/settings']);

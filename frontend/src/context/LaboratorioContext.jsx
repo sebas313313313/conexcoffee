@@ -22,6 +22,8 @@ export const LaboratorioProvider = ({ children }) => {
     catadores: state.catadores,
     analisisFisicos: state.analisisFisicos,
     preofertasAsignadas: state.preofertasAsignadas,
+    trillasPendientes:state.trillasPendientes,
+    registrarEvaluacionTrilla:actions.registrarEvaluacionTrilla,
     registrarAnalisisPreoferta: actions.registrarAnalisisPreoferta,
     asignarCatadoresPreoferta: actions.asignarCatadoresPreoferta,
     analisisSensoriales: state.analisisSensoriales,

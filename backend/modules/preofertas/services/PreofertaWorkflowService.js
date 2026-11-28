@@ -10,6 +10,7 @@ import AsignacionSesionCatacion from '../../sesiones_catacion/AsignacionSesionCa
 import HojaCatacionCva from '../../hojas_catacion_cva/HojaCatacionCva.js';
 import { physicalDetails } from '../../evaluaciones_fisicas/physicalDetails.js';
 import { validateGroupedDetail } from '../../hojas_catacion_cva/groupedDetail.js';
+import { assertHojaEditable } from '../../hojas_catacion_cva/finalization.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const invalid = (message) => new DomainError(ERROR_CATALOG.VALIDATION_ERROR.code, message, null, 422);
@@ -25,11 +26,13 @@ export function describeFlow(row) {
   if (row.evaluacion_fisica_id) estadoFlujo = 'Análisis físico registrado · Pendiente de catadores';
   if (total > 0) estadoFlujo = `En catación · ${completed}/${total} resultados`;
   const ready = Boolean(row.evaluacion_fisica_id && total > 0 && completed === total);
-  if (ready) estadoFlujo = 'Resultados completos · Pendiente de decisión de empresa';
-  const closed = { CONTRATADA: 'Comprada', RECHAZADA_CALIDAD: 'No comprada',
+  if (ready) estadoFlujo = 'Resultados completos · Pendiente de publicación por empresa';
+  const closed = { OFERTA_PUBLICADA: 'Oferta publicada · Disponible para compradores', CONTRATADA: 'Oferta vendida', RECHAZADA_CALIDAD: 'No aprobada para publicación',
     CANCELADA: 'Cancelada', EXPIRADA: 'Expirada', OFERTA_LIBRE: 'Oferta libre', EN_NEGOCIACION: 'En negociación' };
   if (closed[row.estado]) estadoFlujo = closed[row.estado];
   return { ...row, estado_flujo: estadoFlujo,
+    puede_asignar_tecnico: ['OFERTA_DIRECTA_ASIGNADA', 'EN_INSPECCION_CAMPO'].includes(row.estado)
+      && !row.laboratorio_asignado_id && !row.evaluacion_fisica_id && !row.sesion_catacion_id,
     puede_asignar_laboratorio: OPEN.includes(row.estado) && Boolean(row.asistente_tecnico_id) && !row.evaluacion_fisica_id,
     puede_decidir: ready && OPEN.includes(row.estado),
     catadores_total: total, catadores_completados: completed };
@@ -41,7 +44,7 @@ export default class PreofertaWorkflowService {
     const [rows] = await sequelize.query(`
       SELECT p.id, p.estado, p.asistente_tecnico_id, p.laboratorio_asignado_id,
         l.nombre_laboratorio AS laboratorio_asignado, ef.id AS evaluacion_fisica_id,
-        ef.es_conforme AS analisis_fisico_conforme, s.id AS sesion_catacion_id,
+        ef.es_conforme AS analisis_fisico_conforme, s.id AS sesion_catacion_id, o.precio_kg_usd,
         COUNT(DISTINCT a.catador_id)::int AS catadores_total,
         COALESCE(ARRAY_AGG(DISTINCT a.catador_id) FILTER (WHERE a.catador_id IS NOT NULL), ARRAY[]::uuid[]) AS catador_ids,
         COUNT(DISTINCT a.catador_id) FILTER (WHERE h.puntuacion_catador_individual IS NOT NULL)::int AS catadores_completados,
@@ -49,6 +52,7 @@ export default class PreofertaWorkflowService {
         STRING_AGG(DISTINCT h.conclusion_catador, E'\\n') AS conclusiones_catacion
       FROM cosechas.preofertas p
       LEFT JOIN personas.laboratorios l ON l.id = p.laboratorio_asignado_id
+      LEFT JOIN cosechas.ofertas_publicadas o ON o.preoferta_id=p.id
       LEFT JOIN LATERAL (
         SELECT e.* FROM calidad.evaluaciones_fisicas e WHERE e.preoferta_id = p.id
           AND e.etapa = 'FASE_1_FINCA_MUESTRA'
@@ -62,7 +66,7 @@ export default class PreofertaWorkflowService {
       LEFT JOIN calidad.asignaciones_sesiones_catacion a ON a.sesion_id = s.id
       LEFT JOIN calidad.hojas_catacion_cva h ON h.sesion_id = s.id AND h.catador_id = a.catador_id
       WHERE p.id IN (:ids)
-      GROUP BY p.id, l.nombre_laboratorio, ef.id, ef.es_conforme, s.id`,
+      GROUP BY p.id, l.nombre_laboratorio, ef.id, ef.es_conforme, s.id, o.precio_kg_usd`,
     { replacements: { ids }, transaction });
     return rows.map(describeFlow);
   }
@@ -166,7 +170,7 @@ export default class PreofertaWorkflowService {
       let sesion = flow.sesion_catacion_id ? await SesionCatacion.findByPk(flow.sesion_catacion_id, { transaction }) : null;
       if (!sesion) sesion = await SesionCatacion.create({
         codigo_sesion: `CVA-${randomUUID().replace(/-/g, '').slice(0, 24)}`,
-        titulo: 'Catación de muestra de preoferta', objetivo: 'Evaluación sensorial para decisión de compra',
+        titulo: 'Catación de muestra de preoferta', objetivo: 'Evaluación sensorial para publicación de oferta',
         evaluacion_fisica_id: flow.evaluacion_fisica_id, empresa_creadora_id: lab.empresa_id,
       }, { transaction });
       for (const catador_id of catadorIds) {
@@ -197,26 +201,61 @@ export default class PreofertaWorkflowService {
         where: { sesion_id: sesionId, catador_id: catadorId }, transaction });
       if (!asignacion) throw forbidden();
       const [hoja] = await HojaCatacionCva.findOrCreate({ where: { sesion_id: sesionId, catador_id: catadorId }, transaction });
+      assertHojaEditable(hoja, asignacion);
       await hoja.update({ puntuacion_catador_individual: score,
         conclusion_catador: String(input.conclusion_catador || '').trim(),
         detalle_evaluacion: input.detalle_evaluacion || null, fecha_catacion: new Date() }, { transaction });
+      // Confirmar la persistencia antes de marcar la asignación como terminada.
+      const saved = await HojaCatacionCva.findByPk(hoja.id, { transaction });
+      if (!saved || saved.puntuacion_catador_individual == null || Number(saved.puntuacion_catador_individual) !== score) {
+        throw invalid('No se pudo confirmar el guardado de la hoja. La catación sigue pendiente; vuelve a enviar el resultado');
+      }
       await asignacion.update({ estado: 'COMPLETADA' }, { transaction });
       const hojas = await HojaCatacionCva.findAll({ where: { sesion_id: sesionId,
         puntuacion_catador_individual: { [Op.ne]: null } }, transaction });
       const promedio = hojas.reduce((sum, h) => sum + Number(h.puntuacion_catador_individual), 0) / hojas.length;
       await sesion.update({ puntuacion_sca_global: promedio }, { transaction });
-      return { ...sesion.toJSON(), estado: 'Completada', unido: true };
+      return { ...sesion.toJSON(), estado: 'Completada', unido: true,
+        mi_puntuacion: score, mi_hoja_id: hoja.id, detalle_evaluacion: hoja.detalle_evaluacion,
+        conclusion_catador: hoja.conclusion_catador, fecha_catacion: hoja.fecha_catacion };
     });
   }
 
   async decidir(id, input, actor) {
-    if (!['COMPRAR', 'NO_COMPRAR'].includes(input?.decision)) throw invalid('Selecciona comprar o no comprar');
+    if (!['PUBLICAR', 'NO_PUBLICAR'].includes(input?.decision)) throw invalid('Selecciona publicar como oferta o no publicar');
+    const price = Number(input.precio_kg_usd);
+    if (input.decision === 'PUBLICAR' && (!Number.isFinite(price) || price <= 0 || price > 9999.99 || Math.round(price * 100) / 100 !== price)) {
+      throw invalid('Indica el precio por kilo en USD con máximo dos decimales');
+    }
     return sequelize.transaction(async (transaction) => {
       const { pre } = await this.deEmpresa(id, actor, transaction);
       const [flow] = await this.snapshots([id], transaction);
-      if (!flow.puede_decidir) throw invalid('Espera los resultados de todos los catadores antes de decidir la compra');
-      return pre.update({ estado: input.decision === 'COMPRAR' ? 'CONTRATADA' : 'RECHAZADA_CALIDAD',
+      if (!flow.puede_decidir) throw invalid('Espera los resultados de todos los catadores antes de publicar la oferta');
+      if (input.decision === 'PUBLICAR') await sequelize.query(`INSERT INTO cosechas.ofertas_publicadas(preoferta_id,precio_kg_usd)
+        VALUES(:id,:price) ON CONFLICT(preoferta_id) DO UPDATE SET precio_kg_usd=EXCLUDED.precio_kg_usd,fecha_publicacion=now()`,
+      { replacements: { id, price }, transaction });
+      return pre.update({ estado: input.decision === 'PUBLICAR' ? 'OFERTA_PUBLICADA' : 'RECHAZADA_CALIDAD',
         motivo_decision: String(input.motivo || '').trim() || null, fecha_decision: new Date() }, { transaction });
+    });
+  }
+
+  async resultadosEmpresa(id, actor) {
+    return sequelize.transaction(async transaction => {
+      const { pre } = await this.deEmpresa(id, actor, transaction);
+      const [flow] = await this.snapshots([id], transaction);
+      const physical = flow.evaluacion_fisica_id
+        ? await EvaluacionFisica.findByPk(flow.evaluacion_fisica_id, { transaction }) : null;
+      const [catadores] = flow.sesion_catacion_id ? await sequelize.query(`
+        SELECT a.catador_id, TRIM(CONCAT_WS(' ', c.nombres, c.apellidos)) AS nombre,
+          h.id AS hoja_id, h.puntuacion_catador_individual AS puntaje_sca,
+          h.conclusion_catador, h.fecha_catacion, h.detalle_evaluacion
+        FROM calidad.asignaciones_sesiones_catacion a
+        JOIN personas.catadores c ON c.id = a.catador_id
+        LEFT JOIN calidad.hojas_catacion_cva h ON h.sesion_id = a.sesion_id AND h.catador_id = a.catador_id
+        WHERE a.sesion_id = :sesionId ORDER BY c.nombres, c.apellidos, a.catador_id`,
+      { replacements: { sesionId: flow.sesion_catacion_id }, transaction }) : [[]];
+      return { preoferta_id: pre.id, codigo: pre.codigo_preoferta, ...flow,
+        analisis_fisico: physical?.toJSON() ?? null, catadores };
     });
   }
 }

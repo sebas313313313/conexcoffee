@@ -20,6 +20,7 @@ import useCartStore, { formatCOP } from '@/store/useCartStore';
 const NAV_LINKS = [
   { label: 'Inicio', path: '/' },
   { label: 'Destinos', path: '/destinos' },
+  { label: 'Ofertas de café', path: '/ofertas' },
   { label: 'Nosotros', path: '/nosotros' },
   { label: 'Blog', path: '/blog' },
   { label: 'Contactos', path: '/contacto' },

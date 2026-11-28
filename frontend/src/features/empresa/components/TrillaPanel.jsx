@@ -5,6 +5,7 @@ import useAuthStore from '@/store/useAuthStore';
 import { estadosTrilla } from '@/context/empresa/modeloTrilla';
 import { useTrillaEmpresa } from '../hooks/useTrillaEmpresa';
 import { DetalleTrillaModal, PreparacionTrillaModal, RecepcionTrillaModal, numeroTrilla } from './TrillaLoteModales';
+import TrillaRealPanel from './TrillaRealPanel';
 
 const coloresEstado = {
   pendiente: 'bg-surface-100 text-surface-600', en_evaluacion: 'bg-brand-amber/15 text-surface-800',
@@ -112,13 +113,14 @@ function PanelEmpresa({ empresaId, preparacion, contenedorInicial, prueba }) {
 
 export default function TrillaPanel({ preparacion = false, contenedorInicial }) {
   const empresaId = useAuthStore((state) => state.user?.empresa_id);
-  const [prueba, setPrueba] = useState(!contenedorInicial);
+  const [prueba, setPrueba] = useState(false);
   if (!empresaId) return <p role="alert" className="text-sm text-danger-700">Tu cuenta no tiene una empresa vinculada.</p>;
   return <div className="space-y-4">
     <div className="inline-flex gap-1 rounded-xl border border-surface-200 bg-white p-1" role="group" aria-label="Origen de los datos de trilla">
       <button type="button" aria-pressed={prueba} onClick={() => setPrueba(true)} className={`rounded-lg px-4 py-2 text-sm font-medium ${prueba ? 'bg-brand-tint text-brand-terracota' : 'text-surface-500 hover:bg-surface-50'}`}>Datos de prueba</button>
       <button type="button" aria-pressed={!prueba} onClick={() => setPrueba(false)} className={`rounded-lg px-4 py-2 text-sm font-medium ${!prueba ? 'bg-brand-tint text-brand-terracota' : 'text-surface-500 hover:bg-surface-50'}`}>Datos reales</button>
     </div>
-    <PanelEmpresa key={`${empresaId}:${prueba}`} empresaId={empresaId} preparacion={preparacion} contenedorInicial={contenedorInicial} prueba={prueba} />
+    {prueba ? <PanelEmpresa key={`${empresaId}:prueba`} empresaId={empresaId} preparacion={preparacion} contenedorInicial={contenedorInicial} prueba />
+      : <TrillaRealPanel empresaId={empresaId} contenedorInicial={contenedorInicial} />}
   </div>;
 }

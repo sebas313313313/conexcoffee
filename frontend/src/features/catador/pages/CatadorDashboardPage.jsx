@@ -6,7 +6,7 @@ const formatoFecha = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', tim
 
 export default function CatadorDashboardPage() {
   const { data: evaluaciones, isLoading, error, refetch } = useEvaluaciones();
-  const sesiones = error ? evaluaciones.filter((sesion) => sesion.esDePrueba) : evaluaciones;
+  const sesiones = error ? [] : evaluaciones;
   const muestras = sesiones.reduce((totales, sesion) => {
     const grupo = sesion.estado === 'Completada' ? 'completadas' : 'pendientes';
     totales[grupo] += Number(sesion.cantidadMuestras) || 0;
@@ -14,7 +14,7 @@ export default function CatadorDashboardPage() {
   }, { pendientes: 0, completadas: 0 });
   const recientes = [...sesiones]
     .sort((a, b) => (Date.parse(b.fecha_sesion) || 0) - (Date.parse(a.fecha_sesion) || 0))
-    .filter((sesion, indice) => indice < 5 || sesion.esDePrueba);
+    .slice(0, 5);
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -32,7 +32,7 @@ export default function CatadorDashboardPage() {
       {error && (
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-surface-200 bg-white px-4 py-3">
           <p role="status" className="text-sm text-surface-600">
-            No se pudieron cargar tus sesiones registradas.{sesiones.length > 0 && ' Se muestran datos de prueba.'}
+            No se pudieron cargar tus sesiones registradas.
           </p>
           <Button variant="outline" size="sm" onClick={refetch}>Reintentar</Button>
         </div>
@@ -58,7 +58,7 @@ export default function CatadorDashboardPage() {
           <h2 className="text-lg font-semibold text-surface-900">Mis sesiones de catación</h2>
           {!isLoading && !error && (
             <span className="text-sm text-surface-600">
-              {evaluaciones.filter((sesion) => !sesion.esDePrueba).length} sesiones registradas
+              {sesiones.length} sesiones registradas
             </span>
           )}
         </div>
@@ -74,7 +74,6 @@ export default function CatadorDashboardPage() {
                   </div>
                   <div className="text-sm text-surface-600">
                     {sesion.cantidadMuestras} {sesion.cantidadMuestras === 1 ? 'muestra' : 'muestras'}
-                    {sesion.esDePrueba && <p className="text-xs text-brand-terracota">Datos de prueba</p>}
                     {Number.isFinite(Date.parse(sesion.fecha_sesion)) && (
                       <p className="text-xs text-surface-500">{formatoFecha.format(new Date(sesion.fecha_sesion))}</p>
                     )}

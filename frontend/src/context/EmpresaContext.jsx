@@ -13,7 +13,7 @@ import { empresaData } from './empresa/data';
 import { createEmpresaActions } from './empresa/actions';
 import { selectEmpresaSummary } from './empresa/summary';
 import { cargarVentasEmpresa } from './empresa/ventas';
-import { cargarTrillaEmpresa, leerBorradoresTrilla, guardarBorradorTrilla } from './empresa/trilla';
+import { cargarTrillaEmpresa, leerBorradoresTrilla, guardarBorradorTrilla, registrarRecepcionTrilla as guardarRecepcionApi, registrarPreparacionTrilla as guardarPreparacionApi } from './empresa/trilla';
 import { crearTrillaDemo } from './empresa/trillaDemo';
 
 export const EmpresaContext = createContext(null);
@@ -23,12 +23,17 @@ export const EmpresaProvider = ({ children }) => {
   const actions = useMemo(() => createEmpresaActions(state, setters, refetch), [state, setters, refetch]);
   const summary = useMemo(() => selectEmpresaSummary(state), [state]);
   const precintosActions = useMemo(() => createEmpresaPrecintosActions(setters), [setters]);
+  const trillaActions=useMemo(()=>({
+    registrarRecepcionTrilla:async(...args)=>{const result=await guardarRecepcionApi(...args);await refetch();return result;},
+    registrarPreparacionTrilla:async(...args)=>{const result=await guardarPreparacionApi(...args);await refetch();return result;},
+  }),[refetch]);
   const value = useMemo(() => ({
     cargarVentasEmpresa,
     cargarTrillaEmpresa,
     crearTrillaDemo,
     leerBorradoresTrilla,
     guardarBorradorTrilla,
+    ...trillaActions,
     ...precintosActions,
     listarOfertasExternas,
     invitarProductorExterno,
@@ -58,6 +63,10 @@ export const EmpresaProvider = ({ children }) => {
     updateCaficultor: actions.updateCaficultor,
     createContenedor: actions.createContenedor,
     updateContenedor: actions.updateContenedor,
+    asignarOfertasContenedor: actions.asignarOfertasContenedor,
+    retirarOfertaContenedor: actions.retirarOfertaContenedor,
+    cambiarEstadoContenedor: actions.cambiarEstadoContenedor,
+    eliminarContenedor: actions.eliminarContenedor,
     createLaboratorio: actions.createLaboratorio,
     updateLaboratorio: actions.updateLaboratorio,
     createMuestra: actions.createMuestra,
@@ -67,12 +76,14 @@ export const EmpresaProvider = ({ children }) => {
     asignarTecnico: actions.asignarTecnico,
     asignarLaboratorio: actions.asignarLaboratorio,
     decidirCompra: actions.decidirCompra,
+    comprasOfertas: state.comprasOfertas ?? [],
+    consultarResultadosLaboratorio: actions.consultarResultadosLaboratorio,
     createOferta: actions.createOferta,
     updateOferta: actions.updateOferta,
     updateOfertaLibre: actions.updateOfertaLibre,
     createTecnico: actions.createTecnico,
     updateTecnico: actions.updateTecnico,
-  }), [state, precintosActions, actions, loading, error, refetch, summary]);
+  }), [state, precintosActions, trillaActions, actions, loading, error, refetch, summary]);
 
   return <EmpresaContext.Provider value={value}>{children}</EmpresaContext.Provider>;
 };

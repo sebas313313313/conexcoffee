@@ -44,6 +44,8 @@ ContenedorVirtual.init(
       type: DataTypes.DECIMAL(10, 2),
       defaultValue: 0.00
     },
+    kilos_carga: { type: DataTypes.DECIMAL(12,2), defaultValue: 0 },
+    publicado: { type: DataTypes.BOOLEAN, defaultValue: false },
     estado: {
       type: DataTypes.ENUM(
         'ABIERTO_RECOLECCION',

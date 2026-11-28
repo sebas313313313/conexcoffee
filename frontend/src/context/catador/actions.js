@@ -7,10 +7,8 @@ export function createCatadorActions(state, setters) {
   const { setEvaluaciones } = setters;
 
   const updateEvaluacion = async (id, payload) => {
-    if (import.meta.env.DEV && state.evaluaciones.some((item) => item.id === id && item.esDePrueba)) {
-      setEvaluaciones((prev) => prev.map((item) => item.id === id ? { ...item, ...payload } : item));
-      toast.success('Evaluación de prueba actualizada');
-      return;
+    if (state.evaluaciones.some(item => item.id === id && item.estado === 'Completada')) {
+      throw new Error('La hoja ya fue finalizada y solo puede consultarse');
     }
     try {
       const response = payload.estado === 'Completada'
@@ -73,12 +71,13 @@ export function createCatadorActions(state, setters) {
   const assignEvaluationQr = async (codigo) => {
     try {
       const { data } = await axiosClient.post(`/sesiones-catacion/codigo/${encodeURIComponent(codigo)}/asignar-qr`, {}, { strictResponse: true });
-      const mapped = { ...mapEvaluacion(data.sesion), unido: true, estado: 'En Proceso' };
+      const mapped = { ...mapEvaluacion(data.sesion), unido: true };
       setEvaluaciones((prev) => {
         const exists = prev.some((evaluacion) => evaluacion.id === mapped.id);
         return exists ? prev.map((evaluacion) => (evaluacion.id === mapped.id ? { ...evaluacion, ...mapped } : evaluacion)) : [mapped, ...prev];
       });
-      toast.success(data.ya_asignada ? 'Esta evaluación ya estaba asignada a tu cuenta.' : 'Evaluación asignada. Ya puedes realizarla.');
+      toast.success(mapped.estado === 'Completada' ? 'Hoja finalizada. Disponible solo para consulta.'
+        : data.ya_asignada ? 'Esta evaluación ya estaba asignada a tu cuenta.' : 'Evaluación asignada. Ya puedes realizarla.');
       return mapped;
     } catch (err) {
       toast.error(getErrorMessage(err, 'No fue posible asignar la evaluación.'));
