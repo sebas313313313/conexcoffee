@@ -1,16 +1,43 @@
+import nodemailer from 'nodemailer';
 import { Resend } from 'resend';
 import 'dotenv/config';
+
+const smtpUser = process.env.SMTP_USER;
+const smtpPass = process.env.SMTP_PASS;
+const smtpPort = Number(process.env.SMTP_PORT || 465);
+const smtpSecure = process.env.SMTP_SECURE
+  ? process.env.SMTP_SECURE === 'true'
+  : smtpPort === 465;
+
+const isProduction = process.env.NODE_ENV === 'production';
+
+let smtpTransport;
+if (isProduction && smtpUser && smtpPass) {
+  smtpTransport = nodemailer.createTransport({
+    host: process.env.SMTP_HOST || 'smtp.hostinger.com',
+    port: smtpPort,
+    secure: smtpSecure,
+    auth: {
+      user: smtpUser,
+      pass: smtpPass,
+    },
+  });
+}
 
 const resendApiKey = process.env.RESEND;
 let resend;
 
-if (resendApiKey) {
+if (isProduction && !smtpTransport && resendApiKey) {
   resend = new Resend(resendApiKey);
-} else {
-  console.warn('Advertencia: La API Key de Resend no está configurada en las variables de entorno.');
+} else if (isProduction && !smtpTransport) {
+  console.warn('Advertencia: No hay configuración SMTP (SMTP_USER/SMTP_PASS) ni API Key de Resend en las variables de entorno.');
 }
 
 export class EmailHelper {
+  static isConfigured() {
+    return !isProduction || Boolean(smtpTransport || resend);
+  }
+
   /**
    * Envía un correo electrónico genérico.
    * @param {Object} options - Opciones de envío
@@ -19,6 +46,22 @@ export class EmailHelper {
    * @param {string} options.html - Plantilla HTML del correo
    */
   static async sendEmail({ to, subject, html, from }) {
+    if (smtpTransport) {
+      const sender = from || process.env.EMAIL_FROM || smtpUser;
+      try {
+        const info = await smtpTransport.sendMail({
+          from: sender,
+          to,
+          subject,
+          html,
+        });
+        return { success: true, data: info };
+      } catch (error) {
+        console.error('Error al enviar correo vía SMTP:', error);
+        return { success: false, error: error.message };
+      }
+    }
+
     if (!resend) {
       console.warn(`[SIMULACIÓN CORREO] Para: ${to} | Asunto: ${subject}`);
       return { success: true, simulated: true };

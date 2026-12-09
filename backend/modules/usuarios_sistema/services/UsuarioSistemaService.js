@@ -32,6 +32,57 @@ const PUBLIC_ROLES = new Set([
 ]);
 const ALL_ROLES = new Set(Object.keys(ROLE_TO_FRONTEND));
 
+const ROLE_PROFILE_CONFIG = {
+  ADMINISTRADOR: {
+    table: 'personas.administradores',
+    columns: 'id, nombres, apellidos, cargo, departamento',
+    idKey: 'administrador_id',
+    getName: (row) => `${row.nombres} ${row.apellidos}`.trim(),
+  },
+  EMPRESA_EXPORTADORA: {
+    table: 'personas.empresas_exportadoras',
+    columns: 'id, nit, razon_social, nombre_comercial, representante_legal, telefono_contacto',
+    idKey: 'empresa_id',
+    getName: (row) => row.nombre_comercial || row.razon_social,
+  },
+  ASISTENTE_TECNICO: {
+    table: 'personas.asistentes_tecnicos',
+    columns: 'id, empresa_id, nombres, apellidos, profesion, tarjeta_profesional, telefono_movil',
+    idKey: 'tecnico_id',
+    getName: (row) => `${row.nombres} ${row.apellidos}`.trim(),
+  },
+  CAFICULTOR: {
+    table: 'personas.caficultores',
+    columns: 'id, numero_documento, nombres, apellidos, telefono_movil, departamento, municipio, billetera_saldo_cop',
+    idKey: 'caficultor_id',
+    getName: (row) => `${row.nombres} ${row.apellidos}`.trim(),
+  },
+  LABORATORIO: {
+    table: 'personas.laboratorios',
+    columns: 'id, empresa_id, nit, nombre_laboratorio, responsable_tecnico, municipio, departamento',
+    idKey: 'laboratorio_id',
+    getName: (row) => row.nombre_laboratorio,
+  },
+  CATADOR: {
+    table: 'personas.catadores',
+    columns: 'id, empresa_id, laboratorio_id, nombres, apellidos, codigo_certificado_q_grader, telefono_movil',
+    idKey: 'catador_id',
+    getName: (row) => `${row.nombres} ${row.apellidos}`.trim(),
+  },
+  BROKER: {
+    table: 'personas.brokers',
+    columns: 'id, nombre_empresa, pais_operacion, ciudad, telefono_contacto',
+    idKey: 'broker_id',
+    getName: (row) => row.nombre_empresa,
+  },
+  COMPRADOR_INTERNACIONAL: {
+    table: 'personas.compradores_internacionales',
+    columns: 'id, nombre_empresa, tipo_entidad, pais_destino, ciudad, telefono_contacto',
+    idKey: 'comprador_id',
+    getName: (row) => row.nombre_empresa,
+  },
+};
+
 class UsuarioSistemaService extends BaseService {
   /**
    * @param {import('../repository/UsuarioSistemaRepository.js').default} repository
@@ -41,93 +92,46 @@ class UsuarioSistemaService extends BaseService {
   }
 
   /**
-   * Enriquece el objeto usuario con su perfil especializado en esquema `personas`
+   * Enriquece el objeto usuario consultando primero al usuario en DB y luego su perfil en `personas`
    */
   async enrichUser(userRecord) {
-    const userObj = userRecord?.toJSON ? userRecord.toJSON() : { ...userRecord };
+    const rawId = userRecord?.id;
+    const dbUser = rawId ? await this.repository.findById(rawId) : null;
+    if (!dbUser) {
+      throw new DomainError(
+        ERROR_CATALOG.NOT_FOUND.code,
+        'Usuario no encontrado en la base de datos',
+        null,
+        404
+      );
+    }
+
+    const userObj = dbUser.toJSON ? dbUser.toJSON() : { ...dbUser };
     delete userObj.hash_contrasena;
 
-    const frontendRole = ROLE_TO_FRONTEND[userObj.rol_principal] || 'comprador';
+    const frontendRole = ROLE_TO_FRONTEND[userObj.rol_principal];
+    if (!frontendRole) {
+      throw new DomainError(
+        ERROR_CATALOG.ROLE_UNAUTHORIZED.code,
+        'Rol de usuario no válido',
+        null,
+        403
+      );
+    }
+
     let nombre = userObj.correo_electronico?.split('@')[0] || 'Usuario';
     let actorInfo = {};
 
-    try {
-      const uid = userObj.id;
-      if (userObj.rol_principal === 'ADMINISTRADOR') {
-        const [rows] = await sequelize.query(
-          `SELECT id, nombres, apellidos, cargo, departamento FROM personas.administradores WHERE usuario_id = :uid LIMIT 1`,
-          { replacements: { uid } }
-        );
-        if (rows[0]) {
-          nombre = `${rows[0].nombres} ${rows[0].apellidos}`.trim();
-          actorInfo = { administrador_id: rows[0].id, ...rows[0] };
-        }
-      } else if (userObj.rol_principal === 'EMPRESA_EXPORTADORA') {
-        const [rows] = await sequelize.query(
-          `SELECT id, nit, razon_social, nombre_comercial, representante_legal, telefono_contacto FROM personas.empresas_exportadoras WHERE usuario_id = :uid LIMIT 1`,
-          { replacements: { uid } }
-        );
-        if (rows[0]) {
-          nombre = rows[0].nombre_comercial || rows[0].razon_social;
-          actorInfo = { empresa_id: rows[0].id, ...rows[0] };
-        }
-      } else if (userObj.rol_principal === 'ASISTENTE_TECNICO') {
-        const [rows] = await sequelize.query(
-          `SELECT id, empresa_id, nombres, apellidos, profesion, tarjeta_profesional, telefono_movil FROM personas.asistentes_tecnicos WHERE usuario_id = :uid LIMIT 1`,
-          { replacements: { uid } }
-        );
-        if (rows[0]) {
-          nombre = `${rows[0].nombres} ${rows[0].apellidos}`.trim();
-          actorInfo = { tecnico_id: rows[0].id, ...rows[0] };
-        }
-      } else if (userObj.rol_principal === 'CAFICULTOR') {
-        const [rows] = await sequelize.query(
-          `SELECT id, numero_documento, nombres, apellidos, telefono_movil, departamento, municipio, billetera_saldo_cop FROM personas.caficultores WHERE usuario_id = :uid LIMIT 1`,
-          { replacements: { uid } }
-        );
-        if (rows[0]) {
-          nombre = `${rows[0].nombres} ${rows[0].apellidos}`.trim();
-          actorInfo = { caficultor_id: rows[0].id, ...rows[0] };
-        }
-      } else if (userObj.rol_principal === 'LABORATORIO') {
-        const [rows] = await sequelize.query(
-          `SELECT id, empresa_id, nit, nombre_laboratorio, responsable_tecnico, municipio, departamento FROM personas.laboratorios WHERE usuario_id = :uid LIMIT 1`,
-          { replacements: { uid } }
-        );
-        if (rows[0]) {
-          nombre = rows[0].nombre_laboratorio;
-          actorInfo = { laboratorio_id: rows[0].id, ...rows[0] };
-        }
-      } else if (userObj.rol_principal === 'CATADOR') {
-        const [rows] = await sequelize.query(
-          `SELECT id, empresa_id, laboratorio_id, nombres, apellidos, codigo_certificado_q_grader, telefono_movil FROM personas.catadores WHERE usuario_id = :uid LIMIT 1`,
-          { replacements: { uid } }
-        );
-        if (rows[0]) {
-          nombre = `${rows[0].nombres} ${rows[0].apellidos}`.trim();
-          actorInfo = { catador_id: rows[0].id, ...rows[0] };
-        }
-      } else if (userObj.rol_principal === 'BROKER') {
-        const [rows] = await sequelize.query(
-          `SELECT id, nombre_empresa, pais_operacion, ciudad, telefono_contacto FROM personas.brokers WHERE usuario_id = :uid LIMIT 1`,
-          { replacements: { uid } }
-        );
-        if (rows[0]) {
-          nombre = rows[0].nombre_empresa;
-          actorInfo = { broker_id: rows[0].id, ...rows[0] };
-        }
-      } else if (userObj.rol_principal === 'COMPRADOR_INTERNACIONAL') {
-        const [rows] = await sequelize.query(
-          `SELECT id, nombre_empresa, tipo_entidad, pais_destino, ciudad, telefono_contacto FROM personas.compradores_internacionales WHERE usuario_id = :uid LIMIT 1`,
-          { replacements: { uid } }
-        );
-        if (rows[0]) {
-          nombre = rows[0].nombre_empresa;
-          actorInfo = { comprador_id: rows[0].id, ...rows[0] };
-        }
+    const profileCfg = ROLE_PROFILE_CONFIG[userObj.rol_principal];
+    if (profileCfg) {
+      const [rows] = await sequelize.query(
+        `SELECT ${profileCfg.columns} FROM ${profileCfg.table} WHERE usuario_id = :uid LIMIT 1`,
+        { replacements: { uid: userObj.id } }
+      );
+      if (rows[0]) {
+        nombre = profileCfg.getName(rows[0]) || nombre;
+        actorInfo = { [profileCfg.idKey]: rows[0].id, ...rows[0] };
       }
-    } catch (_) {
-      // Continuar con datos base si alguna consulta opcional falla
     }
 
     return {
