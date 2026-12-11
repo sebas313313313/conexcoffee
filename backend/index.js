@@ -208,7 +208,7 @@ const startServer = async () => {
 
     app.listen(PORT, () => {
       console.log(`====================================================`);
-      console.log(`☕ ConexCoffee Backend API ejecutándose en puerto ${PORT}`);
+      console.log(`ConexCoffee Backend API ejecutándose en puerto ${PORT}`);
       console.log(`Entorno: ${process.env.NODE_ENV || 'development'}`);
       console.log(`Formato REST: Uniforme con Catálogo CC-XXXX`);
       console.log(`====================================================`);
