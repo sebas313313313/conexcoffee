@@ -17,11 +17,15 @@ const mailError = () => new DomainError(ERROR_CATALOG.INTERNAL_ERROR.code,
   'No se pudo enviar el correo. Intenta nuevamente más tarde.', null, 503);
 
 async function sendEmail(to, subject, message, path, label) {
-  if (!process.env.RESEND) throw mailError();
+  const isProduction = process.env.NODE_ENV === 'production';
+  if (isProduction && !EmailHelper.isConfigured()) throw mailError();
   const url = new URL(path, process.env.FRONTEND_URL || 'http://localhost:5173');
   const result = await EmailHelper.sendEmail({ to, subject,
     html: `<p>${message}</p><p><a href="${url.href}">${label}</a></p>` });
-  if (!result.success || result.simulated || result.data?.error) throw mailError();
+  if (!result.success || (isProduction && result.simulated) || result.data?.error) throw mailError();
+  if (result.simulated) {
+    console.info(`[CORREO SIMULADO LOCAL] Para: ${to} | Enlace: ${url.href}`);
+  }
 }
 
 async function verifyCaptcha(token, ip) {
@@ -211,7 +215,7 @@ export default class OfertasExternasService {
     }
 
     let correo_enviado = false;
-    if (process.env.RESEND) {
+    if (process.env.NODE_ENV === 'production' && EmailHelper.isConfigured()) {
       try {
         await this.sendEmail(
           result.correo_electronico,
@@ -258,7 +262,7 @@ export default class OfertasExternasService {
   }
 
   async notifyExpired() {
-    if (!process.env.RESEND) return;
+    if (!EmailHelper.isConfigured()) return;
     const processedIds = [];
     for (let index = 0; index < 20; index++) {
       try {
