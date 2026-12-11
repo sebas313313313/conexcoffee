@@ -33,7 +33,7 @@ try {
     if (typeof callback === 'function') return callback(transaction);
     return originalTransaction({ ...options, transaction });
   };
-  const workflow = new Workflow();
+  const workflow = new Workflow({ current: async () => ({ tasa: 4000, fecha: '2026-12-09' }) });
   const service = new PreofertaService(new PreofertaRepository());
   const company = { userId: profile.empresa_usuario, userRole: 'EMPRESA_EXPORTADORA' };
   const laboratory = { userId: profile.laboratorio_usuario, userRole: 'LABORATORIO' };
@@ -49,7 +49,7 @@ try {
     assert.equal((await workflow.snapshots([pre.id], transaction))[0].puede_asignar_laboratorio, true);
     await workflow.asignarLaboratorio(pre.id, profile.laboratorio_id, company);
     assert.match((await workflow.snapshots([pre.id], transaction))[0].estado_flujo, /Laboratorio asignado/);
-    await assert.rejects(workflow.decidir(pre.id, { decision, precio_kg_usd: 12 }, company), (e) => e.statusCode === 422);
+    await assert.rejects(workflow.decidir(pre.id, { decision, precio_kg_cop: 48000, empaque_kg: 70 }, company), (e) => e.statusCode === 422);
     await assert.rejects(workflow.registrarAnalisis(pre.id, {}, laboratory), (e) => e.statusCode === 422);
     const analysis = await workflow.registrarAnalisis(pre.id, { analista_nombre: 'Verificación de flujo',
       peso_muestra_analizada_gramos: 350, humedad_porcentaje: 10.8, densidad_g_l: 700,
@@ -58,6 +58,9 @@ try {
       detalleAnalisisFisico: { peso_total: 1000, almendra: 280, almendra_sana: 270,
         negro: 2.5, malla_18_g: 210, malla_17_g: 140 } }, laboratory);
     assert.equal(analysis.preoferta_id, pre.id);
+    const [weightFlow] = await workflow.snapshots([pre.id], transaction);
+    assert.equal(weightFlow.origen_peso_configuracion, 'LABORATORIO');
+    assert.equal(weightFlow.cantidad_kg_configurada, Math.floor((Number(pre.cantidad_kg) * 70 / 88 + 1e-9) * 100) / 100);
     const reloaded = await EvaluacionFisica.findByPk(analysis.id, { transaction });
     assert.equal(reloaded.detalle_analisis_fisico.almendra_sana, 270);
     assert.equal(reloaded.detalle_analisis_fisico.negro, 2.5);
@@ -71,7 +74,7 @@ try {
     for (let index = 0; index < tasters.length; index++) {
       const before = (await workflow.snapshots([pre.id], transaction))[0];
       assert.equal(before.puede_decidir, false);
-      await assert.rejects(workflow.decidir(pre.id, { decision, precio_kg_usd: 12 }, company), (e) => e.statusCode === 422);
+      await assert.rejects(workflow.decidir(pre.id, { decision, precio_kg_cop: 48000, empaque_kg: 70 }, company), (e) => e.statusCode === 422);
       const detail = groupedDetail(createGroups().map((g) => ({ ...g, confirmadas: [0, 1, 2, 3, 4, 5, 6, 7, 8] })), 'Resultado de prueba');
       await workflow.registrarCatacion(session.id, { puntuacion_catador: 77.78,
         conclusion_catador: 'Resultado de prueba', detalle_evaluacion: detail },
@@ -84,10 +87,19 @@ try {
     assert.equal(saved.detalle_evaluacion.grupos.length, 5);
     assert.equal(saved.detalle_evaluacion.tazas_por_grupo, 5);
     assert.equal(saved.detalle_evaluacion.grupos[0].cantidad_tazas, 5);
-    const result = await workflow.decidir(pre.id, { decision, precio_kg_usd: 12, motivo: 'Prueba transaccional' }, company);
+    const result = await workflow.decidir(pre.id, { decision, precio_kg_cop: 48000, empaque_kg: 70, motivo: 'Prueba transaccional' }, company);
     assert.equal(result.id, pre.id);
     assert.equal(result.estado, decision === 'PUBLICAR' ? 'OFERTA_PUBLICADA' : 'RECHAZADA_CALIDAD');
-    await assert.rejects(workflow.decidir(pre.id, { decision, precio_kg_usd: 12 }, company), (e) => e.statusCode === 422);
+    if(decision==='PUBLICAR'){
+      const [commercial]=await sequelize.query('SELECT * FROM cosechas.ofertas_publicadas WHERE preoferta_id=:id',{replacements:{id:pre.id},transaction});
+      assert.equal(Number(commercial[0].precio_kg_cop),48000);
+      assert.equal(Number(commercial[0].precio_kg_usd),12);
+      assert.equal(Number(commercial[0].trm_cop),4000);
+      assert.equal(commercial[0].fecha_trm,'2026-12-09');
+      assert.equal(commercial[0].empaque_kg,70);
+      assert.equal(Number(commercial[0].cantidad_kg_configurada), weightFlow.cantidad_kg_configurada);
+    }
+    await assert.rejects(workflow.decidir(pre.id, { decision, precio_kg_cop: 48000, empaque_kg: 70 }, company), (e) => e.statusCode === 422);
   }
   console.log(`OK: flujo AT → laboratorio → análisis físico → ${tasters.length} catador(es) → publicar/no publicar. Registros de prueba revertidos.`);
 } catch (error) {

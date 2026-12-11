@@ -3,6 +3,9 @@ import { Link, useLocation } from 'react-router-dom';
 import { Button, Captcha, Input } from '@/components/ui';
 import { useOfertasExternas } from '@/hooks/useOfertasExternas';
 import { getErrorMessage } from '@/lib/axios';
+import { imageFileDataUrl } from '@/lib/imageFile';
+import ReenviarConfirmacionOferta from '../components/ReenviarConfirmacionOferta';
+import UbicacionOfertaFields from '../components/UbicacionOfertaFields';
 
 const CONDITIONS_VERSION = '2026-11-11';
 const processes = {
@@ -24,7 +27,7 @@ function SelectField({ name, label, options }) {
   );
 }
 
-function OfferFields() {
+function OfferFields({ photos, onPhotoChange, disabled }) {
   return (
     <>
       <fieldset>
@@ -39,14 +42,24 @@ function OfferFields() {
       <fieldset>
         <legend className="mb-3 font-semibold">Café disponible</legend>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Input name="departamento" label="Departamento de origen" maxLength={50} required />
-          <Input name="municipio" label="Municipio de origen" maxLength={50} required />
+          <UbicacionOfertaFields disabled={disabled} />
           <Input name="variedad" label="Variedad" maxLength={100} required />
           <SelectField name="proceso" label="Proceso" options={processes} />
           <Input name="cantidad_sacos" label="Número de sacos" type="number" min="1" max="2147483647" step="1" required />
           <Input name="peso_total_kg" label="Peso total (kg)" type="number" min="0.01" max="99999999.99" step="0.01" required />
           <Input name="precio_kg_cop" label="Precio esperado por kg (COP)" type="number" min="0.01" max="999999999999.99" step="0.01" required />
         </div>
+      </fieldset>
+      <fieldset disabled={disabled} aria-describedby="almacenamiento-ayuda">
+        <legend className="mb-2 font-semibold">Fotos del almacenamiento del café *</legend>
+        <p id="almacenamiento-ayuda" className="mb-3 text-sm text-surface-600">Adjunta 3 fotos diferentes que muestren cómo está guardado el café: el lugar de almacenamiento, los sacos y sus condiciones. Las tres son obligatorias. JPG, PNG, WebP o AVIF, máximo 5 MB por imagen.</p>
+        <div className="grid gap-4 sm:grid-cols-3">{photos.map((photo, index) => <label key={index} className="block rounded-lg border border-surface-200 p-3 text-sm font-medium text-surface-700">
+          Foto de almacenamiento {index + 1} *
+          {photo && <img src={photo} alt={`Vista previa del almacenamiento ${index + 1}`} className="mt-2 h-32 w-full rounded-lg object-cover" />}
+          <input type="file" required accept="image/jpeg,image/png,image/webp,image/avif" onChange={event => onPhotoChange(index, event.target.files?.[0])}
+            className="mt-3 block w-full text-xs file:mr-2 file:rounded-lg file:border-0 file:bg-surface-100 file:px-2 file:py-2 file:text-surface-700" />
+        </label>)}</div>
+        <p className="mt-2 text-sm text-surface-500" aria-live="polite">{photos.filter(Boolean).length} de 3 imágenes seleccionadas.</p>
       </fieldset>
       <label className="flex items-start gap-3 rounded-lg bg-surface-50 p-4 text-sm text-surface-700">
         <input name="acepta_condiciones" className="mt-1" type="checkbox" required />
@@ -81,9 +94,23 @@ export default function AddProductPage({ mode = 'publicar' }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [photos, setPhotos] = useState([null, null, null]);
+  const [readingPhoto, setReadingPhoto] = useState(false);
   const accepting = mode === 'invitacion';
   const confirming = mode === 'confirmar';
   const requireCaptcha = import.meta.env.PROD && !confirming;
+
+  async function selectPhoto(index, file) {
+    setPhotos(previous => previous.map((photo, position) => position === index ? null : photo));
+    if (!file) return;
+    setReadingPhoto(true); setError('');
+    try {
+      const photo = await imageFileDataUrl(file);
+      if (photos.some((existing, position) => position !== index && existing === photo)) throw new Error('Selecciona tres fotos diferentes del almacenamiento del café.');
+      setPhotos(previous => previous.map((existing, position) => position === index ? photo : existing));
+    } catch (failure) { setError(failure.message); }
+    finally { setReadingPhoto(false); }
+  }
 
   useEffect(() => {
     if (!accepting || !validToken) return undefined;
@@ -96,11 +123,19 @@ export default function AddProductPage({ mode = 'publicar' }) {
 
   async function submit(event) {
     event.preventDefault();
+    if (busy || readingPhoto) return;
+    if (!accepting && !confirming && photos.filter(Boolean).length !== 3) {
+      setError('Adjunta las 3 imágenes obligatorias del almacenamiento del café.'); return;
+    }
     const {
       confirmar_contrasena,
       'cf-turnstile-response': _turnstile,
       ...fields
     } = Object.fromEntries(new FormData(event.currentTarget));
+    if (!accepting && !confirming && (!fields.departamento || !fields.municipio)) {
+      setError('Selecciona el departamento y el municipio de origen. Si el catálogo no está disponible, pulsa Reintentar.');
+      return;
+    }
     if (accepting && fields.contrasena !== confirmar_contrasena) {
       setError('Las contraseñas deben coincidir.');
       return;
@@ -116,7 +151,7 @@ export default function AddProductPage({ mode = 'publicar' }) {
         await aceptarInvitacion({ ...fields, token, ...captchaPayload });
         setSuccess(`Tu cuenta de caficultor está activa y quedó vinculada a ${invitation.razon_social}.`);
       } else {
-        await enviarOferta({ ...fields, acepta_condiciones: fields.acepta_condiciones === 'on', condiciones_version: CONDITIONS_VERSION, ...captchaPayload });
+        await enviarOferta({ ...fields, imagenes_almacenamiento: photos, acepta_condiciones: fields.acepta_condiciones === 'on', condiciones_version: CONDITIONS_VERSION, ...captchaPayload });
         setSuccess('Revisa tu correo. Abre el enlace de confirmación en las próximas 24 horas para publicar tu oferta.');
       }
     } catch (failure) {
@@ -153,14 +188,16 @@ export default function AddProductPage({ mode = 'publicar' }) {
                   </div>
                   <AccountFields />
                 </>
-              ) : confirming ? <p>Confirma que quieres mostrar tu oferta a las empresas exportadoras durante 15 días.</p> : <OfferFields />}
+              ) : confirming ? <p>Confirma que quieres mostrar tu oferta a las empresas exportadoras durante 15 días.</p> : <OfferFields photos={photos} onPhotoChange={selectPhoto} disabled={busy || readingPhoto} />}
               {requireCaptcha && <Captcha key={captchaKey} onVerify={setCaptcha} onExpire={() => setCaptcha('')} onError={() => setCaptcha('')} />}
               {error && <p role="alert" className="text-sm text-danger-700">{error}</p>}
-              <Button type="submit" loading={busy} disabled={requireCaptcha && !captcha}>
+              {readingPhoto && <p role="status" className="text-sm text-surface-500">Preparando imagen…</p>}
+              <Button type="submit" loading={busy} disabled={readingPhoto || (requireCaptcha && !captcha)}>
                 {accepting ? 'Aceptar invitación y crear mi cuenta' : confirming ? 'Confirmar y publicar' : 'Enviar oferta para confirmar'}
               </Button>
             </form>
           )}
+        {!accepting && <ReenviarConfirmacionOferta />}
       </div>
     </section>
   );

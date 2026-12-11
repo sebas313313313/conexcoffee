@@ -2,6 +2,9 @@ import { createContext, useMemo } from 'react';
 import { useRoleData } from './shared/useRoleData';
 import { caficultorData } from './caficultor/data';
 import { createCaficultorActions } from './caficultor/actions';
+import api from '@/lib/axios';
+
+const consultarUbicaciones = async signal => (await api.get('/ofertas-productores-externos/ubicaciones', { signal, strictResponse: true })).data;
 
 export const CaficultorContext = createContext(null);
 
@@ -13,6 +16,8 @@ export const CaficultorProvider = ({ children }) => {
     error,
     refetch,
     fincas: state.fincas,
+    empresaVinculada: state.empresaVinculada,
+    consultarUbicaciones,
     lotes: state.lotes,
     preofertas: state.preofertas,
     ofertas: state.ofertas,

@@ -2,6 +2,7 @@ node_modules
 scratch/
 *.sql
 dist/
+uploads/
 **/dist/
 .env
 .env.*

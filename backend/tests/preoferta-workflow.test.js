@@ -47,7 +47,7 @@ test('la decisión incompleta no escribe en la preoferta y una decisión válida
     let updated;
     service.deEmpresa = async () => ({ pre: { update: async (input) => { updated = { id: 'misma-preoferta', ...input }; return updated; } } });
     service.snapshots = async () => [{ puede_decidir: false }];
-    await assert.rejects(service.decidir('misma-preoferta', { decision: 'PUBLICAR', precio_kg_usd: 12 }, {}), (e) => e.statusCode === 422);
+    await assert.rejects(service.decidir('misma-preoferta', { decision: 'PUBLICAR', precio_kg_cop: 48000, empaque_kg: 70 }, {}), (e) => e.statusCode === 422);
     assert.equal(updated, undefined);
     service.snapshots = async () => [{ puede_decidir: true }];
     const result = await service.decidir('misma-preoferta', { decision: 'NO_PUBLICAR', motivo: 'Criterio comercial' }, {});

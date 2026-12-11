@@ -5,6 +5,7 @@ import checkAuth from '../../middleware/checkAuth.js';
 import { DomainError } from '../../utils/DomainError.js';
 import { ERROR_CATALOG } from '../../utils/errorCatalog.js';
 import OfertasExternasService from './OfertasExternasService.js';
+import { ubicacionesColombia } from './ubicaciones.js';
 
 const isProduction = process.env.NODE_ENV === 'production';
 const text = (max) => Joi.string().trim().max(max).required();
@@ -13,7 +14,8 @@ const captcha = isProduction
   : Joi.string().max(2048).allow('', null).optional();
 const token = Joi.string().pattern(/^[a-f0-9]{64}$/).required();
 const tokenBody = Joi.object({ token });
-const submission = Joi.object({
+const resendBody = Joi.object({ correo_electronico: text(150).lowercase().email({ tlds: { allow: false } }), captcha });
+export const submission = Joi.object({
   nombres: text(100), apellidos: text(100),
   correo_electronico: text(150).lowercase().email({ tlds: { allow: false } }),
   telefono_movil: text(20).pattern(/^\+?[0-9 ()-]{7,20}$/),
@@ -24,6 +26,8 @@ const submission = Joi.object({
   precio_kg_cop: Joi.number().precision(2).min(0.01).max(999999999999.99).required(),
   condiciones_version: Joi.string().valid('2026-11-11').required(),
   acepta_condiciones: Joi.boolean().valid(true).required(), captcha,
+  imagenes_almacenamiento: Joi.array().length(3).items(Joi.string().max(7 * 1024 * 1024)
+    .pattern(/^data:image\/(jpeg|png|webp|avif);base64,/i).required()).required(),
 });
 const acceptance = Joi.object({
   token, captcha,
@@ -43,7 +47,8 @@ function validate(schema, input) {
   const { error, value } = schema.validate(input, { stripUnknown: true });
   if (error) {
     const field = error.details[0].path[0];
-    const message = field === 'contrasena' ? 'Usa una contraseña de al menos 8 caracteres y máximo 72 bytes.'
+    const message = field === 'imagenes_almacenamiento' ? 'Adjunta las 3 imágenes obligatorias del almacenamiento del café (máximo 5 MB por imagen).'
+      : field === 'contrasena' ? 'Usa una contraseña de al menos 8 caracteres y máximo 72 bytes.'
       : field === 'acepta_condiciones' || field === 'condiciones_version' ? 'Acepta las condiciones vigentes para publicar.'
         : `Revisa el campo ${field?.replaceAll('_', ' ') || 'solicitado'}.`;
     throw new DomainError(ERROR_CATALOG.VALIDATION_ERROR.code, message, field, 422);
@@ -78,9 +83,20 @@ router.post('/', publicLimiter, handle(async (req, res) => {
   await ofertasExternasService.submit(validate(submission, req.body), req.ip);
   reply(res, null, 201);
 }));
+router.get('/ubicaciones', publicLimiter, handle(async (_req, res) => {
+  res.set('Cache-Control', 'public, max-age=86400');
+  reply(res, ubicacionesColombia);
+}));
 router.post('/confirmar', publicLimiter, handle(async (req, res) => {
   const { token: value } = validate(tokenBody, req.body);
   reply(res, await ofertasExternasService.confirm(value));
+}));
+const resendLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 5, standardHeaders: true, legacyHeaders: false,
+  handler: (_req, _res, next) => next(new DomainError(ERROR_CATALOG.RATE_LIMIT_EXCEEDED.code,
+    'Espera unos minutos antes de solicitar otro correo de confirmación.', null, 429)) });
+router.post('/reenviar-confirmacion', publicLimiter, resendLimiter, handle(async (req, res) => {
+  await ofertasExternasService.resendConfirmation(validate(resendBody, req.body), req.ip);
+  reply(res, { mensaje: 'Si el correo tiene una oferta pendiente de confirmación, recibirás un enlace nuevo. Revisa tu bandeja de entrada y correo no deseado. Si acabas de solicitarlo, espera al menos un minuto.' });
 }));
 router.post('/invitacion', publicLimiter, handle(async (req, res) => {
   const { token: value } = validate(tokenBody, req.body);

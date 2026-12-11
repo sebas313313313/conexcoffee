@@ -21,9 +21,9 @@ export function createCaficultorActions(state, setters) {
 
   const updateFinca = async (id, payload) => {
     try {
-      const { data } = await axiosClient.put(`/fincas/${id}`, payload);
+      const { data } = await axiosClient.put(`/fincas/${id}`, payload, { strictResponse: true });
       setFincas((prev) =>
-        prev.map((f) => (f.id === id ? mapFinca({ ...f, ...payload, ...data }, { caficultores, lotes }) : f))
+        prev.map((f) => (f.id === id ? mapFinca(data, { caficultores, lotes }) : f))
       );
       toast.success('Finca actualizada correctamente');
     } catch (err) {

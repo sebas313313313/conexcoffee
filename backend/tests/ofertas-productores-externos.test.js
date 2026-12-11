@@ -9,6 +9,7 @@ import EmpresaExportadora from '../modules/empresas_exportadoras/EmpresaExportad
 import OfertasExternasRepository from '../modules/ofertas_productores_externos/OfertasExternasRepository.js';
 import OfertasExternasService from '../modules/ofertas_productores_externos/OfertasExternasService.js';
 import UsuarioSistema from '../modules/usuarios_sistema/UsuarioSistema.js';
+import { migrationSql as storagePhotosMigration } from '../scripts/migrate-imagenes-ofertas-externas.js';
 
 test('una oferta externa se publica, expira o vincula al productor sin crear finca ni lote', {
   skip: process.env.TEST_OFERTAS_EXTERNAS_DB !== '1',
@@ -18,7 +19,8 @@ test('una oferta externa se publica, expira o vincula al productor sin crear fin
   const migrationBody = migration.replace(/^BEGIN;/, '').replace(/COMMIT;\s*$/, '');
   const messages = [];
   const repository = new OfertasExternasRepository();
-  const service = new OfertasExternasService(repository, async (...email) => { messages.push(email); }, async () => {});
+  const storage = { decode: value => Buffer.from(value), save: async (_buffer, category) => ({ url: `/api/imagenes/${category}-${randomUUID()}.webp` }), cleanup: async () => {} };
+  const service = new OfertasExternasService(repository, async (...email) => { messages.push(email); }, async () => {}, storage);
   const tokenFromLastEmail = () => messages.at(-1)[3].split('#')[1];
   const suffix = randomUUID();
   const correo = `prueba-${suffix}@example.com`;
@@ -27,6 +29,7 @@ test('una oferta externa se publica, expira o vincula al productor sin crear fin
     telefono_movil: '3001234567', departamento: 'Cauca', municipio: 'Piendamó',
     variedad: 'Castillo', proceso: 'LAVADO', cantidad_sacos: 10,
     peso_total_kg: 600, precio_kg_cop: 17000, condiciones_version: '2026-11-11',
+    imagenes_almacenamiento: ['fixture-foto-1','fixture-foto-2','fixture-foto-3'],
   };
 
   try {
@@ -34,6 +37,7 @@ test('una oferta externa se publica, expira o vincula al productor sin crear fin
       const options = { transaction: outer, logging: false };
       await sequelize.query(migrationBody, options);
       await sequelize.query(migrationBody, options);
+      await sequelize.query(storagePhotosMigration, options);
       repository.transaction = (work) => sequelize.transaction(options, work);
       const { empresa, list, invitation } = repository;
       repository.empresa = (id, tx = outer) => empresa.call(repository, id, tx);
@@ -53,12 +57,38 @@ test('una oferta externa se publica, expira o vincula al productor sin crear fin
       const listFor = (actor) => service.list(actor.user.id, 1);
 
       await service.submit(offer);
-      const confirmToken = tokenFromLastEmail();
+      let confirmToken = tokenFromLastEmail();
       const [pending] = await sequelize.query('SELECT id FROM cosechas.ofertas_productores_externos WHERE contacto_declarado->>\'correo_electronico\' = $email', { ...options, bind: { email: correo } });
       assert.equal((await listFor(a)).data.some((row) => row.id === pending[0].id), false);
       assert.equal(await findUser(), null);
+      const countBeforeResend = messages.length;
+      await service.resendConfirmation({ correo_electronico: correo });
+      assert.equal(messages.length,countBeforeResend,'El reenvío inmediato respeta un minuto de espera');
+      const previousToken = confirmToken;
+      const [before] = await sequelize.query('SELECT imagenes_almacenamiento,confirmacion_hash FROM cosechas.ofertas_productores_externos WHERE id=$id', { ...options, bind: { id: pending[0].id } });
+      await sequelize.query("UPDATE cosechas.ofertas_productores_externos SET confirmacion_vence_en=now()+interval '23 hours' WHERE id=$id", { ...options, bind: { id: pending[0].id } });
+      const originalMailer = service.sendEmail;
+      service.sendEmail = async () => { throw new Error('Correo temporalmente no disponible'); };
+      await assert.rejects(service.resendConfirmation({correo_electronico:correo}),/Correo temporalmente/);
+      const [afterFailure] = await sequelize.query('SELECT confirmacion_hash FROM cosechas.ofertas_productores_externos WHERE id=$id', { ...options, bind: { id: pending[0].id } });
+      assert.equal(afterFailure[0].confirmacion_hash,before[0].confirmacion_hash,'Si falla el correo, se conserva el enlace anterior');
+      service.sendEmail = originalMailer;
+      await service.resendConfirmation({ correo_electronico: correo.toUpperCase() });
+      confirmToken = tokenFromLastEmail();
+      assert.notEqual(confirmToken,previousToken);
+      await assert.rejects(service.confirm(previousToken),{statusCode:404});
+      const [afterResend] = await sequelize.query("SELECT imagenes_almacenamiento,confirmacion_vence_en>now()+interval '23 hours 59 minutes' AS nuevo_plazo FROM cosechas.ofertas_productores_externos WHERE id=$id", { ...options, bind: { id: pending[0].id } });
+      assert.deepEqual(afterResend[0].imagenes_almacenamiento,before[0].imagenes_almacenamiento);
+      assert.equal(afterResend[0].nuevo_plazo,true);
+      const databaseHash = (await import('node:crypto')).createHash('sha256').update(confirmToken).digest('hex');
+      await assert.rejects(service.confirm(databaseHash), error => error.statusCode === 404 && /enlace original/.test(error.message));
+      assert.equal((await listFor(a)).data.some(row => row.id === pending[0].id), false);
       const published = await service.confirm(confirmToken);
       await assert.rejects(service.confirm(confirmToken), { statusCode: 404 });
+      const afterConfirmation = messages.length;
+      await service.resendConfirmation({correo_electronico:correo});
+      await service.resendConfirmation({correo_electronico:`no-existe-${suffix}@example.com`});
+      assert.equal(messages.length,afterConfirmation,'No se reenvían ofertas publicadas ni correos desconocidos');
       await service.submit({ ...offer, variedad: 'Caturra' });
       const secondOffer = await service.confirm(tokenFromLastEmail());
       for (const actor of [a, b]) {
@@ -84,6 +114,11 @@ test('una oferta externa se publica, expira o vincula al productor sin crear fin
       const invitationToken = tokenFromLastEmail();
 
       await service.submit({ ...offer, correo_electronico: `vence-${suffix}@example.com` });
+      const expiredConfirmation = tokenFromLastEmail();
+      const expiredHash = (await import('node:crypto')).createHash('sha256').update(expiredConfirmation).digest('hex');
+      await sequelize.query("UPDATE cosechas.ofertas_productores_externos SET confirmacion_vence_en=now()-interval '1 second' WHERE confirmacion_hash=$hash", { ...options, bind: { hash: expiredHash } });
+      await assert.rejects(service.confirm(expiredConfirmation), error => error.statusCode === 404 && /venció/.test(error.message));
+      await service.resendConfirmation({correo_electronico:`vence-${suffix}@example.com`});
       const expiredOffer = await service.confirm(tokenFromLastEmail());
       await forceExpiry('vence_en', expiredOffer.id);
       assert.equal((await listFor(a)).data.some((row) => row.id === expiredOffer.id), false);
@@ -97,11 +132,16 @@ test('una oferta externa se publica, expira o vincula al productor sin crear fin
       assert.equal(await bcrypt.compare(activation.contrasena, account.hash_contrasena), true);
       const profile = await Caficultor.findOne({ ...options, where: { usuario_id: account.id } });
       assert.equal(profile.empresa_exportadora_id, b.company.id);
-      const linked = (await listFor(b)).data.find((row) => row.id === published.id);
-      assert.equal(linked.estado, 'VINCULADA');
-      assert.equal(linked.productor_vinculado, 'Prueba Caficultura');
+      const linkedRows = await sequelize.query('SELECT vinculada_en, imagenes_almacenamiento FROM cosechas.ofertas_productores_externos WHERE id=$id', { ...options, bind: { id: published.id } });
+      assert.ok(linkedRows[0][0].vinculada_en);
+      assert.equal(linkedRows[0][0].imagenes_almacenamiento.length, 3);
+      assert.ok(linkedRows[0][0].imagenes_almacenamiento.every(url => url.startsWith('/api/imagenes/ofertas-')));
+      assert.equal((await listFor(b)).data.some(row => row.id === published.id), false);
       assert.equal((await listFor(a)).data.some((row) => row.id === published.id), false);
       assert.equal((await listFor(b)).data.some((row) => row.id === secondOffer.id), false);
+      const afterLink = messages.length;
+      await service.resendConfirmation({correo_electronico:correo});
+      assert.equal(messages.length,afterLink,'No se recuperan solicitudes de productores ya vinculados');
       await assert.rejects(service.accept(activation), { statusCode: 404 });
       throw rollback;
     }), (error) => error === rollback);

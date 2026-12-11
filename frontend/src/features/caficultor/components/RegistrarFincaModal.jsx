@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { Coffee, X, Upload } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { COLOMBIA_GEOGRAFIA } from '../../../lib/constants';
+import { imageFileDataUrl } from '@/lib/imageFile';
 
-export default function RegistrarFincaModal({ isOpen, onClose, onGuardar }) {
+export default function RegistrarFincaModal({ isOpen, onClose, onGuardar, empresaVinculada }) {
   const [formData, setFormData] = useState({
     pais: 'Colombia',
     departamento: 'Huila',
@@ -12,7 +13,6 @@ export default function RegistrarFincaModal({ isOpen, onClose, onGuardar }) {
     latitud: '',
     longitud: '',
     nombre: '',
-    asociacion: '',
     logoUrl: '',
     unidadArea: 'Hectáreas (ha)',
     areaCafe: '',
@@ -56,7 +56,6 @@ export default function RegistrarFincaModal({ isOpen, onClose, onGuardar }) {
       vereda: formData.vereda,
       latitud: formData.latitud || '0',
       longitud: formData.longitud || '0',
-      asociacion: formData.asociacion || 'Independiente',
       logoUrl: formData.logoUrl || '',
       unidadArea: formData.unidadArea,
       areaCafe: parseFloat(formData.areaCafe) || 0,
@@ -202,17 +201,15 @@ export default function RegistrarFincaModal({ isOpen, onClose, onGuardar }) {
             </div>
             <div>
               <label className="block font-semibold text-stone-700 mb-1">
-                Asociación o Empresa a la que pertenece
+                Empresa vinculada
               </label>
               <input
                 type="text"
-                value={formData.asociacion}
-                onChange={(e) =>
-                  setFormData({ ...formData, asociacion: e.target.value })
-                }
-                placeholder="Ej. ASOPROCAFE Huila / Cooperativa"
-                className="w-full px-3 py-2 border border-stone-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-700/20"
+                value={empresaVinculada?.nombre || 'Sin empresa vinculada'}
+                readOnly
+                className="w-full px-3 py-2 border border-surface-200 rounded-xl bg-surface-50 text-surface-700"
               />
+              <p className="mt-1 text-surface-500">Se toma automáticamente de la vinculación de tu cuenta.</p>
             </div>
           </div>
 
@@ -231,12 +228,12 @@ export default function RegistrarFincaModal({ isOpen, onClose, onGuardar }) {
               <input
                 type="file"
                 accept="image/*"
-                onChange={(e) => {
+                onChange={async (e) => {
                   if (e.target.files && e.target.files[0]) {
-                    setFormData({
-                      ...formData,
-                      logoUrl: URL.createObjectURL(e.target.files[0]),
-                    });
+                    try {
+                      const logoUrl = await imageFileDataUrl(e.target.files[0]);
+                      setFormData(previous => ({ ...previous, logoUrl }));
+                    } catch (error) { toast.error(error.message); }
                   }
                 }}
                 className="text-xs text-stone-500 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-stone-200 file:text-stone-700 hover:file:bg-stone-300 cursor-pointer"

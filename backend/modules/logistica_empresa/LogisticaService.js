@@ -67,6 +67,7 @@ export default class LogisticaService {
     const rows = await this.repo.rows(`SELECT p.id AS oferta_id,p.codigo_preoferta,p.cantidad_kg,
       c.nombres,c.apellidos,c.numero_documento,c.telefono_movil,f.nombre_finca,v.nombre AS variedad,
       t.id AS trilla_id,t.laboratorio_id,l.nombre_laboratorio,t.peso_recibido_kg,t.fecha_recepcion,
+      pub.empaque_kg AS empaque_publicado_kg,pub.instrucciones_empaque,
       t.observaciones_recepcion,t.estado AS estado_trilla,t.evaluacion_id,t.malla,t.norma,t.empaque_kg,
       t.excelso_kg,t.pasillas_kg,t.observaciones,t.fecha_consolidacion,
       e.id AS informe_id,e.es_conforme,e.codigo_analisis,e.fecha_analisis,e.humedad_porcentaje,
@@ -75,6 +76,7 @@ export default class LogisticaService {
       FROM cosechas.preofertas p JOIN personas.caficultores c ON c.id=p.caficultor_id
       LEFT JOIN agronomia.fincas f ON f.id=p.finca_id LEFT JOIN agronomia.variedades_cafe v ON v.id=p.variedad_id
       LEFT JOIN cosechas.trillas t ON t.preoferta_id=p.id
+      LEFT JOIN cosechas.ofertas_publicadas pub ON pub.preoferta_id=p.id
       LEFT JOIN personas.laboratorios l ON l.id=t.laboratorio_id
       LEFT JOIN LATERAL (SELECT ef.* FROM calidad.evaluaciones_fisicas ef
         WHERE ef.trilla_id=t.id AND ef.etapa='FASE_2_TRILLADORA_DESTINO'
@@ -142,6 +144,8 @@ export default class LogisticaService {
     return this.repo.transaction(async(tx)=>{
       const empresa=await this.empresa(actor,tx);
       await this.preoferta(preId,empresa,tx);
+      const publication=await this.repo.one('SELECT empaque_kg FROM cosechas.ofertas_publicadas WHERE preoferta_id=:id',{id:preId},tx);
+      if(publication?.empaque_kg && Number(publication.empaque_kg)!==empaque)throw invalid('El empaque debe coincidir con el publicado en la oferta');
       const operation=await this.repo.one('SELECT * FROM cosechas.trillas WHERE preoferta_id=:id FOR UPDATE',{id:uuid(preId)},tx);
       if (!operation) throw invalid('Registra primero la recepción');
       if (await this.repo.one('SELECT preoferta_id FROM logistica.contenedor_ofertas WHERE preoferta_id=:id',{id:preId},tx)) throw conflict('Retira la oferta del contenedor antes de modificar la trilla');

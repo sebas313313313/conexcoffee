@@ -6,6 +6,7 @@ import {
   Pencil,
 } from 'lucide-react';
 import { QueryState } from '@/components/feedback';
+import { useCaficultor } from '@/hooks/useCaficultor';
 import { useFincas, useCrearFinca, useActualizarFinca } from '../hooks/useCaficultorData';
 import {
   RegistrarFincaModal,
@@ -14,6 +15,7 @@ import {
 } from '../components';
 
 export default function CaficultorFincasPage() {
+  const { empresaVinculada } = useCaficultor();
   const fincasQuery = useFincas();
   const fincas = fincasQuery.data ?? [];
   const crearFinca = useCrearFinca();
@@ -41,7 +43,7 @@ export default function CaficultorFincasPage() {
   };
 
   const handleGuardarEdicionFinca = (fincaActualizada) => {
-    actualizarFinca.mutate(fincaActualizada);
+    return actualizarFinca.mutateAsync(fincaActualizada);
   };
 
   const abrirEdicionFinca = (f) => {
@@ -169,6 +171,7 @@ export default function CaficultorFincasPage() {
 
       {/* Componentes Modales Modulares */}
       <RegistrarFincaModal
+        empresaVinculada={empresaVinculada}
         isOpen={modalRegistroFinca}
         onClose={() => setModalRegistroFinca(false)}
         onGuardar={handleGuardarNuevaFinca}

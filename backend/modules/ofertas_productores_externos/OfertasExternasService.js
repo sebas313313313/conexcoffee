@@ -7,6 +7,8 @@ import UsuarioSistema from '../usuarios_sistema/UsuarioSistema.js';
 import CaficultorRepository from '../caficultores/repository/CaficultorRepository.js';
 import CaficultorService from '../caficultores/services/CaficultorService.js';
 import OfertasExternasRepository from './OfertasExternasRepository.js';
+import imageStorage from '../../services/ImageStorageService.js';
+import { saveStoragePhotos } from './storagePhotos.js';
 
 const hashToken = (token) => createHash('sha256').update(token).digest('hex');
 const newToken = () => randomBytes(32).toString('hex');
@@ -54,10 +56,11 @@ async function verifyCaptcha(token, ip) {
 }
 
 export default class OfertasExternasService {
-  constructor(repository = new OfertasExternasRepository(), mailer = sendEmail, captcha = verifyCaptcha) {
+  constructor(repository = new OfertasExternasRepository(), mailer = sendEmail, captcha = verifyCaptcha, storage = imageStorage) {
     this.repository = repository;
     this.sendEmail = mailer;
     this.verifyCaptcha = captcha;
+    this.imageStorage = storage;
     this.caficultores = new CaficultorService(new CaficultorRepository());
   }
 
@@ -66,24 +69,42 @@ export default class OfertasExternasService {
     const { nombres, apellidos, correo_electronico, telefono_movil, departamento, municipio } = data;
     const contacto = { nombres, apellidos, correo_electronico, telefono_movil, departamento, municipio };
     const token = newToken();
-    await this.repository.transaction(async (tx) => {
-      await this.repository.save({ ...data, contacto, id: randomUUID(), productorId: randomUUID(),
+    const files = await saveStoragePhotos(data.imagenes_almacenamiento, this.imageStorage);
+    try { await this.repository.transaction(async (tx) => {
+      await this.repository.save({ ...data, imagenes_almacenamiento: files.map(file => file.url), contacto, id: randomUUID(), productorId: randomUUID(),
         hash: hashToken(token) }, tx);
       await this.sendEmail(correo_electronico, 'Confirma tu oferta de café',
         'Confirma tu correo en las próximas 24 horas para publicar tu oferta. Estará disponible durante 15 días.',
         `/agregar-producto/confirmar#${token}`, 'Confirmar y publicar');
-    });
+    }); } catch (error) { await this.imageStorage.cleanup(files); throw error; }
   }
 
   async confirm(token) {
     const hash = hashToken(token);
     return this.repository.transaction(async (tx) => {
       const productor = await this.repository.productorForOffer('confirmacion_hash', hash, tx);
-      if (!productor) throw unavailable();
+      if (!productor) throw new DomainError(ERROR_CATALOG.NOT_FOUND.code,
+        'El enlace de confirmación no es válido o ya no está pendiente. Utiliza el enlace original de confirmación.', null, 404);
       await this.requireNewAccount(productor, tx);
       const offer = await this.repository.publish(hash, productor.id, tx);
-      if (!offer) throw unavailable();
+      if (!offer) throw new DomainError(ERROR_CATALOG.NOT_FOUND.code,
+        'El enlace de confirmación venció. Solicita el reenvío para recibir un enlace nuevo sin repetir tu oferta.', null, 404);
       return offer;
+    });
+  }
+
+  async resendConfirmation({ correo_electronico, captcha }, ip) {
+    await this.verifyCaptcha(captcha, ip);
+    const correo = correo_electronico.trim().toLowerCase();
+    await this.repository.transaction(async tx => {
+      const producer = await this.repository.pendingProducerByEmail(correo, tx);
+      if (!producer) return;
+      const token = newToken();
+      const offer = await this.repository.renewConfirmation(producer.id, hashToken(token), tx);
+      if (!offer) return;
+      await this.sendEmail(correo, 'Nuevo enlace para confirmar tu oferta de café',
+        'Solicitaste un nuevo enlace. Confirma tu correo en las próximas 24 horas. El enlace anterior dejó de ser válido; conservamos los datos y las fotos de tu oferta.',
+        `/agregar-producto/confirmar#${token}`, 'Confirmar y publicar');
     });
   }
 

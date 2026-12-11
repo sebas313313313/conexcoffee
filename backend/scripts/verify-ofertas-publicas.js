@@ -6,6 +6,7 @@ import Repository from '../modules/logistica_empresa/LogisticaRepository.js';
 import Trillas from '../modules/logistica_empresa/LogisticaService.js';
 import Containers from '../modules/logistica_empresa/ContenedorService.js';
 import Ofertas from '../modules/preofertas/services/OfertasPublicasService.js';
+import Workflow from '../modules/preofertas/services/PreofertaWorkflowService.js';
 
 sequelize.options.logging=false;
 const originalTransaction=sequelize.transaction.bind(sequelize);
@@ -30,7 +31,7 @@ try {
   const original=(await Preoferta.findByPk(profile.pre,{transaction:tx})).toJSON(); delete original.id;
   const pre=await Preoferta.create({...original,codigo_preoferta:`PUB-${randomUUID().slice(0,12)}`,estado:'OFERTA_PUBLICADA',
     cantidad_kg:1000,empresa_aliada_asignada_id:profile.empresa,laboratorio_asignado_id:profile.lab},{transaction:tx});
-  await repo.rows('INSERT INTO cosechas.ofertas_publicadas(preoferta_id,precio_kg_usd) VALUES(:id,12.50)',{id:pre.id});
+  await repo.rows("INSERT INTO cosechas.ofertas_publicadas(preoferta_id,precio_kg_usd,precio_kg_cop,trm_cop,fecha_trm,empaque_kg,instrucciones_empaque) VALUES(:id,12.50,50000,4000,'2026-12-09',70,'Rotular lote')",{id:pre.id});
   const offers=new Ofertas();
   const offerRows=offers.rows.bind(offers); offers.rows=(sql,params,transaction)=>offerRows(sql,params,transaction||tx);
   const trillas=new Trillas(repo),containers=new Containers(repo);
@@ -40,7 +41,11 @@ try {
   const [pending]=await trillas.trillas(company,tx,pre.id);
   await trillas.evaluar(pending.trilla_id,{analista_nombre:'Verificación transaccional',peso_muestra_analizada_gramos:350,
     humedad_porcentaje:11,densidad_g_l:700,actividad_agua_aw:0.6,factor_rendimiento:88,es_conforme:true},lab);
+  await assert.rejects(trillas.preparar(pre.id,{malla:18,norma:'Prueba',empaqueKg:25,excelsoKg:800,pasillasKg:100},company,true),e=>e.statusCode===422);
   await trillas.preparar(pre.id,{malla:18,norma:'Prueba',empaqueKg:70,excelsoKg:800,pasillasKg:100},company,true);
+  const [realWeight] = await new Workflow().snapshots([pre.id],tx);
+  assert.equal(realWeight.origen_peso_configuracion,'TRILLA');
+  assert.equal(realWeight.cantidad_kg_configurada,800,'El peso real no vuelve a multiplicarse por el rendimiento');
   assert.equal((await offers.listar(pre.id,tx))[0].sacos_disponibles,11);
   await assert.rejects(offers.comprar(pre.id,{cantidad_sacos:1.5,puerto_destino:'Hamburgo'},buyer),e=>e.statusCode===422);
   const first=await offers.comprar(pre.id,{cantidad_sacos:2,puerto_destino:'Hamburgo',precio_kg_usd:1,comprador_id:randomUUID()},buyer);

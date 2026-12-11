@@ -2,6 +2,7 @@ import BaseController from '../../baseController.js';
 import PreofertaRepository from '../repository/PreofertaRepository.js';
 import PreofertaService from '../services/PreofertaService.js';
 import PreofertaWorkflowService from '../services/PreofertaWorkflowService.js';
+import trmService from '../../../services/TrmService.js';
 
 class PreofertaController extends BaseController {
   constructor(service = new PreofertaService(new PreofertaRepository())) {
@@ -13,6 +14,7 @@ class PreofertaController extends BaseController {
     this.execute(res, async () => {
       return await this.service.getAll(req.query, { userId: req.userId, userRole: req.userRole });
     });
+  trmVigente = (_req, res) => this.execute(res, () => trmService.current());
 
   cambiarEstado = (req, res) =>
     this.execute(res, async () => {

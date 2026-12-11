@@ -56,6 +56,8 @@ Finca.init(
       type: DataTypes.DECIMAL(6, 2),
       defaultValue: 0.00
     },
+    area_cafe_hectareas: { type: DataTypes.DECIMAL(6, 2), allowNull: true },
+    area_otros_cultivos_hectareas: { type: DataTypes.DECIMAL(6, 2), allowNull: true },
     tipo_manejo: {
       type: DataTypes.STRING(25),
       allowNull: false,
