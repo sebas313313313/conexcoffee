@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { ModuloCabecera } from '@/components/data-display';
 import {
   Search,
@@ -34,6 +35,7 @@ import {
 } from '../hooks/useEmpresaData';
 
 export default function EmpresaOfertasPage({ vistaInicial = 'ofertas' }) {
+  const navigate = useNavigate();
   // Pestaña principal activa: 'ofertas' | 'preofertas'
   const [tabPrincipal, setTabPrincipal] = useState(vistaInicial);
   const { liberarPreofertaEmpresa, asignarTecnico, asignarLaboratorio, decidirCompra, laboratorios } = useEmpresa();
@@ -930,7 +932,10 @@ export default function EmpresaOfertasPage({ vistaInicial = 'ofertas' }) {
         onClose={() => setPreofertaLaboratorio(null)} onSave={asignarLaboratorio} />}
       {decisionCompra && <DecisionCompraPreofertaModal
         preoferta={decisionCompra.preoferta} decision={decisionCompra.decision}
-        onClose={() => setDecisionCompra(null)} onSave={decidirCompra} />}
+        onClose={() => setDecisionCompra(null)} onSave={async (id, decision, motivo, configuracion) => {
+          await decidirCompra(id, decision, motivo, configuracion);
+          if (decision === 'PUBLICAR') navigate('/empresa/ofertas');
+        }} />}
 
       {/* ========================================================================= */}
       {/* MODAL 5: DETALLE DE OFERTA                                       */}

@@ -109,6 +109,12 @@ export default function OfertasProductoresExternos() {
                   <p className="text-sm text-surface-600">{offer.municipio}, {offer.departamento}</p>
                 </div>
                 <p className="text-sm">{number.format(offer.cantidad_sacos)} sacos · {number.format(offer.peso_total_kg)} kg<br />{currency.format(offer.precio_kg_cop)} por kg</p>
+                {offer.imagenes_almacenamiento?.length > 0 && <div>
+                  <p className="mb-2 text-xs font-semibold text-surface-700">Almacenamiento del café</p>
+                  <div className="grid grid-cols-3 gap-2">{offer.imagenes_almacenamiento.map((url, index) => <a key={url} href={url} target="_blank" rel="noopener noreferrer" aria-label={`Ampliar foto de almacenamiento ${index + 1}`}>
+                    <img src={url} alt={`Almacenamiento del café, foto ${index + 1}`} loading="lazy" className="h-24 w-full rounded-lg object-cover" />
+                  </a>)}</div>
+                </div>}
                 {offer.estado === 'VINCULADA' ? <p className="text-sm font-semibold text-surface-700">{offer.productor_vinculado} · Productor vinculado</p>
                   : offer.estado === 'INVITADA' ? <p className="text-sm font-semibold text-surface-700">Invitación pendiente</p> : (
                     <>

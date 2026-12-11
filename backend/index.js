@@ -47,6 +47,7 @@ import AlertaSeguridadRouter from './modules/alertas_seguridad/router/AlertaSegu
 import QrRouter from './modules/qr/router/QrRouter.js';
 
 import PublicacionBlogRouter from './modules/publicaciones_blog/PublicacionBlog.js';
+import ImageRouter from './modules/imagenes/ImageRouter.js';
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -113,7 +114,10 @@ app.use(cors(corsOptions));
 app.options('*', cors(corsOptions));
 app.use(generalLimiter);
 app.use(ddosShield);
-app.use(express.json());
+const imageJson = express.json({ limit: '32mb' });
+const normalJson = express.json();
+app.use((req, res, next) => /^\/api\/(imagenes|fincas|inspecciones-campo|publicaciones-blog|ofertas-productores-externos)(\/|$)/.test(req.path)
+  ? imageJson(req, res, error => next(error?.type === 'entity.too.large' ? Object.assign(error, { statusCode: 413, message: 'Las imágenes exceden el tamaño máximo de la solicitud' }) : error)) : normalJson(req, res, next));
 app.use(express.urlencoded({ extended: true }));
 app.use(sqlShield);
 app.use(requestLogger);
@@ -136,6 +140,7 @@ app.get('/api/health', (req, res) => {
 // Rutas de Módulos ConexCoffee
 // ==========================================
 app.use('/api/publicaciones-blog', PublicacionBlogRouter);
+app.use('/api/imagenes', ImageRouter);
 app.use('/api/catalogo-errores', CatalogoErrorRouter);
 app.use('/api/usuarios-sistema', UsuarioSistemaRouter);
 app.use('/api/web-push', WebPushRouter);

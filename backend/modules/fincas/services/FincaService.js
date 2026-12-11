@@ -1,6 +1,8 @@
 import { Op } from 'sequelize';
 import BaseService from '../../baseService.js';
 import { sequelize } from '../../../config/database.js';
+import { DomainError } from '../../../utils/DomainError.js';
+import { ERROR_CATALOG } from '../../../utils/errorCatalog.js';
 
 const IS_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -10,6 +12,32 @@ class FincaService extends BaseService {
    */
   constructor(repository) {
     super(repository, 'Finca Cafetera');
+  }
+
+  async empresasDeCaficultores(ids) {
+    if (!ids.length) return [];
+    const [rows] = await sequelize.query(`SELECT c.id AS caficultor_id,
+      e.id AS empresa_exportadora_id, e.razon_social AS empresa_nombre
+      FROM personas.caficultores c LEFT JOIN personas.empresas_exportadoras e ON e.id=c.empresa_exportadora_id
+      WHERE c.id IN (:ids)`, { replacements: { ids } });
+    return rows;
+  }
+
+  async empresaVinculada(actor) {
+    if (actor?.userRole !== 'CAFICULTOR') throw new DomainError(ERROR_CATALOG.ROLE_UNAUTHORIZED.code, 'Esta consulta corresponde al caficultor autenticado', null, 403);
+    const [rows] = await sequelize.query(`SELECT e.id, e.razon_social AS nombre
+      FROM personas.caficultores c JOIN personas.empresas_exportadoras e ON e.id=c.empresa_exportadora_id
+      WHERE c.usuario_id=:uid`, { replacements: { uid: actor.userId } });
+    return rows;
+  }
+
+  async conEmpresa(records) {
+    const plain = records.map(item => item.toJSON ? item.toJSON() : item);
+    const companies = await this.empresasDeCaficultores([...new Set(plain.map(item => item.caficultor_id).filter(Boolean))]);
+    return plain.map(item => {
+      const company = companies.find(row => row.caficultor_id === item.caficultor_id);
+      return { ...item, empresa_exportadora_id: company?.empresa_exportadora_id ?? null, empresa_nombre: company?.empresa_nombre ?? null };
+    });
   }
 
   async getAll(queryParams = {}, actor = null) {
@@ -42,7 +70,7 @@ class FincaService extends BaseService {
       limit,
       where: filters,
     });
-    return { data: result.rows, meta: result.meta };
+    return { data: await this.conEmpresa(result.rows), meta: result.meta };
   }
 
   async resolveCaficultorId(data = {}, actor = null) {
@@ -52,6 +80,7 @@ class FincaService extends BaseService {
         { replacements: { uid: actor.userId } }
       );
       if (own?.[0]?.id) return own[0].id;
+      throw new DomainError(ERROR_CATALOG.NOT_FOUND.code, 'No se encontró el perfil del caficultor autenticado', null, 404);
     }
     if (data.caficultor_id && IS_UUID.test(data.caficultor_id)) return data.caficultor_id;
     if (data.caficultor) {
@@ -73,16 +102,17 @@ class FincaService extends BaseService {
     const rawAltitud = data.altitud_msnm ?? data.altura;
     const altitud_msnm =
       rawAltitud !== undefined
-        ? Math.min(2800, Math.max(800, parseInt(rawAltitud, 10) || 1750))
+        ? Number(rawAltitud)
         : isCreate
           ? 1750
           : undefined;
-    const rawArea = data.area_total_hectareas ?? data.areaTotal ?? data.areaCafe;
+    const rawArea = data.area_total_hectareas ?? data.areaTotal ?? (data.areaCafe !== undefined
+      ? Number(data.areaCafe)+Number(data.areaOtrosCultivos || 0)+Number(data.areaConservacion || 0) : undefined);
     const area_total_hectareas =
-      rawArea !== undefined ? parseFloat(rawArea) || 3.5 : isCreate ? 3.5 : undefined;
+      rawArea !== undefined ? Number(rawArea) : isCreate ? 3.5 : undefined;
     const rawConservacion = data.area_protegida_hectareas ?? data.areaConservacion;
     const area_protegida_hectareas =
-      rawConservacion !== undefined ? parseFloat(rawConservacion) || 0 : undefined;
+      rawConservacion !== undefined ? Number(rawConservacion) : undefined;
 
     const validManejos = ['ORGANICO', 'CONVENCIONAL', 'EN_TRANSICION'];
     const tipo_manejo = validManejos.includes(data.tipo_manejo)
@@ -90,9 +120,16 @@ class FincaService extends BaseService {
       : isCreate
         ? 'CONVENCIONAL'
         : undefined;
-    const historia_familiar = data.historia_familiar ?? data.asociacion ?? undefined;
+    const historia_familiar = data.historia_familiar ?? undefined;
 
     const payload = { ...data };
+    if (data.area_cafe_hectareas !== undefined || data.areaCafe !== undefined) payload.area_cafe_hectareas = Number(data.area_cafe_hectareas ?? data.areaCafe);
+    if (data.area_otros_cultivos_hectareas !== undefined || data.areaOtrosCultivos !== undefined) payload.area_otros_cultivos_hectareas = Number(data.area_otros_cultivos_hectareas ?? data.areaOtrosCultivos);
+    delete payload.asociacion;
+    delete payload.empresa_exportadora_id;
+    delete payload.empresa_nombre;
+    if (data.logoUrl !== undefined) payload.foto_portada_url = data.foto_portada_url ?? data.logoUrl;
+    delete payload.logoUrl;
     if (nombre_finca) payload.nombre_finca = nombre_finca;
     if (departamento) payload.departamento = departamento;
     if (municipio) payload.municipio = municipio;
@@ -109,12 +146,39 @@ class FincaService extends BaseService {
   async create(data, options = {}) {
     const caficultor_id = await this.resolveCaficultorId(data, options);
     const payload = this.normalize({ ...data, caficultor_id }, true);
-    return await super.create(payload, options);
+    this.validateEdition(payload);
+    const saved = await super.create(payload, options);
+    return (await this.conEmpresa([saved]))[0];
   }
 
   async update(id, data, options = {}) {
     const payload = this.normalize(data, false);
-    return await super.update(id, payload, options);
+    const current = await this.getById(id);
+    if (options.userRole === 'CAFICULTOR') {
+      const own = await this.resolveCaficultorId({}, options);
+      if (current.caficultor_id !== own) throw new DomainError(ERROR_CATALOG.ROLE_UNAUTHORIZED.code, 'Esta finca no pertenece a tu cuenta', null, 403);
+    }
+    delete payload.caficultor_id;
+    const merged = { ...(current.toJSON ? current.toJSON() : current), ...payload };
+    this.validateEdition(merged);
+    const saved = await super.update(id, payload, options);
+    return (await this.conEmpresa([saved]))[0];
+  }
+
+  validateEdition(data) {
+    const fail = message => { throw new DomainError(ERROR_CATALOG.VALIDATION_ERROR.code, message, null, 422); };
+    for (const [field,max] of [['nombre_finca',100],['departamento',50],['municipio',50],['vereda',100]]) {
+      if (data[field] !== undefined && (typeof data[field] !== 'string' || !data[field].trim() || data[field].length>max)) fail('Revisa el nombre y la ubicación de la finca');
+    }
+    if (!Number.isInteger(Number(data.altitud_msnm)) || Number(data.altitud_msnm)<800 || Number(data.altitud_msnm)>2800) fail('La altura debe ser un número entero entre 800 y 2800 msnm');
+    for (const [field, min, max] of [['area_total_hectareas',0.01,9999.99],['area_protegida_hectareas',0,9999.99],['area_cafe_hectareas',0,9999.99],['area_otros_cultivos_hectareas',0,9999.99]]) {
+      if (data[field] != null && (!Number.isFinite(Number(data[field])) || Number(data[field])<min || Number(data[field])>max)) fail('Revisa las áreas de la finca; deben ser valores válidos en hectáreas');
+    }
+    const sum = Number(data.area_cafe_hectareas || 0)+Number(data.area_otros_cultivos_hectareas || 0)+Number(data.area_protegida_hectareas || 0);
+    if (sum > Number(data.area_total_hectareas)+0.000001) fail('La suma de café, otros cultivos y conservación no puede superar el área total');
+    for (const [field,min,max] of [['latitud',-90,90],['longitud',-180,180]]) {
+      if (data[field] != null && (!Number.isFinite(Number(data[field])) || Number(data[field])<min || Number(data[field])>max)) fail('Las coordenadas de la finca no son válidas');
+    }
   }
 
   async getFincasByCaficultor(caficultorId) {

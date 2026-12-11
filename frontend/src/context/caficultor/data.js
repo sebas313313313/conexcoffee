@@ -1,6 +1,6 @@
 import { mapFinca, mapLote, mapPreoferta } from '../mappers.js';
 
-export function selectCaficultorData({ rawCaficultores, rawFincas, rawVariedades, rawLotes, rawPreofertas, rawSesionesCatacion }) {
+export function selectCaficultorData({ rawCaficultores, rawFincas, rawVariedades, rawLotes, rawPreofertas, rawSesionesCatacion, rawEmpresaVinculada = [] }) {
   const mappedFincas = rawFincas.map((f) =>
     mapFinca(f, { caficultores: rawCaficultores, lotes: rawLotes })
   );
@@ -26,6 +26,7 @@ export function selectCaficultorData({ rawCaficultores, rawFincas, rawVariedades
   }));
 
   return {
+    empresaVinculada: rawEmpresaVinculada[0] ?? null,
     caficultores: rawCaficultores,
     variedades: rawVariedades,
     fincas: mappedFincas,
@@ -37,6 +38,7 @@ export function selectCaficultorData({ rawCaficultores, rawFincas, rawVariedades
 
 export const caficultorData = {
   createInitialState: () => ({
+    empresaVinculada: null,
     fincas: [],
     lotes: [],
     preofertas: [],
@@ -45,6 +47,7 @@ export const caficultorData = {
     caficultores: [],
   }),
   endpoints: {
+    rawEmpresaVinculada: { url: '/fincas/empresa-vinculada', strictResponse: true },
     rawCaficultores: '/caficultores',
     rawFincas: '/fincas',
     rawVariedades: '/variedades-cafe',
@@ -53,7 +56,7 @@ export const caficultorData = {
     rawSesionesCatacion: '/sesiones-catacion',
   },
   routes: {
-    '/caficultor/fincas': ['rawCaficultores', 'rawFincas', 'rawLotes'],
+    '/caficultor/fincas': ['rawCaficultores', 'rawFincas', 'rawLotes', 'rawEmpresaVinculada'],
     '/caficultor/lotes': ['rawCaficultores', 'rawFincas', 'rawLotes', 'rawVariedades'],
     '/caficultor/pre-ofertas': ['rawCaficultores', 'rawFincas', 'rawLotes', 'rawPreofertas', 'rawSesionesCatacion', 'rawVariedades'],
     '/caficultor/ofertas': ['rawCaficultores', 'rawFincas', 'rawLotes', 'rawPreofertas', 'rawSesionesCatacion', 'rawVariedades'],

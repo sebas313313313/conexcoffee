@@ -1,5 +1,12 @@
 # Vinculación de caficultores con empresas en conex5
 
+## Áreas editables de finca
+
+Ejecutar `npm run db:migrate:areas-finca` y reiniciar el backend. Agrega campos
+opcionales para áreas de café y otros cultivos, sin inventar una distribución
+para los registros históricos. La edición valida que café, otros cultivos y
+conservación no superen el área total. No requiere archivos SQL externos.
+
 ## Contenedores y trilla persistidos
 
 Ejecutar `npm run db:migrate:contenedores-trilla` desde backend y reiniciar el servidor.
@@ -86,10 +93,34 @@ publicar o no publicar la misma preoferta. Publicarla la incorpora a Ofertas sin
 
 ## Ofertas públicas y compra por sacos
 
+### Configuración al publicar
+
+Ejecutar `npm run db:migrate:configuracion-publicacion` después de la migración de
+ofertas públicas y reiniciar el backend. Conserva las ofertas y precios ya publicados.
+La pantalla independiente `/empresa/configurar-oferta` se retiró; la ruta antigua
+redirige a `/empresa/pre-ofertas`.
+
+La acción Publicar reúne informe de laboratorio y configuración comercial: precio
+COP/kg, conversión a USD/kg, TRM con fecha, empaque e instrucciones. Todo se guarda en
+`cosechas.ofertas_publicadas`, junto con el peso de referencia utilizado al configurar.
+Los totales y sacos se calculan a partir de esos valores, no se aceptan como importes
+autoritativos enviados por el cliente. El backend consulta la TRM oficial vigente de
+Datos Abiertos Colombia (dataset `32sa-8pi3`), comparte la consulta concurrente y la
+mantiene en caché diez minutos. Si no hay TRM válida, se bloquea la publicación.
+
+`GET /api/preofertas/trm-vigente` entrega la tasa a la empresa autenticada. Publicar
+envía `decision: PUBLICAR`, `precio_kg_cop`, `empaque_kg` e `instrucciones_empaque`
+opcionales, junto con `trm_cop` y `fecha_trm` para detectar cambios entre vista y guardado.
+La tasa y el USD final se validan/calculan en el servidor. Catálogo y pedidos utilizan
+ese USD congelado; no cambia automáticamente con la TRM de otros días. La trilla
+respeta el empaque publicado. Los borradores antiguos de localStorage no se importan
+ni publican automáticamente.
+
 Después de las migraciones anteriores y `db:migrate:contenedores-trilla`, ejecutar
 `npm run db:migrate:ofertas-publicas` y reiniciar el backend. Es un script JavaScript
 independiente; no necesita archivos `.sql`. No publica ni convierte datos históricos
-automáticamente. La decisión de Empresa ahora acepta `PUBLICAR` (con `precio_kg_usd`)
+automáticamente. La decisión de Empresa acepta `PUBLICAR` (con precio COP/kg y empaque;
+el servidor obtiene el precio USD/kg como se describe arriba)
 o `NO_PUBLICAR`, y conserva los resultados de laboratorio de la preoferta original.
 
 El catálogo público está en `/ofertas` y el comprador lo encuentra también en

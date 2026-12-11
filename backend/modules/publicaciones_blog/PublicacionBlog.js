@@ -77,6 +77,7 @@ export const publicacionSchema = Joi.object({
   imagen_destacada_url: Joi.string()
     .trim()
     .custom((value, helpers) => {
+      if (/^data:image\/(jpeg|png|webp|avif);base64,/i.test(value)) return value;
       if (value.startsWith('/')) return value;
       try {
         const parsed = new URL(value);

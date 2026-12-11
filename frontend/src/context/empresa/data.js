@@ -136,7 +136,7 @@ export const empresaData = {
     rawHojasMuestras: { url: '/hojas-catacion-cva', allPages: true },
   },
   routes: {
-    '/empresa/configurar-oferta': ['rawCaficultores', 'rawContenedores', 'rawEvaluacionesFisicas', 'rawFincas', 'rawPreofertas', 'rawSesionesCatacion', 'rawVariedades','rawTrillas'],
+    '/empresa/configurar-oferta': [],
     '/empresa/ventas': [],
     '/empresa/trilla': [],
     '/empresa/precintos': ['rawTecnicos', 'rawInspecciones'],

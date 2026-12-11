@@ -8,6 +8,7 @@ const controller = new PreofertaController();
 
 // Rutas de consulta
 router.get('/', checkAuth, controller.getAll);
+router.get('/trm-vigente', checkAuth, checkRoles('EMPRESA_EXPORTADORA'), controller.trmVigente);
 router.get('/:id/resultados-laboratorio', checkAuth, checkRoles('EMPRESA_EXPORTADORA'), controller.resultadosEmpresa);
 router.get('/:id', controller.getById);
 

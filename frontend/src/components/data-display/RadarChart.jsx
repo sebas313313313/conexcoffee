@@ -5,7 +5,7 @@ import { animate } from 'animejs';
 // RadarChart — Gráfica de telaraña SVG pura (compartida)
 // ============================================
 // Sin dependencias de gráficas externas. Renderiza un polígono radial con
-// los atributos sensoriales del café (escala 0 – 10). Los colores provienen
+// los atributos sensoriales del café (máximo configurable, por defecto 10). Los colores provienen
 // de los tokens semánticos de `src/styles/index.css` vía variables CSS.
 // Usada en: comprador/DetalleVariedadPage y landing/DestinoLoteDetallePage.
 // ============================================
@@ -21,16 +21,18 @@ export default function RadarChart({
   size = 280,
   color = 'var(--color-brand-teal)',
   animated = false,
+  maxValue = 10,
+  levels = 5,
+  compact = false,
+  ariaLabel = 'Gráfica de análisis sensorial',
 }) {
   const shapeRef = useRef(null);
   const entries = Object.entries(data || {});
   const total = entries.length;
   const cx = size / 2;
   const cy = size / 2;
-  const maxRadius = size * 0.36;
-  const labelRadius = size * 0.47;
-  const levels = 5; // círculos concéntricos
-  const maxValue = 10;
+  const maxRadius = size * (compact ? 0.27 : 0.36);
+  const labelRadius = size * (compact ? 0.39 : 0.47);
 
   // Animación de entrada del polígono (anime.js)
   useEffect(() => {
@@ -49,7 +51,7 @@ export default function RadarChart({
   const angle = (index) => (Math.PI * 2 * index) / total - Math.PI / 2;
 
   const valueToCoords = (value, index) => {
-    const r = (Math.min(Number(value) || 0, maxValue) / maxValue) * maxRadius;
+    const r = (Math.max(0, Math.min(Number(value) || 0, maxValue)) / maxValue) * maxRadius;
     const a = angle(index);
     return { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) };
   };
@@ -58,7 +60,8 @@ export default function RadarChart({
   const polygonPoints = dataPoints.map((p) => `${p.x},${p.y}`).join(' ');
 
   return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label="Gráfica de análisis sensorial">
+    <svg width={size} height={size} className={compact ? 'h-auto max-w-full' : undefined} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={ariaLabel}>
+      <title>{ariaLabel}</title>
       {/* Círculos de escala */}
       {Array.from({ length: levels }, (_, i) => (
         <circle
@@ -114,7 +117,7 @@ export default function RadarChart({
           strokeLinejoin="round"
         />
         {dataPoints.map((p, i) => (
-          <circle key={`pt-${i}`} cx={p.x} cy={p.y} r={4} style={{ fill: color }} />
+          <circle key={`pt-${i}`} cx={p.x} cy={p.y} r={4} style={{ fill: color }}><title>{entries[i][0]}: {Number(entries[i][1]).toFixed(2)} / {maxValue}</title></circle>
         ))}
       </g>
 
@@ -123,7 +126,7 @@ export default function RadarChart({
         const a = angle(i);
         const lx = cx + labelRadius * Math.cos(a);
         const ly = cy + labelRadius * Math.sin(a);
-        const anchor =
+        const anchor = compact ? 'middle' :
           Math.abs(a + Math.PI / 2) < 0.1 ? 'middle' : lx > cx + 5 ? 'start' : lx < cx - 5 ? 'end' : 'middle';
         return (
           <text

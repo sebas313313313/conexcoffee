@@ -89,7 +89,8 @@ export function mapFinca(raw = {}, { caficultores = [], lotes = [] } = {}) {
   const altura = Number(raw.altitud_msnm ?? raw.altura ?? 1800);
   const areaTotal = Number(raw.area_total_hectareas ?? raw.areaTotal ?? raw.areaCafe ?? 4.5);
   const areaConservacion = Number(raw.area_protegida_hectareas ?? raw.areaConservacion ?? 0.5);
-  const areaCafe = Number(raw.areaCafe ?? Math.max(0.5, areaTotal - areaConservacion));
+  const areaOtrosCultivos = Number(raw.area_otros_cultivos_hectareas ?? raw.areaOtrosCultivos ?? 0);
+  const areaCafe = Number(raw.area_cafe_hectareas ?? raw.areaCafe ?? Math.max(0, areaTotal - areaConservacion - areaOtrosCultivos));
 
   return {
     ...raw,
@@ -103,15 +104,15 @@ export function mapFinca(raw = {}, { caficultores = [], lotes = [] } = {}) {
     area_total_hectareas: areaTotal,
     areaConservacion,
     area_protegida_hectareas: areaConservacion,
-    areaOtrosCultivos: Number(raw.areaOtrosCultivos ?? 0.5),
+    areaOtrosCultivos,
     pais: raw.pais || 'Colombia',
     departamento: raw.departamento || 'Cauca',
     municipio: raw.municipio || 'Piendamó',
     vereda: raw.vereda || 'El Carmen',
-    latitud: String(raw.latitud ?? '2.641250'),
-    longitud: String(raw.longitud ?? '-76.531240'),
-    asociacion: raw.historia_familiar || raw.asociacion || 'Asociación de Cafés Especiales del Cauca',
-    historia_familiar: raw.historia_familiar || raw.asociacion || '',
+    latitud: raw.latitud == null ? '' : String(raw.latitud),
+    longitud: raw.longitud == null ? '' : String(raw.longitud),
+    asociacion: raw.empresa_nombre || 'Sin empresa vinculada',
+    historia_familiar: raw.historia_familiar || '',
     unidadArea: raw.unidadArea || 'Hectáreas (ha)',
     logoUrl: raw.foto_portada_url || raw.logoUrl || '',
     caficultor: cafNombre,

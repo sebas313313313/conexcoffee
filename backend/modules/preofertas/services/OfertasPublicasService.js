@@ -20,10 +20,12 @@ export default class OfertasPublicasService {
   async listar(id = null, transaction = null) {
     const rows = await this.rows(`SELECT p.id,p.codigo_preoferta,p.proceso,p.cantidad_kg,
       f.nombre_finca,f.departamento,f.municipio,v.nombre AS variedad,
-      o.precio_kg_usd,o.fecha_publicacion,t.id AS trilla_id,t.excelso_kg,t.empaque_kg,
+      o.precio_kg_usd,o.precio_kg_cop,o.trm_cop,o.fecha_trm,o.instrucciones_empaque,
+      o.empaque_kg AS empaque_publicado_kg,o.fecha_publicacion,t.id AS trilla_id,t.excelso_kg,t.empaque_kg,
       initial.humedad_porcentaje,initial.densidad_g_l,initial.actividad_agua_aw,initial.factor_rendimiento,
       initial.es_conforme AS analisis_fisico_conforme,
-      (t.estado='consolidado' AND ef.es_conforme=true AND ef.id=t.evaluacion_id) AS trilla_lista,
+      (t.estado='consolidado' AND ef.es_conforme=true AND ef.id=t.evaluacion_id
+        AND (o.empaque_kg IS NULL OR o.empaque_kg=t.empaque_kg)) AS trilla_lista,
       COALESCE((SELECT SUM(ped.cantidad_unidades) FROM finanzas.pedidos_internacionales ped
         WHERE ped.preoferta_id=p.id AND ped.estado NOT IN ${cancelled}),0)::int AS sacos_reservados
       FROM cosechas.ofertas_publicadas o JOIN cosechas.preofertas p ON p.id=o.preoferta_id

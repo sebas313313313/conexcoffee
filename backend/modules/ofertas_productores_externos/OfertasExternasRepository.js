@@ -3,7 +3,7 @@ import { sequelize } from '../../config/database.js';
 
 const ofertas = 'cosechas.ofertas_productores_externos';
 const productores = 'personas.productores_externos';
-const ficha = 'o.id, o.variedad, o.proceso, o.cantidad_sacos, o.peso_total_kg, o.precio_kg_cop';
+const ficha = 'o.id, o.variedad, o.proceso, o.cantidad_sacos, o.peso_total_kg, o.precio_kg_cop, o.imagenes_almacenamiento';
 
 const select = (sql, bind = {}, transaction) => sequelize.query(sql, {
   bind, transaction, logging: false, type: QueryTypes.SELECT,
@@ -17,18 +17,19 @@ export default class OfertasExternasRepository {
   }
 
   async save({ id, productorId, hash, contacto, variedad, proceso, cantidad_sacos,
-    peso_total_kg, precio_kg_cop, condiciones_version }, tx) {
+    peso_total_kg, precio_kg_cop, condiciones_version, imagenes_almacenamiento }, tx) {
     await execute(`INSERT INTO ${productores}
       (id, correo_electronico, nombres, apellidos, telefono_movil, departamento, municipio)
       VALUES ($productorId, $correo_electronico, $nombres, $apellidos, $telefono_movil, $departamento, $municipio)
       ON CONFLICT (correo_electronico) DO NOTHING`, { ...contacto, productorId }, tx);
     await execute(`INSERT INTO ${ofertas}
       (id, productor_externo_id, variedad, origen_departamento, origen_municipio, proceso, cantidad_sacos, peso_total_kg, precio_kg_cop,
-       contacto_declarado, condiciones_version, confirmacion_hash)
+       contacto_declarado, condiciones_version, confirmacion_hash, imagenes_almacenamiento)
       SELECT $id, id, $variedad, $departamento, $municipio, $proceso, $cantidad_sacos, $peso_total_kg, $precio_kg_cop,
-       $contacto, $condiciones_version, $hash FROM ${productores} WHERE correo_electronico = $correo`, {
+       $contacto, $condiciones_version, $hash, CAST($imagenes AS jsonb) FROM ${productores} WHERE correo_electronico = $correo`, {
       id, variedad, proceso, cantidad_sacos, peso_total_kg, precio_kg_cop, condiciones_version, hash,
       contacto: JSON.stringify(contacto), correo: contacto.correo_electronico,
+      imagenes: JSON.stringify(imagenes_almacenamiento),
       departamento: contacto.departamento, municipio: contacto.municipio,
     }, tx);
   }
@@ -42,6 +43,26 @@ export default class OfertasExternasRepository {
   cuentaExistente(correo, tx) {
     return one(`SELECT id FROM acceso.usuarios_sistema WHERE lower(correo_electronico) = $correo LIMIT 1`,
       { correo }, tx);
+  }
+
+  pendingProducerByEmail(correo, tx) {
+    return one(`SELECT p.id,p.correo_electronico FROM ${productores} p
+      WHERE p.correo_electronico=$correo AND p.caficultor_id IS NULL
+        AND NOT EXISTS(SELECT 1 FROM acceso.usuarios_sistema u WHERE lower(u.correo_electronico)=p.correo_electronico)
+      FOR UPDATE OF p`, { correo }, tx);
+  }
+
+  renewConfirmation(productorId, hash, tx) {
+    // Solo recupera la solicitud pendiente más reciente. El vencimiento permite
+    // aplicar un minuto de espera sin guardar el token original ni otra fecha.
+    return one(`WITH pendiente AS (
+      SELECT id FROM ${ofertas} WHERE productor_externo_id=$productorId
+        AND publicada_en IS NULL AND vinculada_en IS NULL AND confirmacion_hash IS NOT NULL
+      ORDER BY condiciones_aceptadas_en DESC,id DESC LIMIT 1
+    ) UPDATE ${ofertas} o SET confirmacion_hash=$hash,confirmacion_vence_en=now()+interval '24 hours'
+      FROM pendiente WHERE o.id=pendiente.id
+        AND o.confirmacion_vence_en <= now()+interval '23 hours 59 minutes'
+      RETURNING o.id`, { productorId, hash }, tx);
   }
 
   async publish(hash, productorId, tx) {
@@ -67,17 +88,15 @@ export default class OfertasExternasRepository {
 
   list(empresaId, offset, tx) {
     return select(`SELECT ${ficha}, o.origen_departamento AS departamento, o.origen_municipio AS municipio, o.vence_en,
-      CASE WHEN o.vinculada_en IS NOT NULL AND o.empresa_id = $empresaId
-           THEN concat_ws(' ', p.nombres, p.apellidos) END AS productor_vinculado,
-      CASE WHEN o.vinculada_en IS NOT NULL THEN 'VINCULADA'
-           WHEN o.invitacion_vence_en > now() THEN 'INVITADA' ELSE 'DISPONIBLE' END AS estado
+      CASE WHEN o.invitacion_vence_en > now() THEN 'INVITADA' ELSE 'DISPONIBLE' END AS estado
       FROM ${ofertas} o JOIN ${productores} p ON p.id = o.productor_externo_id
-      WHERE (o.empresa_id = $empresaId AND (o.vinculada_en IS NOT NULL OR o.invitacion_vence_en > now()))
-         OR (p.caficultor_id IS NULL AND o.publicada_en IS NOT NULL AND o.vence_en > now()
-             AND NOT EXISTS (SELECT 1 FROM acceso.usuarios_sistema u
-                             WHERE lower(u.correo_electronico) = p.correo_electronico)
-             AND NOT EXISTS (SELECT 1 FROM ${ofertas} i WHERE i.productor_externo_id = p.id
-                             AND i.invitacion_vence_en > now()))
+      WHERE o.vinculada_en IS NULL AND p.caficultor_id IS NULL
+        AND o.publicada_en IS NOT NULL AND o.vence_en > now()
+        AND NOT EXISTS (SELECT 1 FROM acceso.usuarios_sistema u
+                        WHERE lower(u.correo_electronico) = p.correo_electronico)
+        AND ((o.empresa_id = $empresaId AND o.invitacion_vence_en > now())
+             OR NOT EXISTS (SELECT 1 FROM ${ofertas} i WHERE i.productor_externo_id = p.id
+                            AND i.invitacion_vence_en > now()))
       ORDER BY o.publicada_en DESC, o.id DESC LIMIT 21 OFFSET $offset`, { empresaId, offset }, tx);
   }
 

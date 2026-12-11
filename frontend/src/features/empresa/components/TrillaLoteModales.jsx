@@ -80,7 +80,7 @@ export function RecepcionTrillaModal({ lote, laboratorios, onClose, onGuardar })
 export function PreparacionTrillaModal({ lote, onClose, onGuardar }) {
   const [guardando,setGuardando] = useState(false);
   const [form, setForm] = useState(() => ({
-    malla: lote.malla ?? '', norma: lote.norma ?? '', empaqueKg: lote.preparacion?.empaqueKg ?? '',
+    malla: lote.malla ?? '', norma: lote.norma ?? '', empaqueKg: lote.empaque_publicado_kg ?? lote.preparacion?.empaqueKg ?? '',
     excelsoKg: lote.preparacion?.excelsoKg ?? '', pasillasKg: lote.preparacion?.pasillasKg ?? '',
     observaciones: lote.preparacion?.observaciones ?? '',
   }));
@@ -112,12 +112,13 @@ export function PreparacionTrillaModal({ lote, onClose, onGuardar }) {
       </div>
       <section className="space-y-3">
         <h3 className="font-semibold text-surface-900">Condiciones de preparación</h3>
+        {lote.instrucciones_empaque && <p className="text-sm text-surface-600 whitespace-pre-line">Instrucciones publicadas: {lote.instrucciones_empaque}</p>}
         <div className="grid gap-4 sm:grid-cols-2">
           <Input label="Malla de trilla" type="number" min="1" max="100" step="1" required value={form.malla} onChange={(event) => cambiar('malla', event.target.value)} />
           <Input label="Norma aplicable" maxLength={120} required value={form.norma} onChange={(event) => cambiar('norma', event.target.value)} placeholder="Norma acordada para el lote" />
         </div>
         <div><label htmlFor="empaque-trilla" className="mb-1.5 block text-sm font-medium text-surface-700">Empaque *</label>
-          <select id="empaque-trilla" required className={selectClass} value={form.empaqueKg} onChange={(event) => cambiar('empaqueKg', event.target.value)}>
+          <select id="empaque-trilla" required disabled={Boolean(lote.empaque_publicado_kg)} className={selectClass} value={form.empaqueKg} onChange={(event) => cambiar('empaqueKg', event.target.value)}>
             <option value="">Selecciona el empaque</option>
             {empaquesOferta.map((kg) => <option key={kg} value={kg}>Saco de {kg} kg</option>)}
           </select>

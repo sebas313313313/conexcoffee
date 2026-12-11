@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ModalBase } from '@/components/modals';
 import { useEmpresa } from '@/hooks/useEmpresa';
 import { getErrorMessage } from '@/lib/axios';
+import SensorialCafeResumen from './SensorialCafeResumen';
 
 const show = value => value == null || value === '' ? 'Sin registrar' : Array.isArray(value) ? value.join(', ') || 'Ninguno' : String(value);
 const date = value => value && Number.isFinite(Date.parse(value))
@@ -45,6 +46,14 @@ export function InformeLaboratorioPanel({ preofertaId, onLoaded }) {
   if (!result) return <p role="status" className="text-sm text-surface-500">Cargando resultados de laboratorio…</p>;
   const physical = result.analisis_fisico;
   return <div className="space-y-5">
+    {result.precio_kg_usd != null && <section className="space-y-3 rounded-xl border border-surface-200 p-4">
+      <h3 className="font-semibold text-surface-900">Condiciones comerciales publicadas</h3>
+      <Values entries={[
+        ['Precio por kilo (COP)',result.precio_kg_cop],['Precio por kilo (USD)',result.precio_kg_usd],
+        ['TRM aplicada (COP/USD)',result.trm_cop],['Fecha TRM',result.fecha_trm],
+        ['Empaque (kg por saco)',result.empaque_publicado_kg],['Instrucciones de empaque',result.instrucciones_empaque],
+      ]} />
+    </section>}
     <section className="space-y-3 rounded-xl border border-surface-200 p-4">
       <h3 className="font-semibold text-surface-900">Análisis físico · {result.laboratorio_asignado || 'Laboratorio sin registrar'}</h3>
       {physical ? <>
@@ -58,8 +67,11 @@ export function InformeLaboratorioPanel({ preofertaId, onLoaded }) {
     </section>
     <section className="space-y-3">
       <h3 className="font-semibold text-surface-900">Catación · {result.catadores_completados}/{result.catadores_total} resultados</h3>
-      <p className="text-sm">Promedio SCA {result.catadores_completados < result.catadores_total ? 'parcial' : 'final'}: <strong>{result.resultado_catacion == null ? 'Pendiente' : Number(result.resultado_catacion).toFixed(2)}</strong></p>
       {!result.catadores.length && <p className="text-sm text-surface-500">No hay catadores asignados.</p>}
+      {result.catadores.length>0 && <SensorialCafeResumen catadores={result.catadores} promedio={result.resultado_catacion} completados={result.catadores_completados} total={result.catadores_total} />}
+      {result.catadores.length>0 && <details className="rounded-xl border border-surface-200 p-4">
+        <summary className="cursor-pointer text-sm font-semibold text-brand-terracota">Ver hojas originales y observaciones de los catadores</summary>
+        <div className="mt-4 space-y-3">
       {result.catadores.map(catador => <article key={catador.catador_id} className="space-y-3 rounded-xl border border-surface-200 p-4">
         <h4 className="font-semibold text-surface-900">{catador.nombre || 'Catador sin nombre'}</h4>
         {catador.puntaje_sca == null ? <p className="text-sm text-surface-500">Resultado pendiente.</p> : <>
@@ -73,6 +85,8 @@ export function InformeLaboratorioPanel({ preofertaId, onLoaded }) {
           {!catador.detalle_evaluacion?.grupos?.length && <p className="text-xs text-surface-500">Esta hoja no tiene detalle por grupos guardado.</p>}
         </>}
       </article>)}
+        </div>
+      </details>}
     </section>
   </div>;
 }

@@ -224,9 +224,9 @@ export function createEmpresaActions(state, setters, refetch) {
     } catch (err) { toast.error(getErrorMessage(err)); throw err; }
   };
 
-  const decidirCompra = async (id, decision, motivo, precio_kg_usd) => {
+  const decidirCompra = async (id, decision, motivo, configuracion) => {
     try {
-      await axiosClient.post(`/preofertas/${id}/decision`, { decision, motivo, precio_kg_usd }, { strictResponse: true });
+      await axiosClient.post(`/preofertas/${id}/decision`, { ...configuracion, decision, motivo }, { strictResponse: true });
       await refetch?.();
       toast.success(decision === 'PUBLICAR' ? 'Oferta publicada para los compradores' : 'Preoferta no aprobada para publicación');
     } catch (err) { toast.error(getErrorMessage(err)); throw err; }

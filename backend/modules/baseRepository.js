@@ -3,6 +3,8 @@
  * Capa de persistencia base que abstrae las operaciones CRUD con Sequelize,
  * soporte de paginación uniforme, ordenamiento y manejo de claves primarias UUID/Serial.
  */
+import imageStorage from '../services/ImageStorageService.js';
+
 class BaseRepository {
   /**
    * @param {import('sequelize').ModelStatic<any>} model
@@ -15,7 +17,9 @@ class BaseRepository {
    * Crear un nuevo registro
    */
   async create(data, options = {}) {
-    return await this.model.create(data, options);
+    const prepared = await imageStorage.prepare(data, this.model.rawAttributes);
+    try { return await this.model.create(prepared.data, options); }
+    catch (error) { await imageStorage.cleanup(prepared.files); throw error; }
   }
 
   /**
@@ -83,13 +87,15 @@ class BaseRepository {
    */
   async update(id, data, options = {}) {
     const pk = this.model.primaryKeyAttributes?.[0] || 'id';
-    const [affected] = await this.model.update(data, {
+    const prepared = await imageStorage.prepare(data, this.model.rawAttributes);
+    let affected;
+    try { [affected] = await this.model.update(prepared.data, {
       where: { [pk]: id },
       ...options
-    });
+    }); } catch (error) { await imageStorage.cleanup(prepared.files); throw error; }
 
-    if (!affected) return null;
-    return await this.findById(id);
+    if (!affected) { await imageStorage.cleanup(prepared.files); return null; }
+    return await this.findById(id, options);
   }
 
   /**

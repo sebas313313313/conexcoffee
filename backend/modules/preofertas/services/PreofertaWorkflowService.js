@@ -11,6 +11,8 @@ import HojaCatacionCva from '../../hojas_catacion_cva/HojaCatacionCva.js';
 import { physicalDetails } from '../../evaluaciones_fisicas/physicalDetails.js';
 import { validateGroupedDetail } from '../../hojas_catacion_cva/groupedDetail.js';
 import { assertHojaEditable } from '../../hojas_catacion_cva/finalization.js';
+import trmService from '../../../services/TrmService.js';
+import { validateCommercialInput, commercialConfiguration, commercialWeight } from './commercialConfiguration.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const invalid = (message) => new DomainError(ERROR_CATALOG.VALIDATION_ERROR.code, message, null, 422);
@@ -39,12 +41,18 @@ export function describeFlow(row) {
 }
 
 export default class PreofertaWorkflowService {
+  constructor(trm = trmService) { this.trm = trm; }
   async snapshots(ids, transaction) {
     if (!ids.length) return [];
     const [rows] = await sequelize.query(`
       SELECT p.id, p.estado, p.asistente_tecnico_id, p.laboratorio_asignado_id,
         l.nombre_laboratorio AS laboratorio_asignado, ef.id AS evaluacion_fisica_id,
         ef.es_conforme AS analisis_fisico_conforme, s.id AS sesion_catacion_id, o.precio_kg_usd,
+        o.precio_kg_cop,o.trm_cop,o.fecha_trm,o.empaque_kg AS empaque_publicado_kg,o.instrucciones_empaque,
+        p.cantidad_kg AS peso_pergamino_kg, ef.factor_rendimiento,
+        t.estado AS estado_trilla, t.excelso_kg AS excelso_trilla_kg,
+        t.malla AS malla_trilla,
+        CASE WHEN t.estado='consolidado' THEN t.empaque_kg END AS empaque_trilla,
         COUNT(DISTINCT a.catador_id)::int AS catadores_total,
         COALESCE(ARRAY_AGG(DISTINCT a.catador_id) FILTER (WHERE a.catador_id IS NOT NULL), ARRAY[]::uuid[]) AS catador_ids,
         COUNT(DISTINCT a.catador_id) FILTER (WHERE h.puntuacion_catador_individual IS NOT NULL)::int AS catadores_completados,
@@ -53,6 +61,7 @@ export default class PreofertaWorkflowService {
       FROM cosechas.preofertas p
       LEFT JOIN personas.laboratorios l ON l.id = p.laboratorio_asignado_id
       LEFT JOIN cosechas.ofertas_publicadas o ON o.preoferta_id=p.id
+      LEFT JOIN cosechas.trillas t ON t.preoferta_id=p.id
       LEFT JOIN LATERAL (
         SELECT e.* FROM calidad.evaluaciones_fisicas e WHERE e.preoferta_id = p.id
           AND e.etapa = 'FASE_1_FINCA_MUESTRA'
@@ -66,9 +75,9 @@ export default class PreofertaWorkflowService {
       LEFT JOIN calidad.asignaciones_sesiones_catacion a ON a.sesion_id = s.id
       LEFT JOIN calidad.hojas_catacion_cva h ON h.sesion_id = s.id AND h.catador_id = a.catador_id
       WHERE p.id IN (:ids)
-      GROUP BY p.id, l.nombre_laboratorio, ef.id, ef.es_conforme, s.id, o.precio_kg_usd`,
+      GROUP BY p.id, l.nombre_laboratorio, ef.id, ef.es_conforme, ef.factor_rendimiento, s.id, o.preoferta_id,t.id`,
     { replacements: { ids }, transaction });
-    return rows.map(describeFlow);
+    return rows.map(row => describeFlow({ ...row, ...commercialWeight(row) }));
   }
 
   async empresaDe(actor, transaction) {
@@ -223,17 +232,25 @@ export default class PreofertaWorkflowService {
 
   async decidir(id, input, actor) {
     if (!['PUBLICAR', 'NO_PUBLICAR'].includes(input?.decision)) throw invalid('Selecciona publicar como oferta o no publicar');
-    const price = Number(input.precio_kg_usd);
-    if (input.decision === 'PUBLICAR' && (!Number.isFinite(price) || price <= 0 || price > 9999.99 || Math.round(price * 100) / 100 !== price)) {
-      throw invalid('Indica el precio por kilo en USD con máximo dos decimales');
-    }
+    if(input.decision==='PUBLICAR')validateCommercialInput(input);
     return sequelize.transaction(async (transaction) => {
       const { pre } = await this.deEmpresa(id, actor, transaction);
       const [flow] = await this.snapshots([id], transaction);
       if (!flow.puede_decidir) throw invalid('Espera los resultados de todos los catadores antes de publicar la oferta');
-      if (input.decision === 'PUBLICAR') await sequelize.query(`INSERT INTO cosechas.ofertas_publicadas(preoferta_id,precio_kg_usd)
-        VALUES(:id,:price) ON CONFLICT(preoferta_id) DO UPDATE SET precio_kg_usd=EXCLUDED.precio_kg_usd,fecha_publicacion=now()`,
-      { replacements: { id, price }, transaction });
+      if (input.decision === 'PUBLICAR') {
+        const trm = await this.trm.current();
+        if ((input.trm_cop != null && Number(input.trm_cop)!==trm.tasa) || (input.fecha_trm && input.fecha_trm!==trm.fecha)) throw invalid('La TRM cambió. Cierra y abre de nuevo el modal para revisar el precio actualizado');
+        if (!(Number(flow.cantidad_kg_configurada) > 0)) throw invalid('El laboratorio debe registrar un factor de rendimiento válido (kg de pergamino por 70 kg de excelso) para estimar la oferta, o debe existir una trilla consolidada con peso real');
+        const config = commercialConfiguration(input, trm, flow.cantidad_kg_configurada);
+        const [trillas] = await sequelize.query("SELECT empaque_kg FROM cosechas.trillas WHERE preoferta_id=:id AND estado='consolidado'",{replacements:{id},transaction});
+        if(trillas[0] && Number(trillas[0].empaque_kg)!==config.empaque_kg)throw invalid('El empaque de publicación debe coincidir con el empaque confirmado en trilla');
+        await sequelize.query(`INSERT INTO cosechas.ofertas_publicadas(preoferta_id,precio_kg_usd,precio_kg_cop,trm_cop,fecha_trm,empaque_kg,instrucciones_empaque,cantidad_kg_configurada)
+          VALUES(:id,:precio_kg_usd,:precio_kg_cop,:trm_cop,:fecha_trm,:empaque_kg,:instrucciones_empaque,:cantidad_kg_configurada)
+          ON CONFLICT(preoferta_id) DO UPDATE SET precio_kg_usd=EXCLUDED.precio_kg_usd,precio_kg_cop=EXCLUDED.precio_kg_cop,
+            trm_cop=EXCLUDED.trm_cop,fecha_trm=EXCLUDED.fecha_trm,empaque_kg=EXCLUDED.empaque_kg,
+            instrucciones_empaque=EXCLUDED.instrucciones_empaque,cantidad_kg_configurada=EXCLUDED.cantidad_kg_configurada,fecha_publicacion=now()`,
+        { replacements: { id, ...config }, transaction });
+      }
       return pre.update({ estado: input.decision === 'PUBLICAR' ? 'OFERTA_PUBLICADA' : 'RECHAZADA_CALIDAD',
         motivo_decision: String(input.motivo || '').trim() || null, fecha_decision: new Date() }, { transaction });
     });

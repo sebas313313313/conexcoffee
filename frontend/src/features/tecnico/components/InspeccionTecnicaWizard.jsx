@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { axiosClient, getErrorMessage } from '@/lib/axios';
+import { imageFileDataUrl } from '@/lib/imageFile';
 
 const EMPAQUES_HERMETICOS = [
   { id: 'GrainPro', label: 'Bolsa Hermética GrainPro' },
@@ -223,14 +224,13 @@ export default function InspeccionTecnicaWizard({
 
     setLoading(true);
     try {
-      const fotosUrls = Object.entries(fotos)
+      const fotosUrls = await Promise.all(Object.entries(fotos)
         .filter(([, file]) => Boolean(file))
-        .map(([tipo, file]) => ({
+        .map(async ([tipo, file]) => ({
           tipo,
           nombre: file.name,
-          azure_container: 'inspecciones-evidencias',
-          url: `https://azureblob.conexcoffee.com/inspecciones/${Date.now()}_${tipo}.jpg`,
-        }));
+          url: await imageFileDataUrl(file),
+        })));
 
       const payload = {
         preoferta_id: preofertaActivaId,
