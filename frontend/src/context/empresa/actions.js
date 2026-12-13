@@ -4,6 +4,7 @@ import { mapCaficultor, mapPreoferta, mapTecnico, mapLaboratorio, mapBroker, map
 import { crearDetalleSensorial, vincularFichaMuestra } from '../muestras/detalle.js';
 
 export function createEmpresaActions(state, setters, refetch) {
+  const consultarDetallePreoferta=async(id,signal)=>(await axiosClient.get(`/preofertas/${id}/detalle-empresa`,{signal,strictResponse:true})).data;
   const consultarResultadosLaboratorio = async (id) => {
     const { data } = await axiosClient.get(`/preofertas/${id}/resultados-laboratorio`, { strictResponse: true });
     return data;
@@ -291,5 +292,5 @@ export function createEmpresaActions(state, setters, refetch) {
     }
   };
 
-  return { consultarResultadosLaboratorio, asignarOfertasContenedor,retirarOfertaContenedor,cambiarEstadoContenedor,eliminarContenedor,asignarLaboratorio, decidirCompra, asignarTecnico, createBroker, updateBroker, createCaficultor, updateCaficultor, createContenedor, updateContenedor, createLaboratorio, updateLaboratorio, createMuestra, updateMuestra, createPreoferta, updatePreoferta, createOferta, updateOferta, updateOfertaLibre, createTecnico, updateTecnico };
+  return { consultarDetallePreoferta, consultarResultadosLaboratorio, asignarOfertasContenedor,retirarOfertaContenedor,cambiarEstadoContenedor,eliminarContenedor,asignarLaboratorio, decidirCompra, asignarTecnico, createBroker, updateBroker, createCaficultor, updateCaficultor, createContenedor, updateContenedor, createLaboratorio, updateLaboratorio, createMuestra, updateMuestra, createPreoferta, updatePreoferta, createOferta, updateOferta, updateOfertaLibre, createTecnico, updateTecnico };
 }

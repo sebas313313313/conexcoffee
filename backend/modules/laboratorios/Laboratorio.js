@@ -1,3 +1,5 @@
+import { pickInput } from '../../middleware/requestInput.js';
+import { resourceFields } from '../../middleware/requestContracts.js';
 import { DataTypes, Model } from 'sequelize';
 import { sequelize } from '../../config/database.js';
 import BaseRepository from '../baseRepository.js';
@@ -69,7 +71,7 @@ class LaboratorioService extends BaseService {
       certificaciones = { iso: certificaciones, descripcion: certificaciones };
     }
 
-    const payload = { ...data };
+    const payload = pickInput(data, resourceFields['laboratorios']);
     if (nombre_laboratorio) payload.nombre_laboratorio = nombre_laboratorio;
     if (nit) payload.nit = String(nit);
     if (telefono_contacto) payload.telefono_contacto = String(telefono_contacto);

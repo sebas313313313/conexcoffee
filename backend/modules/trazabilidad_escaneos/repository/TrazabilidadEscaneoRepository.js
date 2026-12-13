@@ -13,21 +13,22 @@ class TrazabilidadEscaneoRepository extends BaseRepository {
 
   async consultarFichaPublica(token) {
     const [rows] = await sequelize.query(
-      `SELECT q.codigo_suncho_precinto AS serial, s.numero_saco_consecutivo,
-              s.peso_neto_kg, s.estado_saco, p.codigo_preoferta,
+      `SELECT q.codigo_suncho_precinto AS serial,q.tipo_precinto,q.muestra_destino,s.numero_saco_consecutivo,
+              COALESCE(s.peso_neto_kg,CASE WHEN q.muestra_destino='LABORATORIO' THEN 1 WHEN q.muestra_destino='COMERCIAL' THEN 5 END) AS peso_neto_kg,
+              COALESCE(s.estado_saco::text,q.estado::text) AS estado_saco,p.codigo_preoferta,
               p.proceso, p.secado, p.precio_esperado_cop,
               v.nombre AS variedad, v.especie,
               f.nombre_finca, f.departamento, f.municipio, f.vereda, f.altitud_msnm,
               concat_ws(' ', c.nombres, c.apellidos) AS productor_nombre,
               u.correo_electronico AS productor_correo
        FROM logistica.inventario_precintos_qr q
-       JOIN logistica.sacos_cafe s ON s.precinto_id = q.id
-       JOIN cosechas.preofertas p ON p.id = s.preoferta_id
+       LEFT JOIN logistica.sacos_cafe s ON s.precinto_id = q.id
+       JOIN cosechas.preofertas p ON p.id = COALESCE(s.preoferta_id,q.muestra_preoferta_id)
        JOIN agronomia.fincas f ON f.id = p.finca_id
        JOIN personas.caficultores c ON c.id = p.caficultor_id
        JOIN acceso.usuarios_sistema u ON u.id = c.usuario_id
        JOIN agronomia.variedades_cafe v ON v.id = p.variedad_id
-       WHERE q.token_qr_externo = :token AND q.estado = 'VINCULADO_A_SACO'
+       WHERE q.token_qr_externo = :token AND q.estado IN ('VINCULADO_A_SACO','VINCULADO_A_MUESTRA')
        LIMIT 1`,
       { replacements: { token } }
     );

@@ -20,7 +20,7 @@ export function selectCaficultorData({ rawCaficultores, rawFincas, rawVariedades
       estado: mapped.estadoCaficultor,
     };
   });
-  const mappedOfertas = mappedPreofertas.map((p) => ({
+  const mappedOfertas = mappedPreofertas.filter(p => ['OFERTA_PUBLICADA','CONTRATADA'].includes(p.rawEstado)).map((p) => ({
     ...p,
     estado: p.estadoOferta,
   }));

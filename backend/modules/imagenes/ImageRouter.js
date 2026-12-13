@@ -4,6 +4,7 @@ import checkAuth from '../../middleware/checkAuth.js';
 import storage, { imageDirectory, MAX_IMAGE_BYTES } from '../../services/ImageStorageService.js';
 import { DomainError } from '../../utils/DomainError.js';
 import { ERROR_CATALOG } from '../../utils/errorCatalog.js';
+import { assertSafeInput, pickInput } from '../../middleware/requestInput.js';
 
 export function createImageRouter(auth = checkAuth, service = storage) {
   const router = Router();
@@ -13,7 +14,10 @@ export function createImageRouter(auth = checkAuth, service = storage) {
       if (error) return next(new DomainError(ERROR_CATALOG.VALIDATION_ERROR.code,
         error.code === 'LIMIT_FILE_SIZE' ? 'La imagen supera el máximo de 5 MB' : 'Envía una sola imagen en el campo imagen', null, error.code === 'LIMIT_FILE_SIZE' ? 413 : 422));
       try {
-        const file = await service.save(req.file?.buffer ?? req.body?.imagen, req.body?.tipo || 'general');
+        // Multer analiza multipart después del middleware global de JSON.
+        assertSafeInput(req.body);
+        const { imagen, tipo } = pickInput(req.body || {}, ['imagen', 'tipo']);
+        const file = await service.save(req.file?.buffer ?? imagen, tipo || 'general');
         const { filepath, ...data } = file;
         res.status(201).json({ status: 'success', data, meta: null, error: null });
       } catch (failure) { next(failure); }

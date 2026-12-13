@@ -30,11 +30,11 @@ class TrazabilidadEscaneoService extends BaseService {
     const rol = usuario.rol_principal;
     if (!['ASISTENTE_TECNICO', 'LABORATORIO'].includes(rol)) throw notFound();
     const [rows] = await sequelize.query(
-      `SELECT q.id, q.empresa_id, q.asistente_tecnico_id, q.estado,
-              s.preoferta_id, s.peso_neto_kg, s.estado_saco, p.codigo_preoferta
+      `SELECT q.id, q.empresa_id, q.asistente_tecnico_id, q.estado,q.tipo_precinto,q.muestra_destino,
+              COALESCE(s.preoferta_id,q.muestra_preoferta_id) AS preoferta_id, s.peso_neto_kg, s.estado_saco, p.codigo_preoferta
        FROM logistica.inventario_precintos_qr q
        LEFT JOIN logistica.sacos_cafe s ON s.precinto_id = q.id
-       LEFT JOIN cosechas.preofertas p ON p.id = s.preoferta_id
+       LEFT JOIN cosechas.preofertas p ON p.id = COALESCE(s.preoferta_id,q.muestra_preoferta_id)
        WHERE q.token_qr_externo = :token LIMIT 1`,
       { replacements: { token } }
     );
@@ -48,6 +48,7 @@ class TrazabilidadEscaneoService extends BaseService {
     if (!perfiles.length) throw notFound();
     if (rol === 'ASISTENTE_TECNICO' && precinto.asistente_tecnico_id !== perfiles[0].id) throw notFound();
     if (rol === 'LABORATORIO' && !precinto.preoferta_id) throw notFound();
+    if (rol === 'LABORATORIO' && precinto.tipo_precinto === 'MUESTRA' && precinto.muestra_destino !== 'LABORATORIO') throw notFound();
     let analisis = null;
     if (rol === 'LABORATORIO') {
       const [evaluaciones] = await sequelize.query(
@@ -61,6 +62,8 @@ class TrazabilidadEscaneoService extends BaseService {
     }
     return {
       estado: precinto.estado,
+      tipo_precinto: precinto.tipo_precinto,
+      muestra_destino: precinto.muestra_destino,
       preoferta_id: precinto.preoferta_id,
       codigo_preoferta: precinto.codigo_preoferta,
       peso_neto_kg: precinto.peso_neto_kg,

@@ -1,3 +1,5 @@
+import { pickInput } from '../../middleware/requestInput.js';
+import { resourceFields } from '../../middleware/requestContracts.js';
 import { DataTypes, Model } from 'sequelize';
 import { sequelize } from '../../config/database.js';
 import BaseRepository from '../baseRepository.js';
@@ -56,7 +58,7 @@ class EmpresaExportadoraService extends BaseService {
       [data.municipio, data.departamento].filter(Boolean).join(', ') ||
       undefined;
 
-    const payload = { ...data };
+    const payload = pickInput(data, resourceFields['empresas-exportadoras']);
     if (nombre_comercial) payload.nombre_comercial = nombre_comercial;
     if (razon_social) payload.razon_social = razon_social;
     if (nit) payload.nit = String(nit);

@@ -9,6 +9,11 @@ import FichaPublica from '../components/FichaPublica';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function AccionTecnico({ token, flujo }) {
+  if (flujo.tipo_precinto === 'MUESTRA') return <div className="space-y-3 rounded-2xl border border-brand-terracota bg-brand-tint p-5">
+    <h2 className="font-bold text-surface-900">Precinto de muestra</h2>
+    <p className="text-sm text-surface-600">{flujo.estado === 'VINCULADO_A_MUESTRA' ? `Muestra ${flujo.muestra_destino?.toLowerCase()} vinculada a ${flujo.codigo_preoferta}.` : 'Vincula este precinto a la muestra de laboratorio o comercial desde la inspección en finca.'}</p>
+    <Link to={`/tecnico/precintos?token=${encodeURIComponent(token)}`} className="inline-flex items-center gap-2 font-semibold text-brand-terracota">Ir a muestras y sacos<ArrowRight className="h-4 w-4" /></Link>
+  </div>;
   const pendiente = flujo.estado === 'EN_CUSTODIA_TECNICO';
   const puedeCorregir = flujo.estado === 'VINCULADO_A_SACO' && flujo.estado_saco === 'SELLADO_EN_FINCA';
   return (

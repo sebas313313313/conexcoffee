@@ -77,6 +77,7 @@ Finca.init(
       type: DataTypes.TEXT,
       allowNull: true
     },
+    imagenes: { type:DataTypes.JSONB, allowNull:false, defaultValue:[] },
     fecha_creacion: {
       type: DataTypes.DATE,
       defaultValue: DataTypes.NOW

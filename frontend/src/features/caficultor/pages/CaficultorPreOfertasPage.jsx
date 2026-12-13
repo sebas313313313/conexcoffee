@@ -45,7 +45,7 @@ export default function CaficultorPreOfertasPage() {
   });
 
   const handleGuardarNuevaPreOferta = (nueva) => {
-    crearPreoferta.mutate(nueva);
+    return crearPreoferta.mutateAsync(nueva);
   };
 
   const handleGuardarEdicionPreOferta = (preofertaActualizada) => {

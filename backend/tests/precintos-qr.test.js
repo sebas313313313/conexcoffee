@@ -65,14 +65,16 @@ test('no entrega precintos a técnicos de otra empresa', async () => {
 
 test('un técnico no vincula un precinto sin custodia', async () => {
   const originalTx = sequelize.transaction;
+  const originalPreoferta = Preoferta.findOne;
   sequelize.transaction = async (fn) => fn({ LOCK: { UPDATE: 'UPDATE' } });
+  Preoferta.findOne = async () => ({ id: tecnicoId });
   try {
     const service = new InventarioPrecintoQrService({ model: { findOne: async () => null } });
     service.tecnicoDe = async () => ({ id: tecnicoId, empresa_id: empresaId });
     await assert.rejects(service.vincularSaco({ rol_principal: 'ASISTENTE_TECNICO' }, {
       token_qr_externo: empresaId, preoferta_id: tecnicoId, peso_neto_kg: 70,
     }), (error) => error.statusCode === 422);
-  } finally { sequelize.transaction = originalTx; }
+  } finally { sequelize.transaction = originalTx; Preoferta.findOne = originalPreoferta; }
 });
 
 

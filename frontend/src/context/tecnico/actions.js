@@ -3,6 +3,7 @@ import { axiosClient, getErrorMessage } from '../../lib/axios';
 import { mapInspeccion } from '../mappers';
 
 export function createTecnicoActions(state, setters) {
+  const registrarInspeccion=async payload=>(await axiosClient.post('/inspecciones-campo',payload,{strictResponse:true})).data;
   const { preofertas, caficultores, fincas, lotes, tecnicos } = state;
   const { setVisitas } = setters;
 
@@ -34,5 +35,5 @@ export function createTecnicoActions(state, setters) {
     }
   };
 
-  return { createVisita };
+  return { createVisita,registrarInspeccion };
 }

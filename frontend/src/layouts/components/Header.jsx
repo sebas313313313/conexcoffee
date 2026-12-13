@@ -17,7 +17,7 @@ import NotificacionesEmpresa from '@/features/empresa/components/NotificacionesE
 // ============================================
 
 export default function Header() {
-  const { user, role, logout, getPushSubscription, enablePush, disablePush } = useAuth();
+  const { user, role, logout, getPushSubscription, enablePush, disablePush, testPush } = useAuth();
   const [pushEnabled, setPushEnabled] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
   const pushSupported = typeof window !== 'undefined' && window.isSecureContext &&
@@ -30,7 +30,15 @@ export default function Header() {
       if (active) setPushEnabled(Boolean(subscription));
     }).catch(() => {});
     return () => { active = false; };
-  }, [getPushSubscription, pushSupported]);
+  }, [getPushSubscription, pushSupported, user?.id]);
+
+  const probarPush=async()=>{
+    if(pushBusy)return;
+    setPushBusy(true);
+    try {await testPush();toast.success('Prueba programada. El aviso llegará en unos segundos.');}
+    catch(error){toast.error(getErrorMessage(error));}
+    finally{setPushBusy(false);}
+  };
 
   const togglePush = async () => {
     if (pushBusy) return;
@@ -148,6 +156,9 @@ export default function Header() {
             <Bell className="h-5 w-5" />
             {pushEnabled && <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-brand-terracota rounded-full" />}
           </button>}
+
+          {/* Profile */}
+          {pushEnabled && <button type="button" onClick={probarPush} disabled={pushBusy} className="rounded-lg border border-surface-200 px-2 py-1.5 text-xs font-semibold text-brand-terracota disabled:opacity-50">Probar aviso</button>}
 
           {/* Profile */}
           <button

@@ -8,7 +8,7 @@ export function createCaficultorActions(state, setters) {
 
   const createFinca = async (payload) => {
     try {
-      const { data } = await axiosClient.post('/fincas', payload);
+      const { data } = await axiosClient.post('/fincas', payload, { strictResponse:true });
       const mapped = mapFinca({ ...payload, ...data }, { caficultores, lotes });
       setFincas((prev) => [mapped, ...prev]);
       toast.success('Finca registrada correctamente');
@@ -60,10 +60,9 @@ export function createCaficultorActions(state, setters) {
 
   const createPreoferta = async (payload) => {
     try {
-      const { data } = await axiosClient.post('/preofertas', payload);
+      const { data } = await axiosClient.post('/preofertas', payload, { strictResponse:true });
       const mapped = mapPreoferta({ ...payload, ...data }, { caficultores, fincas, lotes, variedades });
       setPreofertas((prev) => [{ ...mapped, estado: mapped.estadoCaficultor }, ...prev]);
-      setOfertas((prev) => [{ ...mapped, estado: mapped.estadoOferta }, ...prev]);
       toast.success('Preoferta creada correctamente');
       return mapped;
     } catch (err) {
@@ -74,17 +73,24 @@ export function createCaficultorActions(state, setters) {
 
   const updatePreoferta = async (id, payload) => {
     try {
-      const { data } = await axiosClient.put(`/preofertas/${id}`, payload);
+      const editable = {...payload};
+      delete editable.estado;
+      delete editable.rawEstado;
+      const { data } = await axiosClient.put(`/preofertas/${id}`, editable, { strictResponse:true });
+      const mapped = mapPreoferta(data, { caficultores, fincas, lotes, variedades });
       setPreofertas((prev) =>
         prev.map((p) =>
           p.id === id
             ? {
-                ...mapPreoferta({ ...p, ...payload, ...data }, { caficultores, fincas, lotes, variedades }),
-                ...payload,
+                ...mapped,
+                estado: mapped.estadoCaficultor,
               }
             : p
         )
       );
+      setOfertas(prev => ['OFERTA_PUBLICADA','CONTRATADA'].includes(mapped.rawEstado)
+        ? [{...mapped,estado:mapped.estadoOferta},...prev.filter(item=>item.id!==id)]
+        : prev.filter(item=>item.id!==id));
       toast.success('Preoferta actualizada correctamente');
     } catch (err) {
       toast.error(getErrorMessage(err));

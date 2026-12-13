@@ -3,6 +3,7 @@ import { ModalBase } from '@/components/modals';
 import { useEmpresa } from '@/hooks/useEmpresa';
 import { getErrorMessage } from '@/lib/axios';
 import SensorialCafeResumen from './SensorialCafeResumen';
+import InspeccionCampoResumen from './InspeccionCampoResumen';
 
 const show = value => value == null || value === '' ? 'Sin registrar' : Array.isArray(value) ? value.join(', ') || 'Ninguno' : String(value);
 const date = value => value && Number.isFinite(Date.parse(value))
@@ -46,6 +47,7 @@ export function InformeLaboratorioPanel({ preofertaId, onLoaded }) {
   if (!result) return <p role="status" className="text-sm text-surface-500">Cargando resultados de laboratorio…</p>;
   const physical = result.analisis_fisico;
   return <div className="space-y-5">
+    <InspeccionCampoResumen inspeccion={result.inspeccion} />
     {result.precio_kg_usd != null && <section className="space-y-3 rounded-xl border border-surface-200 p-4">
       <h3 className="font-semibold text-surface-900">Condiciones comerciales publicadas</h3>
       <Values entries={[

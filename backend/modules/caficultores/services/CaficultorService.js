@@ -1,3 +1,5 @@
+import { pickInput } from '../../../middleware/requestInput.js';
+import { resourceFields } from '../../../middleware/requestContracts.js';
 import BaseService from '../../baseService.js';
 import { DomainError } from '../../../utils/DomainError.js';
 import { ERROR_CATALOG } from '../../../utils/errorCatalog.js';
@@ -38,7 +40,7 @@ class CaficultorService extends BaseService {
     const observaciones_verificacion =
       data.observaciones_verificacion ?? undefined;
 
-    const normalized = { ...data };
+    const normalized = pickInput(data, resourceFields['caficultores']);
     if (Object.hasOwn(data, 'empresa_exportadora_id')) {
       normalized.empresa_exportadora_id = data.empresa_exportadora_id === ''
         ? null : data.empresa_exportadora_id;

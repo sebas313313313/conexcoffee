@@ -1,3 +1,5 @@
+import { pickInput } from '../../middleware/requestInput.js';
+import { resourceFields } from '../../middleware/requestContracts.js';
 import { DataTypes, Model } from 'sequelize';
 import { sequelize } from '../../config/database.js';
 import BaseRepository from '../baseRepository.js';
@@ -71,7 +73,7 @@ export class BrokerService extends BaseService {
     const direccion_bodega = data.direccion_bodega || data.direccion || (isCreate ? 'Bodega Principal' : undefined);
     const telefono_contacto = data.telefono_contacto || data.telefono || undefined;
 
-    const payload = { ...data };
+    const payload = pickInput(data, resourceFields['brokers']);
     if (nombre_empresa) payload.nombre_empresa = nombre_empresa;
     if (identificacion_fiscal_pais) payload.identificacion_fiscal_pais = String(identificacion_fiscal_pais);
     if (pais_operacion) payload.pais_operacion = pais_operacion;

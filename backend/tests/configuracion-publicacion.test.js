@@ -66,6 +66,7 @@ test('publicar persiste la configuración y cambia de estado en la misma transac
   t.mock.method(sequelize,'query',async(sql,options)=>{
     assert.equal(options.transaction,transaction);
     if(sql.startsWith('SELECT empaque_kg'))return [[]];
+    if(sql.startsWith('WITH contexto'))return [[]];
     assert.match(sql,/INSERT INTO cosechas.ofertas_publicadas/);stored=options.replacements;return [[]];
   });
   const service=new Workflow({current:async()=>trm});

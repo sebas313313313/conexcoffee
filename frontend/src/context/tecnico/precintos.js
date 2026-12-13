@@ -2,6 +2,11 @@ import { axiosClient, getErrorMessage } from '../../lib/axios';
 import toast from 'react-hot-toast';
 
 export function createTecnicoPrecintosActions({ setPrecintos, setPrecintosMeta }) {
+  const validarPrecintoMuestra = async (codigo, preofertaId) => {
+    const { data } = await axiosClient.post('/inventario-precintos-qr/validar-muestra',
+      { codigo, preoferta_id: preofertaId }, { strictResponse: true });
+    return data;
+  };
   const cargarMisPrecintos = async (page = 1) => {
     const { data, meta } = await axiosClient.get('/inventario-precintos-qr', {
       params: { page, limit: 100 }, strictResponse: true,
@@ -43,5 +48,5 @@ export function createTecnicoPrecintosActions({ setPrecintos, setPrecintosMeta }
     }
   };
 
-  return { cargarMisPrecintos, vincularSaco, cargarFlujoPrecinto, corregirVinculo, cargarSacosPreoferta };
+  return { validarPrecintoMuestra, cargarMisPrecintos, vincularSaco, cargarFlujoPrecinto, corregirVinculo, cargarSacosPreoferta };
 }

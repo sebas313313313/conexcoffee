@@ -1,8 +1,11 @@
+import { pickInput } from '../../../middleware/requestInput.js';
+import { resourceFields } from '../../../middleware/requestContracts.js';
 import { Op } from 'sequelize';
 import BaseService from '../../baseService.js';
 import { sequelize } from '../../../config/database.js';
 import { DomainError } from '../../../utils/DomainError.js';
 import { ERROR_CATALOG } from '../../../utils/errorCatalog.js';
+import { normalizeFincaGallery } from '../galeria.js';
 
 const IS_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -122,7 +125,7 @@ class FincaService extends BaseService {
         : undefined;
     const historia_familiar = data.historia_familiar ?? undefined;
 
-    const payload = { ...data };
+    const payload = pickInput(data, resourceFields['fincas']);
     if (data.area_cafe_hectareas !== undefined || data.areaCafe !== undefined) payload.area_cafe_hectareas = Number(data.area_cafe_hectareas ?? data.areaCafe);
     if (data.area_otros_cultivos_hectareas !== undefined || data.areaOtrosCultivos !== undefined) payload.area_otros_cultivos_hectareas = Number(data.area_otros_cultivos_hectareas ?? data.areaOtrosCultivos);
     delete payload.asociacion;
@@ -146,6 +149,7 @@ class FincaService extends BaseService {
   async create(data, options = {}) {
     const caficultor_id = await this.resolveCaficultorId(data, options);
     const payload = this.normalize({ ...data, caficultor_id }, true);
+    Object.assign(payload,normalizeFincaGallery(payload));
     this.validateEdition(payload);
     const saved = await super.create(payload, options);
     return (await this.conEmpresa([saved]))[0];
@@ -159,6 +163,7 @@ class FincaService extends BaseService {
       if (current.caficultor_id !== own) throw new DomainError(ERROR_CATALOG.ROLE_UNAUTHORIZED.code, 'Esta finca no pertenece a tu cuenta', null, 403);
     }
     delete payload.caficultor_id;
+    Object.assign(payload,normalizeFincaGallery(payload,current.toJSON ? current.toJSON() : current));
     const merged = { ...(current.toJSON ? current.toJSON() : current), ...payload };
     this.validateEdition(merged);
     const saved = await super.update(id, payload, options);

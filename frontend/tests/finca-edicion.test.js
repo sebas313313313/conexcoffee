@@ -19,3 +19,11 @@ test('rechaza áreas cuya suma supera el total y conserva una eliminación expl�
   assert.throws(()=>fincaEditionPayload({...form,area_cafe_hectareas:''}),/válidos/);
   assert.equal(fincaEditionPayload({...form,foto_portada_url:null}).foto_portada_url,null);
 });
+
+test('carga la galería histórica y conserva la portada elegida al preparar la edición',()=>{
+  assert.deepEqual(initialFincaEdition(raw).imagenes,[raw.foto_portada_url]);
+  const image='/api/imagenes/segunda.webp';
+  const form=initialFincaEdition({...raw,imagenes:[raw.foto_portada_url,image],foto_portada_url:image});
+  assert.equal(form.imagenes.length,2);assert.equal(form.foto_portada_url,image);
+  assert.deepEqual(fincaEditionPayload(form).imagenes,form.imagenes);
+});

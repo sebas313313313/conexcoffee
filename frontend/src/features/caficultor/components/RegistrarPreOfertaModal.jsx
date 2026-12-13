@@ -8,6 +8,7 @@ import {
 } from '../../../lib/constants';
 
 export default function RegistrarPreOfertaModal({ isOpen, onClose, lotes, onGuardar }) {
+  const [saving,setSaving]=useState(false);
   const [formData, setFormData] = useState({
     loteId: lotes[0] ? String(lotes[0].id) : '',
     especie: 'Arábica',
@@ -40,8 +41,9 @@ export default function RegistrarPreOfertaModal({ isOpen, onClose, lotes, onGuar
     }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if(saving)return;
     if (!formData.loteId || !formData.cantidadKg || !formData.precioEstimadoCop) {
       toast.error('Complete los campos requeridos (*)');
       return;
@@ -68,12 +70,13 @@ export default function RegistrarPreOfertaModal({ isOpen, onClose, lotes, onGuar
       descripcion: formData.descripcionProceso,
       certificadoNombre: formData.certificadoNombre || '',
       certificadoArchivo: formData.certificadoArchivo || '',
-      estado: 'En Evaluación',
+      estado: 'OFERTA_DIRECTA_ASIGNADA',
     };
 
-    onGuardar(nueva);
-    toast.success('Pre-oferta registrada con éxito');
-    onClose();
+    setSaving(true);
+    try { await onGuardar(nueva);onClose(); }
+    catch { /* El Provider informa el error y conserva el formulario. */ }
+    finally {setSaving(false);}
   };
 
   return (

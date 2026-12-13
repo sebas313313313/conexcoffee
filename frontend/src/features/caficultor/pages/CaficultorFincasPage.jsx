@@ -39,7 +39,7 @@ export default function CaficultorFincasPage() {
   });
 
   const handleGuardarNuevaFinca = (nuevaFinca) => {
-    crearFinca.mutate(nuevaFinca);
+    return crearFinca.mutateAsync(nuevaFinca);
   };
 
   const handleGuardarEdicionFinca = (fincaActualizada) => {

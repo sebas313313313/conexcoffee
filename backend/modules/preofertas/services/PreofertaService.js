@@ -1,9 +1,12 @@
 import { Op } from 'sequelize';
 import BaseService from '../../baseService.js';
+import { pickInput } from '../../../middleware/requestInput.js';
+import { resourceFields } from '../../../middleware/requestContracts.js';
 import { sequelize } from '../../../config/database.js';
 import { DomainError } from '../../../utils/DomainError.js';
 import { ERROR_CATALOG } from '../../../utils/errorCatalog.js';
 import PreofertaWorkflowService from './PreofertaWorkflowService.js';
+import webPushService from '../../../services/WebPushService.js';
 
 const IS_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -28,6 +31,7 @@ const MAP_SECADO = {
 };
 
 const MAP_ESTADO = {
+  OFERTA_PUBLICADA: 'OFERTA_PUBLICADA',
   OFERTA_DIRECTA_ASIGNADA: 'OFERTA_DIRECTA_ASIGNADA',
   EN_INSPECCION_CAMPO: 'EN_INSPECCION_CAMPO',
   PENDIENTE_EVALUACION_LAB: 'PENDIENTE_EVALUACION_LAB',
@@ -210,7 +214,9 @@ class PreofertaService extends BaseService {
       data.fecha_produccion ||
       (isCreate ? today : undefined);
 
-    const payload = { ...data };
+    // El código/estado también pueden provenir de operaciones internas; el DTO
+    // HTTP impide editar estos campos por el endpoint genérico.
+    const payload = pickInput(data, [...resourceFields.preofertas, 'codigo_preoferta', 'estado']);
     if (proceso) payload.proceso = proceso;
     if (secado) payload.secado = secado;
     if (estado) payload.estado = estado;
@@ -231,6 +237,10 @@ class PreofertaService extends BaseService {
    * Crear preoferta con cálculo automático de kilos/cargas y código consecutivo
    */
   async create(data, options = {}) {
+    const initialState = this.normalize(data).estado || 'OFERTA_DIRECTA_ASIGNADA';
+    if (!['OFERTA_DIRECTA_ASIGNADA','OFERTA_LIBRE'].includes(initialState)) {
+      throw new DomainError(ERROR_CATALOG.VALIDATION_ERROR.code, 'Una preoferta nueva debe iniciar su flujo; solo la empresa puede publicarla después de la inspección, el laboratorio y las cataciones', null, 422);
+    }
     const year = new Date().getFullYear();
     const count = await this.repository.count();
     const codigo_preoferta =
@@ -240,6 +250,7 @@ class PreofertaService extends BaseService {
 
     const ids = await this.resolveIds(data);
     const payload = this.normalize({ ...data, ...ids, codigo_preoferta }, true);
+    payload.estado=initialState;
     delete payload.asistente_tecnico_id;
     delete payload.laboratorio_asignado_id;
     delete payload.motivo_decision;
@@ -257,7 +268,7 @@ class PreofertaService extends BaseService {
     delete payload.fecha_decision;
     if (['OFERTA_PUBLICADA', 'CONTRATADA', 'RECHAZADA_CALIDAD'].includes(payload.estado)) {
       const current = await this.getById(id);
-      if ((current.asistente_tecnico_id || current.laboratorio_asignado_id) && current.estado !== payload.estado) {
+      if (current.estado !== payload.estado) {
         throw new DomainError(ERROR_CATALOG.VALIDATION_ERROR.code, 'Publica la oferta desde la decisión de empresa después de recibir las cataciones', null, 422);
       }
     }
@@ -299,7 +310,10 @@ class PreofertaService extends BaseService {
       if (!tecnicos.length) throw invalid('El técnico debe estar activo y pertenecer a tu empresa');
       const estado = preoferta.estado === 'OFERTA_DIRECTA_ASIGNADA'
         ? 'EN_INSPECCION_CAMPO' : preoferta.estado;
-      return preoferta.update({ asistente_tecnico_id: tecnicoId, estado }, { transaction });
+      const changed=preoferta.asistente_tecnico_id!==tecnicoId;
+      const result=await preoferta.update({ asistente_tecnico_id: tecnicoId, estado }, { transaction });
+      if(changed)await webPushService.enqueue('AT',id,{transaction,targetIds:[tecnicoId]});
+      return result;
     });
   }
 
@@ -307,7 +321,7 @@ class PreofertaService extends BaseService {
     const preoferta = await this.getById(id);
     const mapped = MAP_ESTADO[nuevoEstado] || nuevoEstado;
     if (['OFERTA_PUBLICADA', 'CONTRATADA', 'RECHAZADA_CALIDAD'].includes(mapped)
-      && (preoferta.asistente_tecnico_id || preoferta.laboratorio_asignado_id) && preoferta.estado !== mapped) {
+      && preoferta.estado !== mapped) {
       throw new DomainError(ERROR_CATALOG.VALIDATION_ERROR.code, 'Publica la oferta desde la decisión de empresa después de recibir las cataciones', null, 422);
     }
     return await preoferta.update({ estado: mapped });

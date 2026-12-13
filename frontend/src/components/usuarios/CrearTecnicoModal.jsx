@@ -36,8 +36,10 @@ export default function CrearTecnicoModal({
   titulo = 'Registrar Técnico',
 }) {
   const [formData, setFormData] = useState(INITIAL_FORM_STATE);
+  const empresaPredeterminadaId = empresasDisponibles.length === 1 ? empresasDisponibles[0].id : '';
 
   useEffect(() => {
+    if (!isOpen) return;
     if (initialData) {
       // Compatibilidad con nombres divididos o completos si vienen del backend / mapper
       const nombresComp =
@@ -78,10 +80,10 @@ export default function CrearTecnicoModal({
     } else {
       setFormData({
         ...INITIAL_FORM_STATE,
-        empresa_id: empresasDisponibles.length === 1 ? empresasDisponibles[0].id : '',
+        empresa_id: empresaPredeterminadaId,
       });
     }
-  }, [initialData, isOpen, empresasDisponibles]);
+  }, [initialData, isOpen, empresaPredeterminadaId]);
 
   if (!isOpen) return null;
 

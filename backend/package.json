@@ -5,6 +5,8 @@
   "main": "index.js",
   "type": "module",
   "scripts": {
+    "db:migrate:web-push": "node scripts/migrate-web-push.js",
+    "db:migrate:galeria-fincas": "node scripts/migrate-galeria-fincas.js",
     "db:migrate:areas-finca": "node scripts/migrate-areas-finca.js",
     "test:edicion-finca": "node scripts/verify-edicion-finca.js",
     "start": "nodemon index.js",
@@ -30,7 +32,9 @@
     "test:stress:quick": "k6 run --vus 20 --duration 20s k6/stress-test.js",
     "test:stress:e2e": "k6 run k6/e2e-roles-stress.js",
     "test:stress:e2e:quick": "k6 run --vus 10 --duration 15s k6/e2e-roles-stress.js",
-    "test:stress:max": "k6 run --stage 30s:100,1m:300,1m:600,1m:1000,1m:1500,45s:0 k6/stress-test.js"
+    "test:stress:max": "k6 run --stage 30s:100,1m:300,1m:600,1m:1000,1m:1500,45s:0 k6/stress-test.js",
+    "db:migrate:tipos-precinto": "node scripts/migrate-tipos-precinto.js",
+    "test:muestras-precinto": "node scripts/verify-muestras-precinto.js"
   },
   "keywords": [
     "nodejs",

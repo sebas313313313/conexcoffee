@@ -10,6 +10,7 @@ import './modules/index.js'; // Cargar modelos y asociaciones
 import errorHandler from './middleware/errorHandler.js';
 import requestLogger from './middleware/logger.js';
 import sqlShield from './middleware/sqlShield.js';
+import requestInput from './middleware/requestInput.js';
 import ddosShield from './middleware/ddosShield.js';
 import { generalLimiter } from './middleware/rateLimiter.js';
 import { ERROR_CATALOG } from './utils/errorCatalog.js';
@@ -18,6 +19,7 @@ import { ERROR_CATALOG } from './utils/errorCatalog.js';
 import CatalogoErrorRouter from './modules/catalogo_errores/router/CatalogoErrorRouter.js';
 import UsuarioSistemaRouter from './modules/usuarios_sistema/router/UsuarioSistemaRouter.js';
 import WebPushRouter from './modules/webpush-router.js';
+import webPushService from './services/WebPushService.js';
 import CaficultorRouter from './modules/caficultores/router/CaficultorRouter.js';
 import CatadorRouter from './modules/catadores/router/CatadorRouter.js';
 import { EmpresaExportadoraRouter } from './modules/empresas_exportadoras/EmpresaExportadora.js';
@@ -119,6 +121,7 @@ const normalJson = express.json();
 app.use((req, res, next) => /^\/api\/(imagenes|fincas|inspecciones-campo|publicaciones-blog|ofertas-productores-externos)(\/|$)/.test(req.path)
   ? imageJson(req, res, error => next(error?.type === 'entity.too.large' ? Object.assign(error, { statusCode: 413, message: 'Las imágenes exceden el tamaño máximo de la solicitud' }) : error)) : normalJson(req, res, next));
 app.use(express.urlencoded({ extended: true }));
+app.use(requestInput);
 app.use(sqlShield);
 app.use(requestLogger);
 
@@ -199,6 +202,7 @@ app.use(errorHandler);
 const startServer = async () => {
   try {
     await connectDB();
+    webPushService.start();
 
     const revisarOfertasVencidas = async () => {
       try {

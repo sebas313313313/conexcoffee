@@ -1,3 +1,5 @@
+import { pickInput } from '../../middleware/requestInput.js';
+import { resourceFields } from '../../middleware/requestContracts.js';
 import { DataTypes, Model } from 'sequelize';
 import { sequelize } from '../../config/database.js';
 import BaseRepository from '../baseRepository.js';
@@ -90,7 +92,7 @@ class AsistenteTecnicoService extends BaseService {
     const tarjeta_profesional =
       data.tarjeta_profesional || (isCreate ? null : undefined);
 
-    const payload = { ...data };
+    const payload = pickInput(data, resourceFields['asistentes-tecnicos']);
     if (tipo_documento) payload.tipo_documento = String(tipo_documento);
     if (nombres) payload.nombres = nombres;
     if (apellidos) payload.apellidos = apellidos;

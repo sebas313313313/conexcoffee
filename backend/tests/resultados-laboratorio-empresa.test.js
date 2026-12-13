@@ -23,6 +23,8 @@ test('el informe usa el análisis y sesión vigentes y conserva las mediciones y
     return [sheets];
   });
   const service = new Workflow();
+  const inspection={resultado_inspeccion:'SUBSANABLE',estibas_madera_presentes:false,observaciones_tecnicas:'Separar los sacos del suelo'};
+  service.inspeccionCampo=async()=>inspection;
   const actor = { userId: 'usuario-empresa', userRole: 'EMPRESA_EXPORTADORA' };
   service.deEmpresa = async (id, user, tx) => {
     assert.equal(id, 'pre'); assert.equal(user, actor); assert.equal(tx, transaction);
@@ -33,6 +35,7 @@ test('el informe usa el análisis y sesión vigentes y conserva las mediciones y
   assert.deepEqual(result.analisis_fisico, physical);
   assert.deepEqual(result.catadores, sheets);
   assert.equal(result.puede_decidir, false);
+  assert.deepEqual(result.inspeccion,inspection);
 });
 
 test('el informe rechaza usuarios de otro rol y no consulta resultados sin acceso a la empresa', async t => {
@@ -49,6 +52,7 @@ test('sin análisis ni catadores se muestran ausencias reales', async t => {
   t.mock.method(sequelize, 'query', async () => assert.fail('No hay sesión que consultar'));
   const service = new Workflow();
   service.deEmpresa = async () => ({ pre: { id: 'pre' } });
+  service.inspeccionCampo=async()=>null;
   service.snapshots = async () => [{ evaluacion_fisica_id: null, sesion_catacion_id: null, puede_decidir: false }];
   const result = await service.resultadosEmpresa('pre', {});
   assert.equal(result.analisis_fisico, null);

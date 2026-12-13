@@ -39,7 +39,7 @@ export function createEmpresaPrecintosActions({ setPrecintos, setPrecintosMeta }
   const generarQrPrecintos = async (precintos, signal) => {
     const items = precintos.map((precinto) => ({
       id: precinto.id,
-      label: precinto.codigo_suncho_precinto,
+      label: `${precinto.tipo_precinto === 'MUESTRA' ? 'MUESTRA' : 'SACO'} · ${precinto.codigo_suncho_precinto}`,
       data: `${window.location.origin}/trazabilidad/${encodeURIComponent(precinto.token_qr_externo)}`,
     }));
     const { data } = await axiosClient.post('/qr/batch', { items }, { signal, strictResponse: true });

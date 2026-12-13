@@ -6,6 +6,7 @@ class InspeccionFincaController extends BaseController {
   constructor(service = new InspeccionFincaService(new InspeccionFincaRepository())) {
     super(service);
   }
+  create = (req, res) => this.execute(res, () => this.service.createForActor(req.body, req.user), 201);
 
   getByPreoferta = (req, res) =>
     this.execute(res, async () => {

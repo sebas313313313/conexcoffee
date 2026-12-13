@@ -49,10 +49,15 @@ InventarioPrecintoQr.init(
         'EN_BODEGA_EMPRESA',
         'EN_CUSTODIA_TECNICO',
         'VINCULADO_A_SACO',
+        'VINCULADO_A_MUESTRA',
         'DANADO_ANULADO'
       ),
       defaultValue: 'EN_BODEGA_EMPRESA'
     },
+    tipo_precinto: { type: DataTypes.STRING(10), allowNull: false, defaultValue: 'SACO', validate: { isIn: [['SACO','MUESTRA']] } },
+    muestra_destino: { type: DataTypes.STRING(15), allowNull: true },
+    muestra_preoferta_id: { type: DataTypes.UUID, allowNull: true },
+    inspeccion_muestra_id: { type: DataTypes.UUID, allowNull: true },
     fecha_entrega_tecnico: {
       type: DataTypes.DATE,
       allowNull: true

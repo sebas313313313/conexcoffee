@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import {
   ClipboardCheck,
   CheckCircle2,
@@ -12,11 +12,13 @@ import {
   FileCheck,
   Package,
   Plus,
-  Scale,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { axiosClient, getErrorMessage } from '@/lib/axios';
+import { getErrorMessage } from '@/lib/axios';
+import { useTecnico } from '@/hooks/useTecnico';
+import { inspectionConditions,inspectionAssessment } from '../lib/condicionesInspeccion';
 import { imageFileDataUrl } from '@/lib/imageFile';
+import PrecintoCamera from './PrecintoCamera';
 
 const EMPAQUES_HERMETICOS = [
   { id: 'GrainPro', label: 'Bolsa Hermética GrainPro' },
@@ -24,26 +26,29 @@ const EMPAQUES_HERMETICOS = [
   { id: 'OTRO', label: 'Otra bolsa hermética de barrera' },
 ];
 
-export default function InspeccionTecnicaWizard({
+function InspeccionTecnicaForm({
   isOpen,
   onClose,
   visita,
   preofertas = [],
   onCompletado,
 }) {
+  const {cargarSacosPreoferta,vincularSaco,registrarInspeccion,validarPrecintoMuestra}=useTecnico();
   const [paso, setPaso] = useState(1);
   const [loading, setLoading] = useState(false);
 
-  const preofertaActivaId = visita?.preoferta_id || preofertas[0]?.id;
+  const [preofertaSeleccionada, setPreofertaSeleccionada] = useState('');
+  const preofertaActivaId = visita?.preoferta_id || preofertaSeleccionada || (preofertas.length===1?preofertas[0].id:null);
 
   // Paso 1: Almacenamiento
   const [condiciones, setCondiciones] = useState({
-    estibas_madera_presentes: true,
-    lugar_limpio_ventilado: true,
-    empaque_bolsa_hermetica: true,
+    estibas_madera_presentes: null,
+    lugar_limpio_ventilado: null,
+    empaque_bolsa_hermetica: null,
     tipo_empaque_hermetico: 'GrainPro',
     temperatura_ambiente_c: 21.5,
     observaciones_tecnicas: '',
+    resultado_inspeccion: '',
   });
 
   // Paso 2: Humedad y Fotos
@@ -58,10 +63,9 @@ export default function InspeccionTecnicaWizard({
 
   // Paso 3: Custodia, Muestras y Sacos Individuales
   const [muestras, setMuestras] = useState({
-    muestra_lab_extraida_gramos: 1000,
-    muestra_comercial_sellada_kg: 5.0,
-    codigo_precinto_muestra_comercial: '',
+    LABORATORIO: { codigo: '', precinto: null }, COMERCIAL: { codigo: '', precinto: null },
   });
+  const [validandoMuestra, setValidandoMuestra] = useState(null);
 
   // Sacos individuales vinculados en sacos_cafe
   const [sacosSellados, setSacosSellados] = useState([]);
@@ -70,27 +74,20 @@ export default function InspeccionTecnicaWizard({
     peso_neto_kg: '70.00',
   });
   const [vinculandoSaco, setVinculandoSaco] = useState(false);
-  const [scanningCamera, setScanningCamera] = useState(false);
-  const videoRef = useRef(null);
-  const streamRef = useRef(null);
+  const [scanTarget, setScanTarget] = useState(null);
 
   // Cargar sacos existentes al abrir
   useEffect(() => {
     if (!isOpen || !preofertaActivaId) return;
-    axiosClient
-      .get(`/sacos-cafe/preoferta/${preofertaActivaId}`)
-      .then(({ data }) => setSacosSellados(Array.isArray(data) ? data : []))
-      .catch(() => setSacosSellados([]));
-  }, [isOpen, preofertaActivaId]);
-
-  // Limpieza de cámara
-  useEffect(() => {
-    return () => {
-      streamRef.current?.getTracks().forEach((t) => t.stop());
-    };
-  }, []);
+    let active = true;
+    cargarSacosPreoferta(preofertaActivaId)
+      .then(data => { if (active) setSacosSellados(Array.isArray(data) ? data : []); })
+      .catch(() => { if (active) setSacosSellados([]); });
+    return () => { active = false; };
+  }, [isOpen, preofertaActivaId,cargarSacosPreoferta]);
 
   if (!isOpen) return null;
+  const assessment=inspectionAssessment(condiciones);
 
   // Validación de Humedad: 10.0% a 11.0% (Límite crítico 12.5%)
   const numHumedad = parseFloat(humedad);
@@ -101,8 +98,8 @@ export default function InspeccionTecnicaWizard({
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (file.size > 8 * 1024 * 1024) {
-      toast.error('La imagen no debe superar los 8 MB');
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('La imagen no debe superar los 5 MB');
       return;
     }
 
@@ -114,8 +111,13 @@ export default function InspeccionTecnicaWizard({
   };
 
   const avanzarPaso1 = () => {
-    if (!condiciones.estibas_madera_presentes || !condiciones.lugar_limpio_ventilado) {
-      toast.error('Verifica las condiciones mínimas de almacenamiento en estibas.');
+    if (!preofertaActivaId) { toast.error('Selecciona la preoferta asignada.'); return; }
+    if (!assessment.complete) {
+      toast.error('Indica si cada condición cumple o no cumple.');
+      return;
+    }
+    if(assessment.requiresNotes && !condiciones.observaciones_tecnicas.trim()){
+      toast.error('Describe los incumplimientos y las acciones recomendadas.');
       return;
     }
     setPaso(2);
@@ -135,48 +137,29 @@ export default function InspeccionTecnicaWizard({
     }
 
     if (!fotos.almacenamiento) {
-      toast.error('Adjunta al menos la foto de evidencia de almacenamiento para Azure.');
+      toast.error('Adjunta al menos la foto de evidencia de almacenamiento.');
       return;
     }
 
     setPaso(3);
   };
 
-  // Escáner de cámara para QR de saco individual
-  const iniciarCamara = async () => {
-    if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) {
-      toast.error('Tu navegador no soporta lectura directa de cámara. Pega o escribe el token QR.');
-      return;
-    }
+  const validarMuestra = async (destino, codigo) => {
+    if (!preofertaActivaId) { toast.error('Selecciona la preoferta asignada.'); throw new Error('preoferta'); }
+    setValidandoMuestra(destino);
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-      streamRef.current = stream;
-      setScanningCamera(true);
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play();
-        const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
-        while (streamRef.current === stream) {
-          const codes = await detector.detect(videoRef.current);
-          if (codes.length) {
-            setSacoNuevo((prev) => ({ ...prev, token_qr: codes[0].rawValue }));
-            detenerCamara();
-            toast.success('¡Código QR capturado!');
-            break;
-          }
-          await new Promise((r) => setTimeout(r, 250));
-        }
-      }
-    } catch {
-      detenerCamara();
-      toast.error('No se pudo iniciar la cámara.');
-    }
+      const precinto = await validarPrecintoMuestra(codigo, preofertaActivaId);
+      const otro = destino === 'LABORATORIO' ? 'COMERCIAL' : 'LABORATORIO';
+      if (muestras[otro].precinto?.token_qr_externo === precinto.token_qr_externo) throw new Error('Cada muestra debe tener un precinto diferente.');
+      setMuestras(prev => ({ ...prev, [destino]: { codigo: precinto.codigo_suncho_precinto, precinto } }));
+      setScanTarget(null);
+      toast.success('Precinto de muestra validado. Se vinculará al guardar la inspección.');
+    } catch (err) { toast.error(getErrorMessage(err, 'No se pudo validar el precinto')); throw err; }
+    finally { setValidandoMuestra(null); }
   };
-
-  const detenerCamara = () => {
-    streamRef.current?.getTracks().forEach((t) => t.stop());
-    streamRef.current = null;
-    setScanningCamera(false);
+  const leerPrecinto = async value => {
+    if (scanTarget === 'SACO') { setSacoNuevo(prev => ({ ...prev, token_qr: value })); setScanTarget(null); }
+    else await validarMuestra(scanTarget, value);
   };
 
   // Sellar y custodiar saco individual en sacos_cafe
@@ -194,17 +177,16 @@ export default function InspeccionTecnicaWizard({
 
     setVinculandoSaco(true);
     try {
-      const res = await axiosClient.post('/inventario-precintos-qr/vincular-saco', {
+      await vincularSaco({
         token_qr_externo: sacoNuevo.token_qr.trim(),
         preoferta_id: preofertaActivaId,
         peso_neto_kg: peso,
       });
 
-      toast.success(`Saco #${res.data?.numero_saco_consecutivo || sacosSellados.length + 1} sellado y en custodia`);
 
       // Recargar lista de sacos de la preoferta
-      const actualizados = await axiosClient.get(`/sacos-cafe/preoferta/${preofertaActivaId}`);
-      setSacosSellados(Array.isArray(actualizados.data) ? actualizados.data : []);
+      const actualizados = await cargarSacosPreoferta(preofertaActivaId);
+      setSacosSellados(Array.isArray(actualizados) ? actualizados : []);
 
       // Resetear campo para el siguiente saco
       setSacoNuevo({ token_qr: '', peso_neto_kg: '70.00' });
@@ -217,8 +199,11 @@ export default function InspeccionTecnicaWizard({
 
   const handleFinalizar = async (e) => {
     e.preventDefault();
-    if (!muestras.codigo_precinto_muestra_comercial.trim()) {
-      toast.error('El código o precinto de la muestra comercial (5 kg) es obligatorio.');
+    if(loading)return;
+    if(!preofertaActivaId){toast.error('Selecciona la preoferta asignada antes de registrar la visita.');return;}
+    if(!assessment.complete || (assessment.requiresNotes && !condiciones.observaciones_tecnicas.trim())){setPaso(1);toast.error('Completa las condiciones y las observaciones de incumplimiento.');return;}
+    if (!muestras.LABORATORIO.precinto || !muestras.COMERCIAL.precinto) {
+      toast.error('Escanea o valida un precinto de Muestra para laboratorio y otro para la muestra comercial.');
       return;
     }
 
@@ -239,18 +224,19 @@ export default function InspeccionTecnicaWizard({
         estibas_madera_presentes: condiciones.estibas_madera_presentes,
         lugar_limpio_ventilado: condiciones.lugar_limpio_ventilado,
         empaque_bolsa_hermetica: condiciones.empaque_bolsa_hermetica,
-        tipo_empaque_hermetico: condiciones.tipo_empaque_hermetico,
+        tipo_empaque_hermetico: condiciones.empaque_bolsa_hermetica?condiciones.tipo_empaque_hermetico:null,
         humedad_pergamino_porcentaje: numHumedad,
         temperatura_ambiente_c: condiciones.temperatura_ambiente_c,
         muestra_lab_extraida_gramos: 1000,
         muestra_comercial_sellada_kg: 5.0,
-        codigo_precinto_muestra_comercial: muestras.codigo_precinto_muestra_comercial.trim(),
+        token_qr_muestra_lab: muestras.LABORATORIO.precinto.token_qr_externo,
+        token_qr_muestra_comercial: muestras.COMERCIAL.precinto.token_qr_externo,
         fotos_evidencia: fotosUrls,
-        resultado_inspeccion: 'CONFORME',
+        resultado_inspeccion: assessment.result,
         observaciones_tecnicas: condiciones.observaciones_tecnicas,
       };
 
-      await axiosClient.post('/inspecciones-campo', payload, { strictResponse: true });
+      await registrarInspeccion(payload);
 
       toast.success('¡Acta de inspección técnica en finca completada con éxito!');
       if (onCompletado) onCompletado();
@@ -328,116 +314,41 @@ export default function InspeccionTecnicaWizard({
 
         {/* Contenido por pasos */}
         <div className="flex-1 overflow-y-auto py-4 space-y-4 pr-1 text-sm">
+          {!visita?.preoferta_id && <label className="mb-4 block text-sm font-semibold">Preoferta asignada
+            <select value={preofertaActivaId || ''} disabled={paso !== 1} onChange={e => { setPreofertaSeleccionada(e.target.value); setMuestras({LABORATORIO:{codigo:'',precinto:null},COMERCIAL:{codigo:'',precinto:null}}); setScanTarget(null); }} className="mt-1 block w-full rounded-xl border border-surface-200 px-3 py-2">
+              <option value="">Selecciona una preoferta</option>{preofertas.map(p => <option key={p.id} value={p.id}>{p.codigo_preoferta || p.codigo || p.id}</option>)}
+            </select></label>}
           {/* PASO 1: CONDICIONES DE ALMACENAMIENTO */}
           {paso === 1 && (
             <div className="space-y-4 animate-in fade-in duration-200">
-              <div className="p-3.5 bg-surface-50 rounded-2xl border border-surface-200">
-                <h4 className="font-bold text-surface-800 text-xs uppercase tracking-wider mb-3">
-                  Condiciones Físicas del Lugar
-                </h4>
-                <div className="space-y-3">
-                  <label className="flex items-start gap-3 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={condiciones.estibas_madera_presentes}
-                      onChange={(e) =>
-                        setCondiciones({
-                          ...condiciones,
-                          estibas_madera_presentes: e.target.checked,
-                        })
-                      }
-                      className="mt-1 h-4 w-4 rounded text-brand-terracota focus:ring-brand-terracota"
-                    />
-                    <div>
-                      <span className="font-semibold text-surface-800 text-xs block">
-                        Estibas de madera o polietileno presentes
-                      </span>
-                      <span className="text-xs text-surface-500">
-                        El café no debe tener contacto directo con el suelo ni con paredes.
-                      </span>
-                    </div>
-                  </label>
-
-                  <label className="flex items-start gap-3 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={condiciones.lugar_limpio_ventilado}
-                      onChange={(e) =>
-                        setCondiciones({
-                          ...condiciones,
-                          lugar_limpio_ventilado: e.target.checked,
-                        })
-                      }
-                      className="mt-1 h-4 w-4 rounded text-brand-terracota focus:ring-brand-terracota"
-                    />
-                    <div>
-                      <span className="font-semibold text-surface-800 text-xs block">
-                        Espacio limpio, seco y ventilado
-                      </span>
-                      <span className="text-xs text-surface-500">
-                        Libre de olores externos, agroquímicos, animales o fuentes de humedad.
-                      </span>
-                    </div>
-                  </label>
-                </div>
+              <div className="space-y-4 rounded-2xl border border-surface-200 bg-surface-50 p-4">
+                <h4 className="font-semibold text-surface-900">Condiciones de almacenamiento</h4>
+                <p className="text-xs text-surface-500">Registra lo observado. Una condición que no cumple también se guarda para revisión de la empresa.</p>
+                {inspectionConditions.map(([key,label,description])=><fieldset key={key} className="rounded-lg border border-surface-200 bg-white p-3">
+                  <legend className="px-1 text-sm font-semibold text-surface-800">{label}</legend>
+                  <p className="mb-2 text-xs text-surface-500">{description}</p>
+                  <div className="flex gap-5">{[[true,'Cumple'],[false,'No cumple']].map(([value,text])=><label key={text} className="flex cursor-pointer items-center gap-2 text-sm">
+                    <input type="radio" name={key} checked={condiciones[key]===value} onChange={()=>setCondiciones(previous=>({...previous,[key]:value}))} className="accent-brand-terracota" />{text}
+                  </label>)}</div>
+                </fieldset>)}
+                {condiciones.empaque_bolsa_hermetica===true && <label className="block text-xs font-semibold text-surface-700">Tipo de bolsa hermética
+                  <select value={condiciones.tipo_empaque_hermetico} onChange={event=>setCondiciones(previous=>({...previous,tipo_empaque_hermetico:event.target.value}))} className="mt-1 w-full rounded-xl border border-surface-200 bg-white px-3 py-2 text-sm">
+                    {EMPAQUES_HERMETICOS.map(emp=><option key={emp.id} value={emp.id}>{emp.label}</option>)}
+                  </select>
+                </label>}
               </div>
-
-              <div className="p-3.5 bg-surface-50 rounded-2xl border border-surface-200">
-                <h4 className="font-bold text-surface-800 text-xs uppercase tracking-wider mb-3">
-                  Empaque de Barrera Hermética
-                </h4>
-                <div className="space-y-3">
-                  <label className="flex items-start gap-3 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={condiciones.empaque_bolsa_hermetica}
-                      onChange={(e) =>
-                        setCondiciones({
-                          ...condiciones,
-                          empaque_bolsa_hermetica: e.target.checked,
-                        })
-                      }
-                      className="mt-1 h-4 w-4 rounded text-brand-terracota focus:ring-brand-terracota"
-                    />
-                    <div>
-                      <span className="font-semibold text-surface-800 text-xs block">
-                        Uso de bolsa plástica hermética
-                      </span>
-                      <span className="text-xs text-surface-500">
-                        Preserva la humedad del grano y previene la absorción de humedad ambiental.
-                      </span>
-                    </div>
-                  </label>
-
-                  {condiciones.empaque_bolsa_hermetica && (
-                    <div className="pt-2">
-                      <label className="block text-xs font-semibold text-surface-700 mb-1">
-                        Tipo de bolsa hermética
-                      </label>
-                      <select
-                        value={condiciones.tipo_empaque_hermetico}
-                        onChange={(e) =>
-                          setCondiciones({
-                            ...condiciones,
-                            tipo_empaque_hermetico: e.target.value,
-                          })
-                        }
-                        className="w-full px-3 py-2 text-sm rounded-xl border border-surface-200 bg-white"
-                      >
-                        {EMPAQUES_HERMETICOS.map((emp) => (
-                          <option key={emp.id} value={emp.id}>
-                            {emp.label}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
-                </div>
-              </div>
-
+              <label className="block text-xs font-semibold text-surface-700">Dictamen de la inspección
+                <select disabled={!assessment.complete} value={assessment.complete?assessment.result:''} onChange={event=>setCondiciones(previous=>({...previous,resultado_inspeccion:event.target.value}))} className="mt-1 w-full rounded-xl border border-surface-200 bg-white px-3 py-2 text-sm">
+                  <option value="" disabled>Primero evalúa las tres condiciones</option>
+                  <option value="CONFORME" disabled={assessment.failed.length>0}>Conforme</option>
+                  <option value="SUBSANABLE">Subsanable · Requiere correcciones</option>
+                  <option value="NO_CONFORME">No conforme</option>
+                </select>
+              </label>
+              {assessment.failed.length>0 && <p role="status" className="rounded-lg bg-surface-50 p-3 text-sm text-danger-700">No cumplen: {assessment.failed.join('; ')}. Describe los hallazgos y las acciones recomendadas. La empresa verá estas observaciones antes de decidir.</p>}
               <div>
                 <label className="block text-xs font-semibold text-surface-700 mb-1">
-                  Observaciones Generales de Finca (Opcional)
+                  Observaciones y acciones recomendadas {assessment.requiresNotes ? '(obligatorias)' : '(opcionales)'}
                 </label>
                 <textarea
                   rows={2}
@@ -553,10 +464,10 @@ export default function InspeccionTecnicaWizard({
                 <div className="flex items-center justify-between">
                   <h4 className="font-bold text-surface-800 text-xs uppercase tracking-wider flex items-center gap-1.5">
                     <Camera className="h-4 w-4 text-brand-terracota" />
-                    Fotos de Evidencia (Azure Cloud)
+                    Fotos de evidencia de la inspección
                   </h4>
                   <span className="text-[11px] text-surface-500">
-                    JPG, PNG o WebP (máx. 8 MB)
+                    JPG, PNG, WebP o AVIF (máx. 5 MB)
                   </span>
                 </div>
 
@@ -673,24 +584,19 @@ export default function InspeccionTecnicaWizard({
                   </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-surface-700 mb-1">
-                    Código de Precinto de la Muestra Comercial (5 kg) *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Ej. PREC-COM-2026-0042"
-                    value={muestras.codigo_precinto_muestra_comercial}
-                    onChange={(e) =>
-                      setMuestras({
-                        ...muestras,
-                        codigo_precinto_muestra_comercial: e.target.value.toUpperCase(),
-                      })
-                    }
-                    className="w-full px-3 py-2 text-sm font-mono rounded-xl border border-surface-200 bg-white"
-                  />
-                </div>
+                {['LABORATORIO','COMERCIAL'].map(destino => <div key={destino} className="space-y-2 rounded-xl border border-surface-200 bg-white p-3">
+                  <label className="block text-xs font-semibold text-surface-700" htmlFor={`precinto-${destino}`}>Precinto de muestra · {destino === 'LABORATORIO' ? 'Laboratorio (1 kg)' : 'Comercial (5 kg)'} *</label>
+                  <input id={`precinto-${destino}`} value={muestras[destino].codigo} placeholder="Escanea el QR externo o pega su enlace/serial"
+                    onChange={e => setMuestras(prev => ({ ...prev, [destino]: { codigo: e.target.value, precinto: null } }))}
+                    className="w-full rounded-xl border border-surface-200 px-3 py-2 font-mono text-xs" />
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" disabled={Boolean(validandoMuestra)} onClick={() => setScanTarget(destino)} className="inline-flex items-center gap-2 rounded-xl border border-surface-200 px-3 py-2 text-xs font-semibold disabled:opacity-50"><Camera className="h-4 w-4" />Escanear con cámara</button>
+                    <button type="button" disabled={Boolean(validandoMuestra) || !muestras[destino].codigo.trim()} onClick={() => { void validarMuestra(destino,muestras[destino].codigo).catch(() => undefined); }} className="rounded-xl border border-surface-200 px-3 py-2 text-xs font-semibold disabled:opacity-50">{validandoMuestra === destino ? 'Validando…' : 'Validar código'}</button>
+                  </div>
+                  {muestras[destino].precinto && <p className="text-xs font-semibold text-brand-teal">Precinto de Muestra validado. Se vinculará al guardar.</p>}
+                </div>)}
+                {scanTarget && scanTarget !== 'SACO' && <PrecintoCamera key={scanTarget} title={`Escanear muestra ${scanTarget === 'LABORATORIO' ? 'de laboratorio' : 'comercial'}`} onDetected={leerPrecinto} onClose={() => setScanTarget(null)} />}
+                <p className="text-xs text-surface-500">Usa dos precintos distintos de tipo Muestra entregados al técnico. Los de tipo Saco se reservan para los costales.</p>
               </div>
 
               {/* Estación de Custodia Saco por Saco (Tabla sacos_cafe) */}
@@ -698,7 +604,7 @@ export default function InspeccionTecnicaWizard({
                 <div className="flex items-center justify-between">
                   <h4 className="font-bold text-surface-900 text-xs uppercase tracking-wider flex items-center gap-1.5">
                     <QrCode className="h-4 w-4 text-brand-terracota" />
-                    Estación de Sellado: Saco por Saco (`sacos_cafe`)
+                    Estación de Sellado: Saco por Saco
                   </h4>
                   <span className="text-xs font-bold text-emerald-800 bg-emerald-100 px-2.5 py-0.5 rounded-full">
                     {sacosSellados.length} {sacosSellados.length === 1 ? 'saco' : 'sacos'} ({totalKilos} kg)
@@ -742,11 +648,11 @@ export default function InspeccionTecnicaWizard({
                   <div className="flex items-center justify-between gap-2 pt-1">
                     <button
                       type="button"
-                      onClick={scanningCamera ? detenerCamara : iniciarCamara}
+                      onClick={() => setScanTarget(scanTarget === 'SACO' ? null : 'SACO')}
                       className="px-3 py-1.5 rounded-xl border border-surface-200 text-surface-600 text-xs font-semibold hover:bg-surface-50 inline-flex items-center gap-1.5"
                     >
                       <Camera className="h-3.5 w-3.5 text-brand-terracota" />
-                      {scanningCamera ? 'Detener cámara' : 'Cámara QR'}
+                      {scanTarget === 'SACO' ? 'Detener cámara' : 'Cámara QR'}
                     </button>
 
                     <button
@@ -760,12 +666,7 @@ export default function InspeccionTecnicaWizard({
                     </button>
                   </div>
 
-                  <video
-                    ref={videoRef}
-                    muted
-                    playsInline
-                    className={scanningCamera ? 'w-full max-h-48 rounded-xl bg-black object-cover mt-2' : 'hidden'}
-                  />
+                  {scanTarget === 'SACO' && <PrecintoCamera title="Escanear precinto de saco" onDetected={leerPrecinto} onClose={() => setScanTarget(null)} />}
                 </div>
 
                 {/* Lista de sacos sellados */}
@@ -869,7 +770,7 @@ export default function InspeccionTecnicaWizard({
                 className="px-6 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs flex items-center gap-2 shadow-md cursor-pointer disabled:opacity-50"
               >
                 <FileCheck className="h-4 w-4" />
-                {loading ? 'Guardando en Azure...' : 'Finalizar Inspección'}
+                {loading ? 'Guardando…' : 'Finalizar inspección'}
               </button>
             )}
           </div>
@@ -877,4 +778,8 @@ export default function InspeccionTecnicaWizard({
       </div>
     </div>
   );
+}
+
+export default function InspeccionTecnicaWizard(props) {
+  return props.isOpen ? <InspeccionTecnicaForm {...props} /> : null;
 }

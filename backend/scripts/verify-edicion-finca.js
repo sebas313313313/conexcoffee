@@ -17,7 +17,7 @@ try {
   assert.ok(rows.length,'Se necesita una finca con caficultor para verificar la edición');
   const original=await Finca.findByPk(rows[0].id,{transaction,logging:false});
   const base=original.toJSON(); delete base.id;
-  const copy=await Finca.create({...base,nombre_finca:'Verificación transaccional de edición'},{transaction,logging:false});
+  const copy=await Finca.create({...base,nombre_finca:'Verificación transaccional de edición',imagenes:[],foto_portada_url:null},{transaction,logging:false});
   const repo=new FincaRepository();
   for(const method of ['findById','update']) {
     const originalMethod=repo[method].bind(repo);
@@ -39,7 +39,18 @@ try {
   assert.equal(Number(saved.area_cafe_hectareas),7);assert.equal(Number(saved.area_otros_cultivos_hectareas),3);
   assert.equal(Number(saved.latitud),2.5);assert.equal(saved.historia_familiar,'Historia de prueba');
   assert.equal((await service.update(copy.id,{nombre_finca:'Conservar imagen'},actor)).foto_portada_url,edited.foto_portada_url);
+  const second=await sharp({create:{width:16,height:20,channels:3,background:'black'}}).png().toBuffer();
+  const secondSource=`data:image/png;base64,${second.toString('base64')}`;
+  const gallery=await service.update(copy.id,{imagenes:[edited.foto_portada_url,secondSource],foto_portada_url:secondSource},actor);
+  assert.equal(gallery.imagenes.length,2);assert.equal(gallery.foto_portada_url,gallery.imagenes[1]);
+  createdFiles.push({filepath:path.join(imageStorage.directory,path.basename(gallery.imagenes[1]))});
+  const switched=await service.update(copy.id,{imagenes:gallery.imagenes,foto_portada_url:gallery.imagenes[0]},actor);
+  assert.deepEqual(switched.imagenes,gallery.imagenes);assert.equal(switched.foto_portada_url,gallery.imagenes[0]);
+  const removed=await service.update(copy.id,{imagenes:[gallery.imagenes[1]]},actor);
+  assert.equal(removed.foto_portada_url,gallery.imagenes[1]);
+  const reloaded=await Finca.findByPk(copy.id,{transaction,logging:false});
+  assert.deepEqual(reloaded.imagenes,[gallery.imagenes[1]]);
   assert.equal((await service.update(copy.id,{foto_portada_url:null},actor)).foto_portada_url,null);
-  console.log('OK: edición completa, áreas persistidas, imagen comprimida, conservación y eliminación. Datos de prueba revertidos.');
+  console.log('OK: edición completa, áreas, galería comprimida, cambio de portada, eliminación y persistencia. Datos de prueba revertidos.');
 } catch(error) { console.error('Falló la verificación:',error.original?.code||error.code||error.name,error.message);process.exitCode=1; }
 finally { if(transaction)await transaction.rollback();await imageStorage.cleanup(createdFiles);await sequelize.close(); }

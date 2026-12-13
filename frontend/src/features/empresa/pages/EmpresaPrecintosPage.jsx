@@ -13,6 +13,7 @@ export default function EmpresaPrecintosPage() {
   const { user } = useAuth();
   const [page, setPage] = useState(1);
   const [cantidad, setCantidad] = useState(100);
+  const [tipoPrecinto, setTipoPrecinto] = useState('SACO');
   const [tecnicoId, setTecnicoId] = useState('');
   const [seleccion, setSeleccion] = useState([]);
   const [busqueda, setBusqueda] = useState('');
@@ -62,7 +63,7 @@ export default function EmpresaPrecintosPage() {
 
   const disponibles = precintos.filter((p) => p.estado === 'EN_BODEGA_EMPRESA');
   const filtrados = precintos.filter((p) =>
-    [p.codigo_suncho_precinto, p.codigo_oferta, p.estado]
+    [p.codigo_suncho_precinto, p.codigo_oferta, p.estado, p.tipo_precinto, p.muestra_destino]
       .some((value) => String(value || '').toLowerCase().includes(busqueda.toLowerCase()))
   );
   const tecnicosEmpresa = (tecnicos || []).filter((t) => t.empresa_id === user?.empresa_id && t.activo !== false);
@@ -76,7 +77,7 @@ export default function EmpresaPrecintosPage() {
   const crear = (event) => {
     event.preventDefault();
     ejecutar(async () => {
-      await crearLotePrecintos({ cantidad: Number(cantidad) });
+      await crearLotePrecintos({ cantidad: Number(cantidad), tipo_precinto: tipoPrecinto });
       setSeleccion([]); setPage(1);
     });
   };
@@ -113,10 +114,15 @@ export default function EmpresaPrecintosPage() {
       <div className="print:hidden space-y-6">
         <ModuloCabecera titulo="Precintos QR" subtitulo="Inventario físico y custodia de técnicos"
           imagenPortada="/images/portadas/contenedor.jpg" icono={PackageCheck}
-          mensaje="Genera precintos sin oferta asignada y entrégalos a los técnicos. El AT vincula cada QR al saco en campo."
+          mensaje="Genera precintos de Saco o Muestra y entrégalos al técnico. En campo, el AT escanea cada QR y lo vincula a su preoferta."
           totalRegistros={precintosMeta?.totalRecords ?? precintos.length} />
         {error && <p role="alert" className="rounded-xl bg-danger-50 p-3 text-sm text-danger-700">{error}</p>}
         <form onSubmit={crear} className="flex flex-wrap items-end gap-3 rounded-2xl border border-surface-200 bg-white p-4">
+          <label className="text-sm font-semibold">Tipo de precinto
+            <select value={tipoPrecinto} onChange={e => setTipoPrecinto(e.target.value)} className="mt-1 block rounded-xl border border-surface-200 px-3 py-2">
+              <option value="SACO">Saco / costal</option><option value="MUESTRA">Muestra (laboratorio o comercial)</option>
+            </select>
+          </label>
           <label className="text-sm font-semibold">Cantidad (1 a 500)
             <input required type="number" min={1} max={500} value={cantidad} onChange={(e) => setCantidad(e.target.value)}
               className="mt-1 block w-32 rounded-xl border border-surface-200 px-3 py-2" />
@@ -146,11 +152,11 @@ export default function EmpresaPrecintosPage() {
           <table className="w-full text-left text-sm"><thead className="bg-surface-50"><tr>
             <th className="px-3 py-3"><input type="checkbox" aria-label="Seleccionar disponibles" checked={disponibles.length > 0 && disponibles.every((p) => seleccion.includes(p.id))}
               onChange={(e) => setSeleccion(e.target.checked ? [...new Set([...seleccion, ...disponibles.map((p) => p.id)])] : seleccion.filter((id) => !disponibles.some((p) => p.id === id)))} /></th>
-            <th className="px-3 py-3">Serial</th><th className="px-3 py-3">Oferta vinculada</th><th className="px-3 py-3">Estado</th><th className="px-3 py-3">Técnico</th><th className="px-3 py-3">Acciones</th>
+            <th className="px-3 py-3">Serial</th><th className="px-3 py-3">Tipo / destino</th><th className="px-3 py-3">Oferta vinculada</th><th className="px-3 py-3">Estado</th><th className="px-3 py-3">Técnico</th><th className="px-3 py-3">Acciones</th>
           </tr></thead><tbody className="divide-y divide-surface-100">{filtrados.map((p) => (
             <tr key={p.id}>
               <td className="px-3 py-2"><input type="checkbox" aria-label={`Seleccionar ${p.codigo_suncho_precinto}`} disabled={p.estado !== 'EN_BODEGA_EMPRESA'} checked={seleccion.includes(p.id)} onChange={() => seleccionar(p.id)} /></td>
-              <td className="px-3 py-2 font-mono text-xs">{p.codigo_suncho_precinto}</td><td className="px-3 py-2">{p.codigo_oferta || '—'}</td>
+              <td className="px-3 py-2 font-mono text-xs">{p.codigo_suncho_precinto}</td><td className="px-3 py-2">{p.tipo_precinto === 'MUESTRA' ? `Muestra${p.muestra_destino ? ` · ${p.muestra_destino}` : ''}` : 'Saco'}</td><td className="px-3 py-2">{p.codigo_oferta || '—'}</td>
               <td className="px-3 py-2">{p.estado}</td><td className="px-3 py-2 text-xs">{p.asistente_tecnico_id || '—'}</td>
               <td className="px-3 py-2">
                 <div className="flex items-center gap-3 whitespace-nowrap">
@@ -159,7 +165,7 @@ export default function EmpresaPrecintosPage() {
                     className="inline-flex items-center gap-1.5 font-semibold text-brand-terracota hover:underline disabled:opacity-40">
                     <Eye className="h-4 w-4" aria-hidden="true" />Ver QR
                   </button>
-                  <button type="button" disabled={busy || p.estado === 'VINCULADO_A_SACO' || p.estado === 'DANADO_ANULADO'} onClick={() => { setPrecintoAnulacion(p); setMotivoAnulacion(''); setErrorAnulacion(''); }} className="text-danger-700 disabled:opacity-40">Anular</button>
+                  <button type="button" disabled={busy || !['EN_BODEGA_EMPRESA','EN_CUSTODIA_TECNICO'].includes(p.estado)} onClick={() => { setPrecintoAnulacion(p); setMotivoAnulacion(''); setErrorAnulacion(''); }} className="text-danger-700 disabled:opacity-40">Anular</button>
                 </div>
               </td>
             </tr>

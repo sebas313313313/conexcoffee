@@ -23,6 +23,7 @@ export const TecnicoProvider = ({ children }) => {
     visitas: state.visitas,
     preofertas: state.preofertas,
     createVisita: actions.createVisita,
+    registrarInspeccion: actions.registrarInspeccion,
   }), [state, precintosActions, actions, loading, error, refetch, summary]);
 
   return <TecnicoContext.Provider value={value}>{children}</TecnicoContext.Provider>;

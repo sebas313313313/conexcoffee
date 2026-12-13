@@ -75,6 +75,7 @@ InspeccionFinca.init(
       type: DataTypes.STRING(50),
       allowNull: false
     },
+    codigo_precinto_muestra_lab: { type: DataTypes.STRING(50), allowNull: true },
     fotos_evidencia: {
       type: DataTypes.JSONB,
       allowNull: false

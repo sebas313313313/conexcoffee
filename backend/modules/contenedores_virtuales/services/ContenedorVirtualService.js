@@ -1,3 +1,5 @@
+import { pickInput } from '../../../middleware/requestInput.js';
+import { resourceFields } from '../../../middleware/requestContracts.js';
 import BaseService from '../../baseService.js';
 import { sequelize } from '../../../config/database.js';
 
@@ -64,7 +66,7 @@ class ContenedorVirtualService extends BaseService {
     let estado = validEstados.includes(data.estado) ? data.estado : undefined;
     if (!estado && isCreate) estado = 'ABIERTO_RECOLECCION';
 
-    const payload = { ...data };
+    const payload = pickInput(data, resourceFields['contenedores-virtuales']);
     if (codigo_contenedor) payload.codigo_contenedor = codigo_contenedor;
     if (pais_destino) payload.pais_destino = pais_destino;
     if (puerto_embarque_colombia) payload.puerto_embarque_colombia = puerto_embarque_colombia;

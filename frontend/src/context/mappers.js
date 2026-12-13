@@ -157,8 +157,8 @@ export function mapPreoferta(
   raw = {},
   { fincas = [], caficultores = [], variedades = [], lotes = [], sesiones = [], evalFisicas = [] } = {}
 ) {
-  const finca = fincas.find((f) => f.id === raw.finca_id) || fincas[0] || {};
-  const caf = caficultores.find((c) => c.id === (raw.caficultor_id || finca.caficultor_id)) || caficultores[0] || {};
+  const finca = fincas.find((f) => f.id === raw.finca_id) || {};
+  const caf = caficultores.find((c) => c.id === (raw.caficultor_id || finca.caficultor_id)) || {};
   const variedadObj = variedades.find((v) => Number(v.id) === Number(raw.variedad_id));
   const loteMatch = lotes.find((l) => (l.finca_id || l.fincaId) === finca.id) || lotes[0] || {};
   const efMatch = raw.evaluacion_fisica_id
@@ -200,12 +200,12 @@ export function mapPreoferta(
 
   const cafNombre =
     `${caf.nombres || caf.primerNombre || ''} ${caf.apellidos || caf.primerApellido || ''}`.trim() ||
-    'Pedro Nel García';
-  const fincaNombre = finca.nombre_finca || finca.nombre || 'Finca La Esperanza';
+    'Sin registrar';
+  const fincaNombre = finca.nombre_finca || finca.nombre || 'Sin registrar';
 
   let estadoCaficultor = 'En Evaluación';
   let estadoEmpresa = 'Pendiente';
-  let estadoOferta = 'Publicada';
+  let estadoOferta = 'No publicada';
   let estadoLibre = 'Disponible';
 
   if (raw.estado === 'OFERTA_PUBLICADA') {
@@ -213,10 +213,10 @@ export function mapPreoferta(
     estadoEmpresa = 'Publicada';
     estadoOferta = 'Publicada';
     estadoLibre = 'Aceptada';
-  } else if (raw.estado === 'CONTRATADA' || raw.estado === 'Aprobada' || raw.estado === 'Aceptada') {
-    estadoCaficultor = 'Aprobada';
+  } else if (raw.estado === 'CONTRATADA') {
+    estadoCaficultor = 'Vendida';
     estadoEmpresa = 'Aprobada';
-    estadoOferta = 'Publicada';
+    estadoOferta = 'Vendida';
     estadoLibre = 'Aceptada';
   } else if (raw.estado === 'EN_INSPECCION_CAMPO' || raw.estado === 'Asignada') {
     estadoEmpresa = 'Asignada';
@@ -300,13 +300,13 @@ export function mapPreoferta(
     ubicacion: `${finca.municipio || 'Piendamó'}, ${finca.departamento || 'Cauca'}`,
     altura_msnm: Number(finca.altitud_msnm ?? 1850),
     caficultor_nombre: cafNombre,
-    caficultor_telefono: caf.telefono_movil || caf.telefono || '+573117654321',
-    caficultor_correo: caf.correo || 'productor@conexcoffee.com',
-    empresa_cedente: 'Improcafé Colombia S.A.S.',
-    empresa: 'Improcafé Colombia S.A.S.',
+    caficultor_telefono: caf.telefono_movil || caf.telefono || null,
+    caficultor_correo: caf.correo_electronico || caf.correo || caf.email || null,
+    empresa_cedente: finca.empresa_nombre || null,
+    empresa: finca.empresa_nombre || null,
     tecnico_asignado: raw.tecnico_asignado || null,
     puedeAsignarTecnico: raw.puede_asignar_tecnico ?? (
-      ['OFERTA_DIRECTA_ASIGNADA', 'EN_INSPECCION_CAMPO'].includes(raw.estado)
+      ['OFERTA_DIRECTA_ASIGNADA', 'EN_INSPECCION_CAMPO', 'PENDIENTE_EVALUACION_LAB'].includes(raw.estado)
       && !raw.laboratorio_asignado_id && !raw.evaluacion_fisica_id && !raw.sesion_catacion_id),
     estadoFlujo: raw.estado_flujo || estadoEmpresa,
     puedeAsignarLaboratorio: Boolean(raw.puede_asignar_laboratorio),
@@ -333,25 +333,26 @@ export function mapPreoferta(
     },
     caficultor: {
       nombre: cafNombre,
-      telefono: caf.telefono_movil || caf.telefono || '+573117654321',
-      correo: caf.correo || 'productor@conexcoffee.com',
-      direccion: `Vereda ${finca.vereda || 'El Carmen'}`,
+      telefono: caf.telefono_movil || caf.telefono || null,
+      correo: caf.correo_electronico || caf.correo || caf.email || null,
+      direccion: caf.direccion || null,
       pais: 'Colombia',
-      municipio: finca.municipio || 'Piendamó',
+      municipio: caf.municipio || null,
+      departamento: caf.departamento || null,
       finca: fincaNombre,
       vereda: finca.vereda || 'El Carmen',
       altura_msnm: Number(finca.altitud_msnm ?? 1850),
-      asociacion: finca.historia_familiar || 'Asociación de Cafés Especiales',
+      asociacion: finca.empresa_nombre || null,
     },
     finca: {
       nombre: fincaNombre,
       vereda: finca.vereda || 'El Carmen',
       altura_msnm: Number(finca.altitud_msnm ?? 1850),
-      asociacion: finca.historia_familiar || 'Asociación de Cafés Especiales',
-      area_cafe_ha: Number(finca.area_total_hectareas ?? 4.5),
-      area_otros_cultivos_ha: 0.5,
-      area_conservacion_ha: Number(finca.area_protegida_hectareas ?? 0.5),
-      cedula_numero: caf.numero_documento || '1061987654',
+      asociacion: finca.empresa_nombre || null,
+      area_cafe_ha: finca.area_cafe_hectareas == null ? null : Number(finca.area_cafe_hectareas),
+      area_otros_cultivos_ha: finca.area_otros_cultivos_hectareas == null ? null : Number(finca.area_otros_cultivos_hectareas),
+      area_conservacion_ha: finca.area_protegida_hectareas == null ? null : Number(finca.area_protegida_hectareas),
+      cedula_numero: caf.numero_documento || null,
     },
   };
 }
