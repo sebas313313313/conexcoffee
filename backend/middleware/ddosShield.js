@@ -93,14 +93,14 @@ export const ddosShield = async (req, res, next) => {
     blacklistedIps.set(clientIp, now + BLOCK_DURATION_MS);
     ipRequestHistory.delete(clientIp);
 
-    console.warn(`🚨 [DDoS Shield] IP Bloqueada por tráfico anómalo: ${clientIp} (${history.count} peticiones en ${WINDOW_MS / 1000}s)`);
+    console.warn(`[DDoS Shield] IP Bloqueada por tráfico anómalo: ${clientIp} (${history.count} peticiones en ${WINDOW_MS / 1000}s)`);
 
     // Enviar Alerta Push y registrar en Base de Datos (con control de cooldown)
     const lastAlert = alertCooldowns.get(clientIp) || 0;
     if (now - lastAlert > ALERT_COOLDOWN_MS) {
       alertCooldowns.set(clientIp, now);
 
-      const alertTitle = '🚨 Alerta de Tráfico Anómalo (DDoS)';
+      const alertTitle = 'Alerta de Tráfico Anómalo (DDoS)';
       const alertMsg = `Se detectó un pico inusual de ${history.count} peticiones en ${WINDOW_MS / 1000}s desde la IP ${clientIp}. La IP ha sido bloqueada temporalmente por 15 minutos.`;
 
       // 1. Notificación Push a SuperAdmins
