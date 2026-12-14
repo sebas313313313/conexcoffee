@@ -1,9 +1,9 @@
+import { pedidoEstadoLabel } from '@/lib/estadosPedido';
 import { useState } from 'react';
 import { ArrowRight, Globe, Search } from 'lucide-react';
 import { Button, Card } from '@/components/ui';
 import ModalBase from '@/components/modals/ModalBase';
 import { useBroker } from '@/hooks/useBroker';
-import { crearCarteraDemo } from '../data/carteraDemo';
 
 const usd = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'USD', currencyDisplay: 'code' });
 const kilos = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2 });
@@ -11,8 +11,7 @@ const fecha = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeZone: 
 
 export default function BrokerCompradoresPage() {
   const { cartera: { pais, clientes: clientesReales }, loading, error, refetch } = useBroker();
-  const mostrarDemo = import.meta.env.DEV && Boolean(pais) && !loading && !error && clientesReales.length === 0;
-  const clientes = mostrarDemo ? crearCarteraDemo(pais) : clientesReales;
+  const clientes = clientesReales;
   const [busqueda, setBusqueda] = useState('');
   const [clienteId, setClienteId] = useState(null);
   const cliente = clientes.find((item) => item.id === clienteId);
@@ -30,15 +29,10 @@ export default function BrokerCompradoresPage() {
           {pais || 'Mercado asignado'}
         </p>
         <h1 className="mt-2 text-2xl font-extrabold text-surface-900">Compradores</h1>
-        <p className="mt-1 text-sm text-surface-600">Consulta los clientes de tu mercado con anticipos o pagos completos.</p>
+        <p className="mt-1 text-sm text-surface-600">Consulta compradores de tus contenedores con anticipos o pagos completos registrados.</p>
       </header>
 
       <Card>
-        {mostrarDemo && (
-          <p className="mb-4 rounded-lg bg-brand-tint px-3 py-2 text-sm font-medium text-brand-terracota">
-            Datos de prueba · Clientes y pedidos ficticios de {pais}.
-          </p>
-        )}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-surface-200 pb-4">
           <h2 className="font-semibold text-surface-900">Cartera de clientes <span className="ml-1 text-sm text-surface-500">({clientes.length})</span></h2>
           <label className="relative w-full sm:w-72">
@@ -77,12 +71,12 @@ export default function BrokerCompradoresPage() {
           ) : <p className="py-8 text-sm text-surface-600">
             {!pais ? 'Tu perfil de broker no tiene un país de operación disponible.'
               : termino ? 'No se encontraron clientes para esta búsqueda.'
-              : 'Todavía no hay pedidos con pagos registrados en este mercado.'}
+              : 'Todavía no hay pedidos con pagos registrados en tus contenedores.'}
           </p>}
       </Card>
 
       <ModalBase isOpen={Boolean(cliente) && !loading && !error} onClose={() => setClienteId(null)}
-        title={cliente ? `${cliente.nombre_empresa}${mostrarDemo ? ' · Datos de prueba' : ''}` : 'Historial de compras'} size="2xl">
+        title={cliente ? `${cliente.nombre_empresa}` : 'Historial de compras'} size="2xl">
         {cliente && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -100,7 +94,7 @@ export default function BrokerCompradoresPage() {
                   <div className="text-right">
                     <p className="font-semibold text-surface-900">{usd.format(pedido.montoPagado)} pagados</p>
                     <p className="text-surface-500">
-                      {kilos.format(pedido.total_kilos)} kg · {pedido.pagoCompleto ? 'Pago completo' : 'Anticipo pagado'}
+                      {kilos.format(pedido.total_kilos)} kg · {pedidoEstadoLabel(pedido.estado)}
                     </p>
                     {!pedido.pagoCompleto && <p className="text-surface-500">Total del pedido: {usd.format(pedido.monto_total_usd)}</p>}
                   </div>

@@ -42,6 +42,16 @@ export const resourceAliases = { auth: 'usuarios-sistema', contenedores: 'conten
 const operation = (method, path, allowed) => ({ method, path, allowed: fields(allowed) });
 // Las operaciones especiales se resuelven antes que el CRUD genérico.
 const operations = [
+  operation('POST', /^broker-panel\/eventos$/, 'tipo titulo descripcion lugar direccion ciudad pais fecha_inicio fecha_fin cupo'),
+  operation('POST', /^broker-panel\/eventos\/[^/]+\/asistentes$/, 'nombre empresa correo telefono observaciones'),
+  operation('PATCH', /^broker-panel\/eventos\/[^/]+\/asistentes\/[^/]+$/, 'estado'),
+  operation('PATCH', /^broker-panel\/eventos\/[^/]+\/cierre$/, 'estado'),
+  operation('POST', /^broker-panel\/pedidos\/[^/]+\/envio$/, 'empresa_courier numero_guia_rastreo destinatario direccion_entrega ciudad pais fecha_envio observaciones_envio'),
+  operation('POST', /^broker-panel\/pedidos\/[^/]+\/entrega$/, 'fecha_entrega recibido_por observaciones_entrega'),
+  operation('POST', /^broker-panel\/muestras\/recepciones$/, 'codigo_qr'),
+  operation('POST', /^inventario-precintos-qr\/[^/]+\/despacho-broker$/, 'broker_id empresa_courier numero_guia_rastreo fecha_despacho'),
+  operation('POST', /^broker-panel\/muestras\/envios$/, 'destinatario items empresa_courier numero_guia_rastreo fecha_envio observaciones'),
+  operation('POST', /^broker-panel\/muestras\/envios\/[^/]+\/entrega$/, 'fecha_entrega recibido_por observaciones'),
   operation('POST', /^inspecciones-finca$/, [...inspectionFields, 'token_qr_muestra_lab', 'token_qr_muestra_comercial'].join(' ')),
   operation('POST', /^inventario-precintos-qr\/validar-muestra$/, 'codigo preoferta_id'),
   operation('POST', /^usuarios-sistema\/(register|registro)$/, 'correo_electronico email correo contrasena password rol_principal role nombre_empresa company firstName lastName tipo_entidad identificacion_tributaria taxId pais_destino country ciudad city direccion_entrega address telefono_contacto phone'),

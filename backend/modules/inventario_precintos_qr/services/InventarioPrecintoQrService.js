@@ -90,7 +90,12 @@ export class InventarioPrecintoQrService extends BaseService {
       { replacements: { ids } }
     );
     const ofertas = new Map(vinculos.map((v) => [v.precinto_id, v.codigo_preoferta]));
-    return { data: rows.map((row) => ({ ...row, codigo_oferta: ofertas.get(row.id) || null })), meta: result.meta };
+    const [envios]=rows.some(row=>row.muestra_destino==='COMERCIAL') ? await sequelize.query(
+      `SELECT e.precinto_id,e.codigo,e.broker_id,b.nombre_empresa AS broker_nombre,e.fecha_despacho,e.recibido_en
+       FROM logistica.envios_granel_broker e JOIN personas.brokers b ON b.id=e.broker_id WHERE e.precinto_id IN (:ids)`,
+      {replacements:{ids}}) : [[]];
+    return { data: rows.map((row) => ({ ...row, codigo_oferta: ofertas.get(row.id) || null,
+      despacho_broker:envios.find(envio=>envio.precinto_id===row.id) || null })), meta: result.meta };
   }
 
   async entregarLote(actor, input) {

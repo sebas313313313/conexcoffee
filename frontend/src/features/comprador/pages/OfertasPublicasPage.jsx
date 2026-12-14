@@ -1,3 +1,4 @@
+import { pedidoEstadoLabel } from '@/lib/estadosPedido';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Card, Button } from '@/components/ui';
@@ -62,7 +63,7 @@ export default function OfertasPublicasPage() {
         <p className="font-semibold">{order.codigo_pedido} · {order.codigo_preoferta}</p>
         <p>{order.cantidad_unidades} sacos · {order.total_kilos} kg · USD {order.monto_total_usd}</p>
         <p>Destino: {order.pais_destino}, {order.puerto_destino} · {order.contenedor_id ? 'Contenedor asignado' : 'Pendiente de asignación a contenedor'}</p>
-        <p>Estado: {order.estado.replace(/_/g, ' ')}</p>
+        <p>Estado: {pedidoEstadoLabel(order.estado)}</p>
       </div>)}
     </Card>}
     {selected && <ComprarSacos key={selected.id} oferta={selected} onClose={() => setSelected(null)} onSave={comprar} />}

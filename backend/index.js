@@ -26,6 +26,7 @@ import { EmpresaExportadoraRouter } from './modules/empresas_exportadoras/Empres
 import { AsistenteTecnicoRouter } from './modules/asistentes_tecnicos/AsistenteTecnico.js';
 import { LaboratorioRouter } from './modules/laboratorios/Laboratorio.js';
 import { BrokerRouter } from './modules/brokers/Broker.js';
+import BrokerPanelRouter from './modules/brokers/BrokerPanelRouter.js';
 import { CompradorInternacionalRouter } from './modules/compradores_internacionales/CompradorInternacional.js';
 import FincaRouter from './modules/fincas/router/FincaRouter.js';
 import VariedadCafeRouter from './modules/variedades_cafe/router/VariedadCafeRouter.js';
@@ -154,6 +155,7 @@ app.use('/api/empresas-exportadoras', EmpresaExportadoraRouter);
 app.use('/api/asistentes-tecnicos', AsistenteTecnicoRouter);
 app.use('/api/laboratorios', LaboratorioRouter);
 app.use('/api/brokers', BrokerRouter);
+app.use('/api/broker-panel', BrokerPanelRouter);
 app.use('/api/compradores-internacionales', CompradorInternacionalRouter);
 app.use('/api/fincas', FincaRouter);
 app.use('/api/variedades-cafe', VariedadCafeRouter);

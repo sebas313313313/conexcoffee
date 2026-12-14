@@ -1,3 +1,4 @@
+import { pedidoEstadoLabel } from '../lib/estadosPedido.js';
 // ============================================
 // Mappers de Dominio — ConexCoffee
 // ============================================
@@ -882,13 +883,6 @@ export function mapPedido(
   const total = Number((subtotal + flete).toFixed(2));
   const cafNombre = `${caf.nombres || 'Pedro Nel'} ${caf.apellidos || 'García'}`.trim();
 
-  const estadoMap = {
-    PENDIENTE_ANTICIPO_30: 'Pago pendiente',
-    ANTICIPO_PAGADO_RESERVADO: 'Pago aceptado',
-    PENDIENTE_SALDO_70: 'Compra en camino',
-    PAGADO_TOTAL_AUTORIZADO: 'Entregado',
-    CANCELADO: 'Pago rechazado',
-  };
 
   return {
     ...raw,
@@ -915,8 +909,9 @@ export function mapPedido(
     total,
     monto: `$${subtotal.toLocaleString('en-US')} USD`,
     comision: `$${(subtotal * 0.05).toLocaleString('en-US')} USD`,
-    estado: estadoMap[raw.estado] || 'Pago aceptado',
-    estadoBroker: raw.estado === 'PAGADO_TOTAL_AUTORIZADO' ? 'Firmado' : 'En Negociación',
+    estadoCodigo: raw.estado,
+    estado: pedidoEstadoLabel(raw.estado),
+    estadoBroker: pedidoEstadoLabel(raw.estado),
     metodo_pago: 'Transferencia Internacional / Stripe (30% Anticipo / 70% Embarque)',
     referencia_pago: raw.codigo_pedido || 'PED-2026-0089',
     naviera: 'Maersk Line — Contenedor Refrigerado',

@@ -1,3 +1,4 @@
+import { ESTADOS_PEDIDO, pedidoEstadoLabel } from '@/lib/estadosPedido';
 import { useState, useRef } from 'react';
 import { ModuloCabecera } from '@/components/data-display';
 import {
@@ -5,10 +6,6 @@ import {
   Eye,
   ShoppingBag,
   Users,
-  CheckCircle2,
-  Clock,
-  Truck,
-  XCircle,
   Pencil,
   Globe2,
   Mail,
@@ -61,7 +58,7 @@ export default function ComprasPage() {
       p.pais_destino.toLowerCase().includes(term);
 
     const matchesEstado =
-      filtroEstado === 'todos' || p.estado.toLowerCase() === filtroEstado.toLowerCase();
+      filtroEstado === 'todos' || p.estadoCodigo === filtroEstado;
 
     return matchesSearch && matchesEstado;
   });
@@ -105,44 +102,11 @@ export default function ComprasPage() {
 
   // Badge de estado de compra
   const renderBadgeEstado = (estado) => {
-    switch (estado) {
-      case 'Pago aceptado':
-        return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-            <CheckCircle2 className="w-3.5 h-3.5" /> Pago aceptado
-          </span>
-        );
-      case 'Compra en camino':
-        return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200">
-            <Truck className="w-3.5 h-3.5" /> Compra en camino
-          </span>
-        );
-      case 'Pago pendiente':
-        return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
-            <Clock className="w-3.5 h-3.5" /> Pago pendiente
-          </span>
-        );
-      case 'Entregado':
-        return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-teal-50 text-teal-800 border border-teal-200">
-            <CheckCircle2 className="w-3.5 h-3.5" /> Entregado
-          </span>
-        );
-      case 'Pago rechazado':
-        return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
-            <XCircle className="w-3.5 h-3.5" /> Pago rechazado
-          </span>
-        );
-      default:
-        return (
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-stone-100 text-stone-700">
-            {estado}
-          </span>
-        );
-    }
+    return (
+      <span className="inline-flex items-center rounded-full bg-surface-100 px-2.5 py-0.5 text-xs font-semibold text-surface-800">
+        {pedidoEstadoLabel(estado)}
+      </span>
+    );
   };
 
   return (
@@ -217,11 +181,9 @@ export default function ComprasPage() {
               className="text-sm border border-surface-200 rounded-xl px-3 py-2 bg-surface-50 focus:outline-none focus:ring-2 focus:ring-brand-terracota/20 cursor-pointer text-surface-700"
             >
               <option value="todos">Todos los estados</option>
-              <option value="pago aceptado">Pago aceptado</option>
-              <option value="compra en camino">Compra en camino</option>
-              <option value="pago pendiente">Pago pendiente</option>
-              <option value="entregado">Entregado</option>
-              <option value="pago rechazado">Pago rechazado</option>
+              {Object.entries(ESTADOS_PEDIDO).map(([codigo, etiqueta]) => (
+                <option key={codigo} value={codigo}>{etiqueta}</option>
+              ))}
             </select>
           </div>
         )}
@@ -269,7 +231,7 @@ export default function ComprasPage() {
                       <td className="py-3 px-4 text-right font-bold text-surface-900">
                         ${pedido.total.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                       </td>
-                      <td className="py-3 px-4 text-center">{renderBadgeEstado(pedido.estado)}</td>
+                      <td className="py-3 px-4 text-center">{renderBadgeEstado(pedido.estadoCodigo)}</td>
                       <td className="py-3 px-4 text-center">
                         <ActionButton
                           icon={Eye}

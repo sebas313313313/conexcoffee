@@ -7,10 +7,12 @@ import { ModalBase } from '@/components/modals';
 import { useEmpresa } from '@/hooks/useEmpresa';
 import useAuth from '@/hooks/useAuth';
 import { getErrorMessage } from '@/lib/axios';
+import DespacharMuestraBrokerModal from '../components/DespacharMuestraBrokerModal';
 
 export default function EmpresaPrecintosPage() {
   const { precintos, precintosMeta, cargarPrecintos, crearLotePrecintos, entregarPrecintos, anularPrecinto, generarQrPrecintos, tecnicos } = useEmpresa();
   const { user } = useAuth();
+  const [muestraDespacho,setMuestraDespacho] = useState(null);
   const [page, setPage] = useState(1);
   const [cantidad, setCantidad] = useState(100);
   const [tipoPrecinto, setTipoPrecinto] = useState('SACO');
@@ -165,6 +167,9 @@ export default function EmpresaPrecintosPage() {
                     className="inline-flex items-center gap-1.5 font-semibold text-brand-terracota hover:underline disabled:opacity-40">
                     <Eye className="h-4 w-4" aria-hidden="true" />Ver QR
                   </button>
+                  {p.tipo_precinto==='MUESTRA' && p.muestra_destino==='COMERCIAL' && p.estado==='VINCULADO_A_MUESTRA' && (p.despacho_broker
+                    ? <span className="text-xs text-surface-500">{p.despacho_broker.recibido_en?'Recibida por':'Enviada a'} {p.despacho_broker.broker_nombre}</span>
+                    : <button type="button" onClick={()=>setMuestraDespacho(p)} className="font-semibold text-brand-terracota hover:underline">Despachar al broker</button>)}
                   <button type="button" disabled={busy || !['EN_BODEGA_EMPRESA','EN_CUSTODIA_TECNICO'].includes(p.estado)} onClick={() => { setPrecintoAnulacion(p); setMotivoAnulacion(''); setErrorAnulacion(''); }} className="text-danger-700 disabled:opacity-40">Anular</button>
                 </div>
               </td>
@@ -178,6 +183,7 @@ export default function EmpresaPrecintosPage() {
           <button type="button" disabled={imprimiendo || page >= (precintosMeta?.totalPages || 1)} onClick={() => { setImpresion(null); setSeleccion([]); setPage(page + 1); }} className="disabled:opacity-40">Siguiente</button>
         </div>
       </div>
+      {muestraDespacho && <DespacharMuestraBrokerModal precinto={muestraDespacho} onClose={()=>setMuestraDespacho(null)} onSaved={()=>cargarPrecintos(page)} />}
       <ModalBase isOpen={Boolean(precintoVistaPrevia)} onClose={() => setPrecintoVistaPrevia(null)} title="Vista previa del QR" size="sm">
         <div className="space-y-3 py-2 text-center">
           <p className="break-all font-mono text-sm font-semibold text-surface-900">{precintoVistaPrevia?.codigo_suncho_precinto}</p>

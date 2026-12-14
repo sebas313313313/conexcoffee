@@ -34,7 +34,14 @@
     "test:stress:e2e:quick": "k6 run --vus 10 --duration 15s k6/e2e-roles-stress.js",
     "test:stress:max": "k6 run --stage 30s:100,1m:300,1m:600,1m:1000,1m:1500,45s:0 k6/stress-test.js",
     "db:migrate:tipos-precinto": "node scripts/migrate-tipos-precinto.js",
-    "test:muestras-precinto": "node scripts/verify-muestras-precinto.js"
+    "test:muestras-precinto": "node scripts/verify-muestras-precinto.js",
+    "db:migrate:banco-muestras-broker": "node scripts/migrate-banco-muestras-broker.js",
+    "test:banco-muestras-broker": "node scripts/verify-banco-muestras-broker.js",
+    "db:migrate:recepcion-qr-broker": "node scripts/migrate-recepcion-qr-broker.js",
+    "db:migrate:entregas-pedidos-broker": "node scripts/migrate-entregas-pedidos-broker.js",
+    "test:entregas-pedidos-broker": "node scripts/verify-entregas-pedidos-broker.js",
+    "db:migrate:eventos-broker": "node scripts/migrate-eventos-broker.js",
+    "test:eventos-broker": "node scripts/verify-eventos-broker.js"
   },
   "keywords": [
     "nodejs",

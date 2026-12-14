@@ -269,6 +269,13 @@ export default class PreofertaWorkflowService {
   async resultadosEmpresa(id, actor) {
     return sequelize.transaction(async transaction => {
       const { pre } = await this.deEmpresa(id, actor, transaction);
+      return this.resultadosConsulta(pre,transaction);
+    });
+  }
+
+  // Lectura compartida: el llamador debe comprobar el acceso al registro.
+  async resultadosConsulta(pre,transaction) {
+      const id=pre.id;
       const [flow] = await this.snapshots([id], transaction);
       const physical = flow.evaluacion_fisica_id
         ? await EvaluacionFisica.findByPk(flow.evaluacion_fisica_id, { transaction }) : null;
@@ -283,13 +290,20 @@ export default class PreofertaWorkflowService {
       { replacements: { sesionId: flow.sesion_catacion_id }, transaction }) : [[]];
       return { preoferta_id: pre.id, codigo: pre.codigo_preoferta, ...flow,
         analisis_fisico: physical?.toJSON() ?? null, catadores, inspeccion:await this.inspeccionCampo(id,transaction) };
-    });
   }
 
   async detalleEmpresa(id,actor){
     return sequelize.transaction(async transaction=>{
       await this.deEmpresa(id,actor,transaction);
+      return this.detalleConsulta(id,transaction);
+    });
+  }
+
+  // Lectura compartida, invocada después de autorizar empresa o broker.
+  async detalleConsulta(id,transaction){
       const [rows]=await sequelize.query(`SELECT p.*,
+        jsonb_build_object('id',eo.id,'nombre',eo.razon_social,'telefono',eo.telefono_contacto,
+          'correo',ue.correo_electronico) AS empresa_oferta,
         jsonb_build_object('id',c.id,'nombres',c.nombres,'apellidos',c.apellidos,'tipo_documento',c.tipo_documento,
           'numero_documento',c.numero_documento,'telefono_movil',c.telefono_movil,'correo_electronico',u.correo_electronico,
           'departamento',c.departamento,'municipio',c.municipio,'direccion',c.direccion,
@@ -299,18 +313,19 @@ export default class PreofertaWorkflowService {
           'altitud_msnm',f.altitud_msnm,'area_total_hectareas',f.area_total_hectareas,
           'area_cafe_hectareas',f.area_cafe_hectareas,'area_otros_cultivos_hectareas',f.area_otros_cultivos_hectareas,
           'area_protegida_hectareas',f.area_protegida_hectareas,'tipo_manejo',f.tipo_manejo,
-          'historia_familiar',f.historia_familiar,'foto_portada_url',f.foto_portada_url,'imagenes',f.imagenes) END AS finca,
+          'historia_familiar',f.historia_familiar,'certificaciones',f.certificaciones,'foto_portada_url',f.foto_portada_url,'imagenes',f.imagenes) END AS finca,
         v.nombre AS variedad,v.especie
         FROM cosechas.preofertas p
         JOIN personas.caficultores c ON c.id=p.caficultor_id
         LEFT JOIN acceso.usuarios_sistema u ON u.id=c.usuario_id
         LEFT JOIN personas.empresas_exportadoras e ON e.id=c.empresa_exportadora_id
+        LEFT JOIN personas.empresas_exportadoras eo ON eo.id=COALESCE(p.empresa_aliada_asignada_id,c.empresa_exportadora_id)
+        LEFT JOIN acceso.usuarios_sistema ue ON ue.id=eo.usuario_id
         LEFT JOIN agronomia.fincas f ON f.id=p.finca_id
         LEFT JOIN agronomia.variedades_cafe v ON v.id=p.variedad_id WHERE p.id=:id`,{transaction,replacements:{id},logging:false});
       if(!rows[0])throw invalid('No se encontró el detalle de la preoferta');
       const [flow]=await this.snapshots([id],transaction);
       return {...rows[0],flujo:flow,inspeccion:await this.inspeccionCampo(id,transaction)};
-    });
   }
 
   async inspeccionCampo(id,transaction){

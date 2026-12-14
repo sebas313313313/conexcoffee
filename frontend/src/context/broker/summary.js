@@ -1,46 +1,21 @@
 export function selectBrokerSummary(state) {
-  const { contenedores, ventas, muestras, compradores } = state;
-  const totalUsd = ventas.reduce((acc, v) => acc + Number(v.total_venta_usd || 0), 0);
-  const totalComisionesUsd = ventas.reduce((acc, v) => acc + Number(v.comision_broker_usd || 0), 0);
-  const stats = [
-    {
-      label: 'Contenedores en Tracker',
-      value: String(contenedores.length),
-      change: 'Monitoreo satelital y temperatura activa',
-      iconName: 'PackageCheck',
-    },
-    {
-      label: 'Volumen Transado (USD)',
-      value: `$${totalUsd.toLocaleString()} USD`,
-      change: `Comisiones: $${totalComisionesUsd.toLocaleString()} USD`,
-      iconName: 'DollarSign',
-    },
-    {
-      label: 'Muestras Pre-Compra',
-      value: String(muestras.length),
-      change: `${muestras.filter((m) => m.estado.includes('Aprobada')).length} aprobadas para contenedor`,
-      iconName: 'FlaskConical',
-    },
-    {
-      label: 'Compradores Internacionales',
-      value: String(compradores.length),
-      change: 'Cartera activa de importadores & tostadurías',
-      iconName: 'Users',
-    },
-  ];
-
-
-  return { stats };
+ const { contenedores, ventas, ofertasLibres, compradores }=state;
+ return { stats: [
+  { label:'Contenedores asignados',value:String(contenedores.length),iconName:'PackageCheck' },
+  { label:'Ofertas para consulta',value:String(ofertasLibres.length),iconName:'Coffee' },
+  { label:'Pedidos vigentes',value:String(ventas.length),iconName:'DollarSign' },
+  { label:'Compradores vinculados',value:String(compradores.length),iconName:'Users' },
+ ] };
 }
-const normalizeCountry = (country) => String(country ?? '').trim().toLowerCase();
+
 
 export function selectCarteraBroker(state, pais) {
-  if (!normalizeCountry(pais)) return { pais: null, clientes: [] };
+
 
   const porComprador = Map.groupBy(state.pedidosPagados, (pedido) => pedido.comprador_id);
   const clientes = state.compradoresRegistrados.flatMap((cliente) => {
     const compras = porComprador.get(cliente.id);
-    if (normalizeCountry(cliente.pais_destino) !== normalizeCountry(pais) || !compras?.length) return [];
+    if (!compras?.length) return [];
     const historial = compras.map((compra) => {
       const pagoCompleto = compra.estado === 'PAGADO_TOTAL_AUTORIZADO';
       return {

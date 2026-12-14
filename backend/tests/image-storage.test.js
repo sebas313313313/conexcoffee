@@ -80,6 +80,22 @@ test('el repositorio guarda URLs y elimina archivos si la escritura de base de d
   assert.deepEqual(await readdir(storage.directory), []);
 });
 
+test('la imagen destacada del blog se comprime como archivo y solo se persiste su URL', async t => {
+  const storage = await fixture(t);
+  t.mock.method(imageStorage, 'prepare', storage.prepare.bind(storage));
+  let persisted;
+  const repository = new BaseRepository({ rawAttributes: { imagen_destacada_url: {} },
+    create: async data => { persisted = data; return data; } });
+  const result = await repository.create({ titulo: 'Publicación', imagen_destacada_url: dataUrl(await image()) });
+  assert.match(persisted.imagen_destacada_url, /^\/api\/imagenes\/blog-[0-9a-f-]{36}\.webp$/);
+  assert.equal(result.imagen_destacada_url.startsWith('data:'), false);
+  const filename = path.basename(result.imagen_destacada_url);
+  assert.deepEqual(await readdir(storage.directory), [filename]);
+  const metadata = await sharp(await readFile(path.join(storage.directory, filename))).metadata();
+  assert.equal(metadata.format, 'webp');
+  assert.ok(metadata.width <= 1920 && metadata.height <= 1920);
+});
+
 test('HTTP admite multipart y JSON; entrega archivos WebP y exige autenticación para subir', async t => {
   const storage = await fixture(t);
   const auth = (req, res, next) => req.headers.authorization === 'test-session' ? next() : res.sendStatus(401);

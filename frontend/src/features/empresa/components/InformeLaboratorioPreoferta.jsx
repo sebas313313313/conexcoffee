@@ -45,6 +45,10 @@ export function InformeLaboratorioPanel({ preofertaId, onLoaded }) {
     <p>{error}</p><button type="button" onClick={() => { onLoaded?.(null); setRetry(value => value + 1); }} className="underline">Reintentar informe</button>
   </div>;
   if (!result) return <p role="status" className="text-sm text-surface-500">Cargando resultados de laboratorio…</p>;
+  return <InformeLaboratorioContenido result={result} />;
+}
+
+export function InformeLaboratorioContenido({ result }) {
   const physical = result.analisis_fisico;
   return <div className="space-y-5">
     <InspeccionCampoResumen inspeccion={result.inspeccion} />
