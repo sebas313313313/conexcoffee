@@ -1,4 +1,6 @@
+import { useLayoutEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { animate, createScope, stagger } from 'animejs';
 import {
   Coffee,
   Leaf,
@@ -16,6 +18,36 @@ import {
 
 export default function CaficultorDashboardPage() {
   const navigate = useNavigate();
+  const stepsRef = useRef(null);
+
+  useLayoutEffect(() => {
+    const root = stepsRef.current;
+    if (!root) return;
+
+    const scope = createScope({
+      root,
+      mediaQueries: { reducedMotion: '(prefers-reduced-motion: reduce)' },
+    }).add(({ matches }) => {
+      if (matches.reducedMotion) return;
+
+      animate('[data-welcome-step]', {
+        opacity: [0.25, 1],
+        y: [16, 0],
+        delay: stagger(65),
+        duration: 380,
+        ease: 'outCubic',
+      });
+
+      animate('[data-welcome-progress]', {
+        scaleX: [0, 1],
+        delay: stagger(85, { start: 210 }),
+        duration: 430,
+        ease: 'outCubic',
+      });
+    });
+
+    return () => scope.revert();
+  }, []);
 
   // Las métricas se derivan de los datos del servidor (caché compartida
   // con las demás pantallas, así que se mantienen sincronizadas).
@@ -112,13 +144,14 @@ export default function CaficultorDashboardPage() {
       </div>
 
       {/* Grid de las 5 Tarjetas */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div ref={stepsRef} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {pasos.map((item) => {
           const Icono = item.icono;
           return (
             <div
               key={item.paso}
-              className="bg-white rounded-2xl border border-stone-200 p-6 flex flex-col justify-between shadow-xs hover:border-stone-300 transition-colors"
+              data-welcome-step
+              className="bg-white rounded-2xl border border-stone-200 p-6 flex flex-col justify-between shadow-xs hover:border-stone-300 focus-within:border-brand-terracota/50 transition-colors"
             >
               <div>
                 {/* Cabecera del Paso */}
@@ -155,7 +188,8 @@ export default function CaficultorDashboardPage() {
                   {item.porcentaje !== null && (
                     <div className="w-full bg-stone-200 rounded-full h-2 overflow-hidden mt-1">
                       <div
-                        className={`h-full rounded-full transition-all duration-300 ${item.colorBarra}`}
+                        data-welcome-progress
+                        className={`h-full origin-left rounded-full ${item.colorBarra}`}
                         style={{ width: `${item.porcentaje}%` }}
                       />
                     </div>
@@ -167,10 +201,10 @@ export default function CaficultorDashboardPage() {
               <button
                 type="button"
                 onClick={() => navigate(item.ruta)}
-                className="w-full py-2.5 px-4 bg-brand-terracota hover:bg-brand-terracota-dark text-white text-xs font-bold rounded-xl transition-colors flex items-center justify-center gap-2 shadow-xs cursor-pointer active:scale-[0.99]"
+                className="group w-full py-2.5 px-4 bg-brand-terracota hover:bg-brand-terracota-dark text-white text-xs font-bold rounded-xl transition-colors flex items-center justify-center gap-2 shadow-xs cursor-pointer motion-safe:active:scale-[0.99]"
               >
                 <span>Continuar</span>
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight aria-hidden="true" className="w-4 h-4 motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5 motion-safe:group-focus-visible:translate-x-0.5" />
               </button>
             </div>
           );
