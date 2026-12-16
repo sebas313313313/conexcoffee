@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   ClipboardCheck,
   CheckCircle2,
@@ -17,8 +17,10 @@ import toast from 'react-hot-toast';
 import { getErrorMessage } from '@/lib/axios';
 import { useTecnico } from '@/hooks/useTecnico';
 import { inspectionConditions,inspectionAssessment } from '../lib/condicionesInspeccion';
-import { imageFileDataUrl } from '@/lib/imageFile';
+import { prepararFotoInspeccion, fotosInspeccionPayload } from '../lib/fotosInspeccion';
 import PrecintoCamera from './PrecintoCamera';
+import LectorContinuoSacos from './LectorContinuoSacos';
+import { pesoSacoValido } from '../lib/colaSacos';
 
 const EMPAQUES_HERMETICOS = [
   { id: 'GrainPro', label: 'Bolsa Hermética GrainPro' },
@@ -59,7 +61,9 @@ function InspeccionTecnicaForm({
     humedad_evidencia: null,
     sacos: null,
   });
-  const [fotosPreview, setFotosPreview] = useState({});
+  const [leyendoFotos,setLeyendoFotos] = useState({});
+  const lecturasFoto = useRef({});
+  useEffect(()=>()=>{lecturasFoto.current={};},[]);
 
   // Paso 3: Custodia, Muestras y Sacos Individuales
   const [muestras, setMuestras] = useState({
@@ -88,26 +92,33 @@ function InspeccionTecnicaForm({
 
   if (!isOpen) return null;
   const assessment=inspectionAssessment(condiciones);
+  const leyendoFoto=Object.values(leyendoFotos).some(Boolean);
 
   // Validación de Humedad: 10.0% a 11.0% (Límite crítico 12.5%)
   const numHumedad = parseFloat(humedad);
   const humedadValida = !isNaN(numHumedad) && numHumedad >= 10.0 && numHumedad <= 11.0;
   const excedeExportable = !isNaN(numHumedad) && numHumedad > 12.5;
 
-  const handleFotoChange = (e, tipo) => {
+  const handleFotoChange = async (e, tipo) => {
     const file = e.target.files?.[0];
+    e.target.value='';
     if (!file) return;
-
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error('La imagen no debe superar los 5 MB');
-      return;
+    const lectura=Symbol(tipo);
+    lecturasFoto.current[tipo]=lectura;
+    setLeyendoFotos(prev=>({...prev,[tipo]:true}));
+    try {
+      const foto=await prepararFotoInspeccion(file);
+      if(lecturasFoto.current[tipo]===lectura)setFotos(prev=>({...prev,[tipo]:foto}));
+    } catch(err) {
+      if(lecturasFoto.current[tipo]===lectura)toast.error(`${getErrorMessage(err)}. Vuelve a seleccionar la foto desde un archivo disponible en el dispositivo.`);
+    } finally {
+      if(lecturasFoto.current[tipo]===lectura)setLeyendoFotos(prev=>({...prev,[tipo]:false}));
     }
-
-    setFotos((prev) => ({ ...prev, [tipo]: file }));
-    setFotosPreview((prev) => ({
-      ...prev,
-      [tipo]: URL.createObjectURL(file),
-    }));
+  };
+  const quitarFoto = tipo => {
+    lecturasFoto.current[tipo]=Symbol(tipo);
+    setLeyendoFotos(prev=>({...prev,[tipo]:false}));
+    setFotos(prev=>({...prev,[tipo]:null}));
   };
 
   const avanzarPaso1 = () => {
@@ -124,6 +135,7 @@ function InspeccionTecnicaForm({
   };
 
   const avanzarPaso2 = () => {
+    if(leyendoFoto){toast.error('Espera a que termine de cargarse la foto.');return;}
     if (isNaN(numHumedad)) {
       toast.error('Ingresa la medición de humedad del hidrómetro.');
       return;
@@ -199,7 +211,8 @@ function InspeccionTecnicaForm({
 
   const handleFinalizar = async (e) => {
     e.preventDefault();
-    if(loading)return;
+    if(loading || leyendoFoto || scanTarget==='SACO')return;
+    if(!fotos.almacenamiento || !humedadValida){setPaso(2);toast.error('Revisa la humedad y adjunta la foto de almacenamiento.');return;}
     if(!preofertaActivaId){toast.error('Selecciona la preoferta asignada antes de registrar la visita.');return;}
     if(!assessment.complete || (assessment.requiresNotes && !condiciones.observaciones_tecnicas.trim())){setPaso(1);toast.error('Completa las condiciones y las observaciones de incumplimiento.');return;}
     if (!muestras.LABORATORIO.precinto || !muestras.COMERCIAL.precinto) {
@@ -209,13 +222,7 @@ function InspeccionTecnicaForm({
 
     setLoading(true);
     try {
-      const fotosUrls = await Promise.all(Object.entries(fotos)
-        .filter(([, file]) => Boolean(file))
-        .map(async ([tipo, file]) => ({
-          tipo,
-          nombre: file.name,
-          url: await imageFileDataUrl(file),
-        })));
+      const fotosUrls = fotosInspeccionPayload(fotos);
 
       const payload = {
         preoferta_id: preofertaActivaId,
@@ -270,7 +277,8 @@ function InspeccionTecnicaForm({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            disabled={scanTarget==='SACO'}
+            onClick={() => {if(scanTarget!=='SACO')onClose();}}
             className="p-1.5 text-surface-400 hover:text-surface-700 hover:bg-surface-100 rounded-lg transition-colors cursor-pointer"
           >
             <X className="h-5 w-5" />
@@ -459,7 +467,7 @@ function InspeccionTecnicaForm({
                 )}
               </div>
 
-              {/* Carga de Fotos para Azure Cloud */}
+              {/* Evidencias preparadas al seleccionar para conservarlas durante la inspección. */}
               <div className="p-4 rounded-2xl border border-surface-200 bg-surface-50 space-y-3">
                 <div className="flex items-center justify-between">
                   <h4 className="font-bold text-surface-800 text-xs uppercase tracking-wider flex items-center gap-1.5">
@@ -471,24 +479,22 @@ function InspeccionTecnicaForm({
                   </span>
                 </div>
 
+                {leyendoFoto && <p role="status" className="text-sm text-surface-600">Leyendo foto… Espera antes de continuar.</p>}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="p-3 bg-white rounded-xl border border-surface-200 space-y-2">
                     <span className="text-xs font-semibold text-surface-700 block">
                       1. Almacenamiento / Estibas *
                     </span>
-                    {fotosPreview.almacenamiento ? (
+                    {fotos.almacenamiento ? (
                       <div className="relative h-28 rounded-lg overflow-hidden border border-surface-200">
                         <img
-                          src={fotosPreview.almacenamiento}
+                          src={fotos.almacenamiento.url}
                           alt="Almacenamiento"
                           className="w-full h-full object-cover"
                         />
                         <button
                           type="button"
-                          onClick={() => {
-                            setFotos((p) => ({ ...p, almacenamiento: null }));
-                            setFotosPreview((p) => ({ ...p, almacenamiento: null }));
-                          }}
+                          onClick={() => quitarFoto('almacenamiento')}
                           className="absolute top-1 right-1 bg-black/60 text-white p-1 rounded-full hover:bg-black"
                         >
                           <X className="h-3 w-3" />
@@ -500,7 +506,8 @@ function InspeccionTecnicaForm({
                         <span className="text-xs text-surface-500">Subir foto</span>
                         <input
                           type="file"
-                          accept="image/*"
+                          accept="image/jpeg,image/png,image/webp,image/avif"
+                          disabled={leyendoFoto}
                           className="hidden"
                           onChange={(e) => handleFotoChange(e, 'almacenamiento')}
                         />
@@ -512,19 +519,16 @@ function InspeccionTecnicaForm({
                     <span className="text-xs font-semibold text-surface-700 block">
                       2. Finca / Beneficiadero
                     </span>
-                    {fotosPreview.finca ? (
+                    {fotos.finca ? (
                       <div className="relative h-28 rounded-lg overflow-hidden border border-surface-200">
                         <img
-                          src={fotosPreview.finca}
+                          src={fotos.finca.url}
                           alt="Finca"
                           className="w-full h-full object-cover"
                         />
                         <button
                           type="button"
-                          onClick={() => {
-                            setFotos((p) => ({ ...p, finca: null }));
-                            setFotosPreview((p) => ({ ...p, finca: null }));
-                          }}
+                          onClick={() => quitarFoto('finca')}
                           className="absolute top-1 right-1 bg-black/60 text-white p-1 rounded-full hover:bg-black"
                         >
                           <X className="h-3 w-3" />
@@ -536,7 +540,8 @@ function InspeccionTecnicaForm({
                         <span className="text-xs text-surface-500">Subir foto</span>
                         <input
                           type="file"
-                          accept="image/*"
+                          accept="image/jpeg,image/png,image/webp,image/avif"
+                          disabled={leyendoFoto}
                           className="hidden"
                           onChange={(e) => handleFotoChange(e, 'finca')}
                         />
@@ -586,12 +591,12 @@ function InspeccionTecnicaForm({
 
                 {['LABORATORIO','COMERCIAL'].map(destino => <div key={destino} className="space-y-2 rounded-xl border border-surface-200 bg-white p-3">
                   <label className="block text-xs font-semibold text-surface-700" htmlFor={`precinto-${destino}`}>Precinto de muestra · {destino === 'LABORATORIO' ? 'Laboratorio (1 kg)' : 'Comercial (5 kg)'} *</label>
-                  <input id={`precinto-${destino}`} value={muestras[destino].codigo} placeholder="Escanea el QR externo o pega su enlace/serial"
+                  <input disabled={scanTarget==='SACO'} id={`precinto-${destino}`} value={muestras[destino].codigo} placeholder="Escanea el QR externo o pega su enlace/serial"
                     onChange={e => setMuestras(prev => ({ ...prev, [destino]: { codigo: e.target.value, precinto: null } }))}
                     className="w-full rounded-xl border border-surface-200 px-3 py-2 font-mono text-xs" />
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" disabled={Boolean(validandoMuestra)} onClick={() => setScanTarget(destino)} className="inline-flex items-center gap-2 rounded-xl border border-surface-200 px-3 py-2 text-xs font-semibold disabled:opacity-50"><Camera className="h-4 w-4" />Escanear con cámara</button>
-                    <button type="button" disabled={Boolean(validandoMuestra) || !muestras[destino].codigo.trim()} onClick={() => { void validarMuestra(destino,muestras[destino].codigo).catch(() => undefined); }} className="rounded-xl border border-surface-200 px-3 py-2 text-xs font-semibold disabled:opacity-50">{validandoMuestra === destino ? 'Validando…' : 'Validar código'}</button>
+                    <button type="button" disabled={Boolean(validandoMuestra)||scanTarget==='SACO'} onClick={() => setScanTarget(destino)} className="inline-flex items-center gap-2 rounded-xl border border-surface-200 px-3 py-2 text-xs font-semibold disabled:opacity-50"><Camera className="h-4 w-4" />Escanear con cámara</button>
+                    <button type="button" disabled={scanTarget==='SACO' || Boolean(validandoMuestra) || !muestras[destino].codigo.trim()} onClick={() => { void validarMuestra(destino,muestras[destino].codigo).catch(() => undefined); }} className="rounded-xl border border-surface-200 px-3 py-2 text-xs font-semibold disabled:opacity-50">{validandoMuestra === destino ? 'Validando…' : 'Validar código'}</button>
                   </div>
                   {muestras[destino].precinto && <p className="text-xs font-semibold text-brand-teal">Precinto de Muestra validado. Se vinculará al guardar.</p>}
                 </div>)}
@@ -626,6 +631,7 @@ function InspeccionTecnicaForm({
                         placeholder="Pega o escanea el token QR"
                         value={sacoNuevo.token_qr}
                         onChange={(e) => setSacoNuevo({ ...sacoNuevo, token_qr: e.target.value })}
+                        disabled={scanTarget==='SACO'}
                         className="w-full px-3 py-2 text-xs font-mono rounded-xl border border-surface-200 bg-white"
                       />
                     </div>
@@ -640,6 +646,7 @@ function InspeccionTecnicaForm({
                         max="150"
                         value={sacoNuevo.peso_neto_kg}
                         onChange={(e) => setSacoNuevo({ ...sacoNuevo, peso_neto_kg: e.target.value })}
+                        disabled={scanTarget==='SACO'}
                         className="w-full px-3 py-2 text-xs font-semibold rounded-xl border border-surface-200 bg-white"
                       />
                     </div>
@@ -648,16 +655,22 @@ function InspeccionTecnicaForm({
                   <div className="flex items-center justify-between gap-2 pt-1">
                     <button
                       type="button"
-                      onClick={() => setScanTarget(scanTarget === 'SACO' ? null : 'SACO')}
+                      disabled={scanTarget==='SACO'||vinculandoSaco}
+                      onClick={() => {
+                        if(!preofertaActivaId){toast.error('Selecciona una preoferta antes de iniciar.');return;}
+                        const peso=Number(sacoNuevo.peso_neto_kg);
+                        if(!pesoSacoValido(peso,150)){toast.error('Indica el peso de cada saco, entre 0,01 y 150 kg, con hasta dos decimales.');return;}
+                        setScanTarget('SACO');
+                      }}
                       className="px-3 py-1.5 rounded-xl border border-surface-200 text-surface-600 text-xs font-semibold hover:bg-surface-50 inline-flex items-center gap-1.5"
                     >
                       <Camera className="h-3.5 w-3.5 text-brand-terracota" />
-                      {scanTarget === 'SACO' ? 'Detener cámara' : 'Cámara QR'}
+                      {scanTarget === 'SACO' ? 'Lectura continua activa' : 'Lectura continua QR'}
                     </button>
 
                     <button
                       type="button"
-                      disabled={vinculandoSaco || !sacoNuevo.token_qr.trim()}
+                      disabled={scanTarget==='SACO' || vinculandoSaco || !sacoNuevo.token_qr.trim()}
                       onClick={handleSellarSacoIndividual}
                       className="px-4 py-1.5 rounded-xl bg-brand-terracota hover:bg-brand-terracota-dark text-white text-xs font-semibold shadow-xs inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
                     >
@@ -666,7 +679,12 @@ function InspeccionTecnicaForm({
                     </button>
                   </div>
 
-                  {scanTarget === 'SACO' && <PrecintoCamera title="Escanear precinto de saco" onDetected={leerPrecinto} onClose={() => setScanTarget(null)} />}
+                  {scanTarget === 'SACO' && <LectorContinuoSacos preofertaId={preofertaActivaId} codigoPreoferta={visita?.codigo||preofertas.find(item=>item.id===preofertaActivaId)?.codigo_preoferta}
+                    peso={sacoNuevo.peso_neto_kg} vincularSaco={vincularSaco} onClose={async()=>{
+                      try {setSacosSellados(await cargarSacosPreoferta(preofertaActivaId));}
+                      catch {toast.error('Los sacos se guardaron. Actualiza para consultar la lista completa.');}
+                      finally{setScanTarget(null);}
+                    }} />}
                 </div>
 
                 {/* Lista de sacos sellados */}
@@ -714,7 +732,7 @@ function InspeccionTecnicaForm({
           {paso > 1 ? (
             <button
               type="button"
-              disabled={loading}
+              disabled={loading || scanTarget==='SACO'}
               onClick={() => setPaso((p) => p - 1)}
               className="px-4 py-2 rounded-xl border border-surface-200 text-surface-600 font-semibold text-xs hover:bg-surface-50 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
@@ -728,8 +746,8 @@ function InspeccionTecnicaForm({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={onClose}
-              disabled={loading}
+              onClick={() => {if(scanTarget!=='SACO')onClose();}}
+              disabled={loading || scanTarget==='SACO'}
               className="px-4 py-2 rounded-xl border border-surface-200 text-surface-500 font-semibold text-xs hover:bg-surface-50 cursor-pointer disabled:opacity-50"
             >
               Cancelar
@@ -750,7 +768,7 @@ function InspeccionTecnicaForm({
               <button
                 type="button"
                 onClick={avanzarPaso2}
-                disabled={!humedadValida}
+                disabled={!humedadValida || leyendoFoto}
                 className={`px-5 py-2 rounded-xl font-semibold text-xs flex items-center gap-1.5 shadow-md cursor-pointer ${
                   humedadValida
                     ? 'bg-brand-terracota hover:bg-brand-terracota-dark text-white'
@@ -766,7 +784,7 @@ function InspeccionTecnicaForm({
               <button
                 type="button"
                 onClick={handleFinalizar}
-                disabled={loading}
+                disabled={loading || leyendoFoto || scanTarget==='SACO'}
                 className="px-6 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs flex items-center gap-2 shadow-md cursor-pointer disabled:opacity-50"
               >
                 <FileCheck className="h-4 w-4" />

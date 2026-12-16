@@ -9,6 +9,12 @@ import useAuth from '@/hooks/useAuth';
 import { getErrorMessage } from '@/lib/axios';
 import DespacharMuestraBrokerModal from '../components/DespacharMuestraBrokerModal';
 
+const etiquetaTecnico = (tecnico) => {
+  const nombre = [tecnico.nombres, tecnico.apellidos].filter(Boolean).join(' ').trim() || tecnico.nombre || 'Técnico sin nombre';
+  const documento = tecnico.numero_documento || tecnico.numero_identificacion;
+  return documento ? `${nombre} · ${tecnico.tipo_documento || 'Documento'} ${documento}` : nombre;
+};
+
 export default function EmpresaPrecintosPage() {
   const { precintos, precintosMeta, cargarPrecintos, crearLotePrecintos, entregarPrecintos, anularPrecinto, generarQrPrecintos, tecnicos } = useEmpresa();
   const { user } = useAuth();
@@ -64,8 +70,12 @@ export default function EmpresaPrecintosPage() {
   };
 
   const disponibles = precintos.filter((p) => p.estado === 'EN_BODEGA_EMPRESA');
+  const tecnicosPorId = new Map((tecnicos || []).map((tecnico) => [tecnico.id, etiquetaTecnico(tecnico)]));
+  const tecnicoDelPrecinto = (precinto) => precinto.asistente_tecnico_id
+    ? tecnicosPorId.get(precinto.asistente_tecnico_id) || 'Técnico no disponible'
+    : 'Sin asignar';
   const filtrados = precintos.filter((p) =>
-    [p.codigo_suncho_precinto, p.codigo_oferta, p.estado, p.tipo_precinto, p.muestra_destino]
+    [p.codigo_suncho_precinto, p.codigo_oferta, p.estado, p.tipo_precinto, p.muestra_destino, tecnicoDelPrecinto(p)]
       .some((value) => String(value || '').toLowerCase().includes(busqueda.toLowerCase()))
   );
   const tecnicosEmpresa = (tecnicos || []).filter((t) => t.empresa_id === user?.empresa_id && t.activo !== false);
@@ -135,7 +145,7 @@ export default function EmpresaPrecintosPage() {
           <label className="text-sm font-semibold">Técnico que recibe
             <select value={tecnicoId} onChange={(e) => setTecnicoId(e.target.value)} className="mt-1 block rounded-xl border border-surface-200 px-3 py-2">
               <option value="">Selecciona un técnico</option>
-              {tecnicosEmpresa.map((t) => <option key={t.id} value={t.id}>{t.nombres || t.nombre || t.id} {t.apellidos || ''}</option>)}
+              {tecnicosEmpresa.map((t) => <option key={t.id} value={t.id}>{etiquetaTecnico(t)}</option>)}
             </select>
           </label>
           <button type="button" onClick={entregar} disabled={busy || !seleccion.length || !tecnicoId}
@@ -148,7 +158,7 @@ export default function EmpresaPrecintosPage() {
         <div className="relative max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-surface-400" />
           <input type="search" aria-label="Buscar precintos" value={busqueda} onChange={(e) => setBusqueda(e.target.value)}
-            placeholder="Buscar serial, oferta o estado" className="w-full rounded-xl border border-surface-200 bg-white py-2 pl-10 pr-3" />
+            placeholder="Buscar serial, oferta, estado o técnico" className="w-full rounded-xl border border-surface-200 bg-white py-2 pl-10 pr-3" />
         </div>
         <div className="overflow-x-auto rounded-2xl border border-surface-200 bg-white">
           <table className="w-full text-left text-sm"><thead className="bg-surface-50"><tr>
@@ -159,7 +169,7 @@ export default function EmpresaPrecintosPage() {
             <tr key={p.id}>
               <td className="px-3 py-2"><input type="checkbox" aria-label={`Seleccionar ${p.codigo_suncho_precinto}`} disabled={p.estado !== 'EN_BODEGA_EMPRESA'} checked={seleccion.includes(p.id)} onChange={() => seleccionar(p.id)} /></td>
               <td className="px-3 py-2 font-mono text-xs">{p.codigo_suncho_precinto}</td><td className="px-3 py-2">{p.tipo_precinto === 'MUESTRA' ? `Muestra${p.muestra_destino ? ` · ${p.muestra_destino}` : ''}` : 'Saco'}</td><td className="px-3 py-2">{p.codigo_oferta || '—'}</td>
-              <td className="px-3 py-2">{p.estado}</td><td className="px-3 py-2 text-xs">{p.asistente_tecnico_id || '—'}</td>
+              <td className="px-3 py-2">{p.estado}</td><td className="px-3 py-2 text-xs">{tecnicoDelPrecinto(p)}</td>
               <td className="px-3 py-2">
                 <div className="flex items-center gap-3 whitespace-nowrap">
                   <button type="button" aria-label={`Ver QR de ${p.codigo_suncho_precinto}`} disabled={!p.token_qr_externo}

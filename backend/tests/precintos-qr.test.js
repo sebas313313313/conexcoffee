@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { InventarioPrecintoQrService } from '../modules/inventario_precintos_qr/services/InventarioPrecintoQrService.js';
 import { sequelize } from '../config/database.js';
-import Preoferta from '../modules/preofertas/Preoferta.js';
 import SacoCafe from '../modules/sacos_cafe/SacoCafe.js';
 const empresaId = '11111111-1111-4111-8111-111111111111';
 const tecnicoId = '22222222-2222-4222-8222-222222222222';
@@ -65,31 +64,33 @@ test('no entrega precintos a técnicos de otra empresa', async () => {
 
 test('un técnico no vincula un precinto sin custodia', async () => {
   const originalTx = sequelize.transaction;
-  const originalPreoferta = Preoferta.findOne;
+  const originalQuery = sequelize.query;
   sequelize.transaction = async (fn) => fn({ LOCK: { UPDATE: 'UPDATE' } });
-  Preoferta.findOne = async () => ({ id: tecnicoId });
+  sequelize.query = async () => [[{ id: tecnicoId }]];
   try {
     const service = new InventarioPrecintoQrService({ model: { findOne: async () => null } });
     service.tecnicoDe = async () => ({ id: tecnicoId, empresa_id: empresaId });
     await assert.rejects(service.vincularSaco({ rol_principal: 'ASISTENTE_TECNICO' }, {
       token_qr_externo: empresaId, preoferta_id: tecnicoId, peso_neto_kg: 70,
     }), (error) => error.statusCode === 422);
-  } finally { sequelize.transaction = originalTx; Preoferta.findOne = originalPreoferta; }
+  } finally { sequelize.transaction = originalTx; sequelize.query = originalQuery; }
 });
 
 
 test('el escaneo vincula una sola vez el precinto al saco de la preoferta', async () => {
   const oldTx = sequelize.transaction;
-  const oldPreoferta = Preoferta.findOne;
+  const oldQuery = sequelize.query;
   const oldMax = SacoCafe.max;
   const oldCreate = SacoCafe.create;
   const transaction = { LOCK: { UPDATE: 'UPDATE' } };
   sequelize.transaction = async (callback) => callback(transaction);
   let estado = 'EN_CUSTODIA_TECNICO';
   let guardado;
-  Preoferta.findOne = async ({ where }) => {
-    assert.equal(where.empresa_aliada_asignada_id, empresaId);
-    return { id: tecnicoId };
+  sequelize.query = async (sql,{replacements}) => {
+    assert.equal(replacements.empresaId, empresaId);
+    assert.equal(replacements.tecnicoId, tecnicoId);
+    assert.match(sql,/COALESCE\(p.empresa_aliada_asignada_id,c.empresa_exportadora_id\)/);
+    return [[{ id: tecnicoId }]];
   };
   SacoCafe.max = async () => '2';
   SacoCafe.create = async (payload) => { guardado = payload; return { id: 'saco-3' }; };
@@ -108,7 +109,7 @@ test('el escaneo vincula una sola vez el precinto al saco de la preoferta', asyn
     }), (error) => error.statusCode === 422);
   } finally {
     sequelize.transaction = oldTx;
-    Preoferta.findOne = oldPreoferta;
+    sequelize.query = oldQuery;
     SacoCafe.max = oldMax;
     SacoCafe.create = oldCreate;
   }

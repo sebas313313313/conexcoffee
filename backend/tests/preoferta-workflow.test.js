@@ -6,7 +6,7 @@ test('una preoferta en estado de laboratorio sin iniciar permite asignar el AT p
  assert.equal(flow.puede_asignar_tecnico,true);
  assert.equal(flow.estado_flujo,'Pendiente de asignar AT');
  assert.equal(flow.puede_asignar_laboratorio,false);
- for(const progress of [{laboratorio_asignado_id:'lab'},{evaluacion_fisica_id:'fisico'},{sesion_catacion_id:'catacion'}]){
+ for(const progress of [{asistente_tecnico_id:'at'},{inspeccion_finca_id:'visita'},{laboratorio_asignado_id:'lab'},{evaluacion_fisica_id:'fisico'},{sesion_catacion_id:'catacion'}]){
   assert.equal(describeFlow({...row,...progress}).puede_asignar_tecnico,false,'No vuelve a asignación de campo cuando ya hay avances');
  }
 });

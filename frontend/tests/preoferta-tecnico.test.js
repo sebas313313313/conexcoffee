@@ -45,9 +45,17 @@ test('la empresa muestra el estado real y solo permite asignar en los estados ad
     ['EXPIRADA', 'Expirada', false],
     ['CANCELADA', 'Cancelada', false],
   ]) {
-    const data = selectEmpresaData({ ...empty, ...sources, rawPreofertas: [{ ...preoferta, estado }] });
+    const data = selectEmpresaData({ ...empty, ...sources, rawPreofertas: [{ ...preoferta, estado, asistente_tecnico_id:null }] });
     assert.equal(data.preofertas[0].estado, etiqueta, estado);
     assert.equal(data.preofertas[0].puedeAsignarTecnico, puedeAsignar, estado);
+  }
+});
+
+test('la empresa no permite reasignar AT, incluso con un permiso antiguo o una inspección sin ID de técnico',()=>{
+  const empty=Object.fromEntries(Object.keys(empresaData.endpoints).map(key=>[key,[]]));
+  for(const flags of [{asistente_tecnico_id:'at-1'},{asistente_tecnico_id:null,inspeccion_finca_id:'visita-1'}]) {
+    const data=selectEmpresaData({...empty,...sources,rawPreofertas:[{...preoferta,...flags,puede_asignar_tecnico:true}]});
+    assert.equal(data.preofertas[0].puedeAsignarTecnico,false);
   }
 });
 

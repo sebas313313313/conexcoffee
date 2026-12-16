@@ -3,13 +3,14 @@ import { ArrowLeft, ArrowRight, Check, FlaskConical, Grid3X3, ScanSearch } from 
 import ModalBase from '@/components/modals/ModalBase';
 import { Button, Input } from '@/components/ui';
 import { getErrorMessage } from '@/lib/axios';
+import { calcularGranulometria, mallasFisicas } from '../lib/granulometria';
 
 const fases = [
   { nombre: 'Análisis de la muestra', corto: 'Muestra', icono: FlaskConical },
   { nombre: 'Análisis de defectos', corto: 'Defectos', icono: ScanSearch },
   { nombre: 'Análisis granulométrico', corto: 'Granulometría', icono: Grid3X3 },
 ];
-const mallas = [0, 12, 13, 14, 15, 16, 17, 18];
+const mallas = mallasFisicas;
 const primerGrupo = [
   ['negro', 'Negro parcial o total'],
   ['cardenillo', 'Cardenillo'],
@@ -40,16 +41,7 @@ function FormularioAnalisis({ analisis, onClose, onSave, nuevo }) {
     es_conforme: analisis?.es_conforme ?? true,
   }));
   const peso = Number(datos.peso_muestra_analizada_gramos);
-  const pesoOriginal = Number(analisis?.peso_muestra_analizada_gramos ?? analisis?.pesoNum ?? peso);
-  const pesoMalla = (malla) => {
-    const registrado = analisis?.[`malla_${malla}_porcentaje`];
-    return datos[`malla_${malla}_g`] ?? (registrado == null ? '' : Number((Number(registrado) * pesoOriginal / 100).toFixed(2)));
-  };
-  const tieneDetalleMenor = [0, 12, 13].some((malla) => datos[`malla_${malla}_g`] != null);
-  const pesoMenorSinDesglose = tieneDetalleMenor ? 0 : Number(analisis?.menor_malla_14_porcentaje ?? 0) * pesoOriginal / 100;
-  const porcentaje = (gramos) => peso > 0 ? Number(gramos) * 100 / peso : 0;
-  const pesoRegistrado = mallas.reduce((total, malla) => total + Number(pesoMalla(malla)), pesoMenorSinDesglose);
-  const exceso = pesoRegistrado > peso + 0.04;
+  const {base:pesoAlmendraSana,pesoMalla,pesoMenorSinDesglose,porcentaje,pesoRegistrado,exceso}=calcularGranulometria(datos,analisis);
   const totalDefectosPrimerGrupo = primerGrupo.reduce((total, [campo]) => total + Number(datos[campo] || 0), 0);
   const pesoDisponible = datos.peso_total ? formato.format(Math.max(0, Number(datos.peso_total) - peso)) : '—';
   const cambiar = (campo, valor) => setDatos((prev) => ({ ...prev, [campo]: valor }));
@@ -69,6 +61,7 @@ function FormularioAnalisis({ analisis, onClose, onSave, nuevo }) {
       setError('El peso de la almendra sana no puede superar el peso de la almendra.');
       return;
     }
+    if (!(pesoAlmendraSana>0)) {setError('Registra el peso de almendra sana antes de distribuirlo en las mallas.');return;}
     if (fase < 2) {
       setFase(fase + 1);
       return;
@@ -76,7 +69,7 @@ function FormularioAnalisis({ analisis, onClose, onSave, nuevo }) {
     if (guardando) return;
     const pesos = Object.fromEntries(mallas.map((malla) => [`malla_${malla}_g`, pesoMalla(malla)]));
     if (exceso) {
-      setError('La suma de los pesos de las mallas no puede superar el peso analizado.');
+      setError('La suma de los pesos de las mallas no puede superar el peso de almendra sana.');
       return;
     }
     setGuardando(true);
@@ -88,7 +81,7 @@ function FormularioAnalisis({ analisis, onClose, onSave, nuevo }) {
           [`malla_${malla}_porcentaje`, Number(porcentaje(pesoMalla(malla)).toFixed(2))]
         )),
         menor_malla_14_porcentaje: Number(porcentaje(pesoMenorSinDesglose + Number(pesoMalla(0)) + Number(pesoMalla(12)) + Number(pesoMalla(13))).toFixed(2)),
-        detalleAnalisisFisico: { ...datos, ...Object.fromEntries(Object.entries(pesos).filter(([, valor]) => valor !== '')) },
+        detalleAnalisisFisico: { ...datos, ...Object.fromEntries(Object.entries(pesos).filter(([, valor]) => valor !== '')),base_granulometria:'ALMENDRA_SANA' },
         estado: 'Completado',
       });
       onClose();
@@ -136,7 +129,7 @@ function FormularioAnalisis({ analisis, onClose, onSave, nuevo }) {
               {numero('densidad_g_l', 'Densidad (g/L)', { min: '0.01', max: '9999.99', required: true })}
               {numero('actividad_agua_aw', 'Actividad de agua (aw)', { max: 1, step: '0.001', required: true })}
               {numero('almendra', 'Peso almendra (g)', { required: true })}
-              {numero('almendra_sana', 'Peso almendra sana (g)', { required: true })}
+              {numero('almendra_sana', 'Peso almendra sana (g)', { min:'0.01', required: true })}
               {numero('factor_rendimiento', 'Factor de rendimiento (kg)', { max: '999.99', required: true })}
               <Input label="Analista responsable" required maxLength={100} value={datos.analista_nombre}
                 onChange={(e) => cambiar('analista_nombre', e.target.value)} />
@@ -164,16 +157,17 @@ function FormularioAnalisis({ analisis, onClose, onSave, nuevo }) {
           {fase === 2 && (
             <>
               <h3 className="font-semibold text-surface-900">Mallas (g)</h3>
+              <p className="text-sm text-surface-600">Distribuye la almendra sana entre las mallas. Los porcentajes se calculan sobre sus {formato.format(pesoAlmendraSana)} g, después de retirar los defectos.</p>
               <div className={`rounded-xl border px-3 py-2 ${exceso ? 'border-danger-500 bg-danger-50' : 'border-surface-200 bg-surface-50'}`}>
                 <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                  <span className="font-semibold">Peso distribuido</span>
+                  <span className="font-semibold">Peso distribuido de almendra sana</span>
                   <output aria-label="Peso distribuido" className="font-semibold tabular-nums">
-                    {formato.format(pesoRegistrado)} / {formato.format(peso)} g
+                    {formato.format(pesoRegistrado)} / {formato.format(pesoAlmendraSana)} g
                   </output>
                 </div>
-                <progress aria-label="Proporción del peso distribuido" max={peso || 1} value={Math.min(pesoRegistrado, peso)}
+                <progress aria-label="Proporción de almendra sana distribuida" max={pesoAlmendraSana || 1} value={Math.min(pesoRegistrado, pesoAlmendraSana)}
                   className="mt-1 h-2 w-full accent-brand-terracota" />
-                {exceso && <p className="text-xs text-danger-700">El peso distribuido supera el peso analizado.</p>}
+                {exceso && <p className="text-xs text-danger-700">El peso distribuido supera la almendra sana disponible. Revisa los gramos registrados en cada malla.</p>}
               </div>
               {pesoMenorSinDesglose > 0 && (
                 <p className="text-xs text-surface-600">
@@ -184,7 +178,7 @@ function FormularioAnalisis({ analisis, onClose, onSave, nuevo }) {
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {mallas.map((malla) => (
                   <div key={malla} className="flex items-end gap-2 rounded-xl border border-surface-200 bg-white p-2.5">
-                    {numero(`malla_${malla}_g`, `Malla ${malla}`, { value: pesoMalla(malla), max: peso })}
+                    {numero(`malla_${malla}_g`, `Malla ${malla}`, { value: pesoMalla(malla), max: pesoAlmendraSana })}
                     <output aria-label={`Porcentaje de malla ${malla}`}
                       className="shrink-0 rounded-lg bg-brand-tint px-2 py-2.5 text-sm font-semibold tabular-nums text-brand-terracota">
                       {formato.format(porcentaje(pesoMalla(malla)))} %

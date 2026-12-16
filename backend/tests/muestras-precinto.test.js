@@ -15,7 +15,11 @@ function serviceFor(precintos, existing = false) {
   const db = { query: async (sql, options) => {
     assert.equal(options.transaction, transaction);
     assert.equal(options.replacements.id, id);
-    if (sql.includes('FROM cosechas.preofertas p')) { assert.match(sql, /FOR UPDATE OF p/); return [[context]]; }
+    if (sql.includes('FROM cosechas.preofertas p')) {
+      assert.match(sql, /FOR UPDATE OF p/);
+      assert.match(sql, /COALESCE\(p.empresa_aliada_asignada_id,c.empresa_exportadora_id\)/);
+      return [[context]];
+    }
     return [existing ? [{ id }] : []];
   } };
   const service = new MuestrasPrecintoService(db, { findAll: async options => {

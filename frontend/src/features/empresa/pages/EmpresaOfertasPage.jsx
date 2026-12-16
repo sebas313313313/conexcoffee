@@ -110,6 +110,10 @@ export default function EmpresaOfertasPage({ vistaInicial = 'ofertas' }) {
   };
 
   const handleAbrirAsignarTecnico = (item) => {
+    if (!item.puedeAsignarTecnico || item.asistente_tecnico_id || item.inspeccion_finca_id) {
+      toast.error('Esta preoferta ya tiene un AT asignado o una visita registrada.');
+      return;
+    }
     setPreofertaSeleccionada(item);
     setTecnicoSeleccionadoId(item.asistente_tecnico_id || '');
     setModalAsignarTecnico(true);
@@ -128,6 +132,9 @@ export default function EmpresaOfertasPage({ vistaInicial = 'ofertas' }) {
   const handleGuardarAsignarTecnico = async (e) => {
     e.preventDefault();
     if (!preofertaSeleccionada || !tecnicoSeleccionadoId || asignandoTecnico) return;
+    if (!preofertaSeleccionada.puedeAsignarTecnico || preofertaSeleccionada.asistente_tecnico_id || preofertaSeleccionada.inspeccion_finca_id) {
+      toast.error('No se puede cambiar el AT de esta preoferta.');return;
+    }
     setAsignandoTecnico(true);
     try {
       await asignarTecnico(preofertaSeleccionada.id, tecnicoSeleccionadoId);

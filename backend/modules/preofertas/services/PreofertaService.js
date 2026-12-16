@@ -297,6 +297,16 @@ class PreofertaService extends BaseService {
         );
         if (!caficultores.length) throw forbidden();
       }
+      if (preoferta.asistente_tecnico_id) {
+        throw new DomainError(ERROR_CATALOG.VALIDATION_ERROR.code,'Esta preoferta ya tiene un AT asignado. No se puede reemplazar al responsable de la visita',null,409);
+      }
+      const [avance] = await sequelize.query(`SELECT
+        EXISTS(SELECT 1 FROM cosechas.inspecciones_finca WHERE preoferta_id=:id) AS tiene_inspeccion,
+        EXISTS(SELECT 1 FROM calidad.evaluaciones_fisicas WHERE preoferta_id=:id) AS tiene_analisis`,
+        { replacements: { id }, transaction });
+      if (preoferta.laboratorio_asignado_id || avance[0]?.tiene_inspeccion || avance[0]?.tiene_analisis) {
+        throw new DomainError(ERROR_CATALOG.VALIDATION_ERROR.code,'No se puede asignar un AT: la preoferta ya tiene una inspección o avanzó al laboratorio',null,409);
+      }
       if (!['OFERTA_DIRECTA_ASIGNADA', 'EN_INSPECCION_CAMPO', 'PENDIENTE_EVALUACION_LAB'].includes(preoferta.estado)) {
         const message = preoferta.estado === 'OFERTA_LIBRE'
           ? 'Acepta primero la oferta libre para asignarle un asistente técnico'

@@ -1,3 +1,4 @@
+import { pesoSacoValido } from '../lib/colaSacos';
 import { useEffect, useState } from 'react';
 import { Camera, PackageCheck, ClipboardCheck } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
@@ -6,7 +7,7 @@ import { useTecnico } from '@/hooks/useTecnico';
 import useAuth from '@/hooks/useAuth';
 import { getErrorMessage } from '@/lib/axios';
 import { InspeccionTecnicaWizard } from '../components';
-import PrecintoCamera from '../components/PrecintoCamera';
+import LectorContinuoSacos from '../components/LectorContinuoSacos';
 
 export default function TecnicoPrecintosPage() {
   const { user } = useAuth();
@@ -51,7 +52,7 @@ export default function TecnicoPrecintosPage() {
   }, [tokenQr, cargarFlujoPrecinto]);
   const registrar = async (event) => {
     event.preventDefault();
-    if (busy) return;
+    if (busy || scanning) return;
     setBusy(true);
     try {
       await vincularSaco({ token_qr_externo: token.trim(), preoferta_id: preofertaId, peso_neto_kg: Number(peso) });
@@ -69,7 +70,7 @@ export default function TecnicoPrecintosPage() {
     } catch (err) { setError(getErrorMessage(err)); }
     finally { setBusy(false); }
   };
-  const propias = (preofertas || []).filter((p) => p.empresa_aliada_asignada_id === user?.empresa_id);
+  const propias = (preofertas || []).filter((p) => p.asistente_tecnico_id && (!p.empresa_aliada_asignada_id || p.empresa_aliada_asignada_id === user?.empresa_id));
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -81,7 +82,7 @@ export default function TecnicoPrecintosPage() {
         </div>
         <button
           type="button"
-          onClick={() => setModalWizard(true)}
+          disabled={scanning} onClick={() => setModalWizard(true)}
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-terracota hover:bg-brand-terracota-dark text-white font-semibold text-sm shadow-md transition-colors cursor-pointer shrink-0"
         >
           <ClipboardCheck className="h-4 w-4" />
@@ -92,24 +93,29 @@ export default function TecnicoPrecintosPage() {
       <form onSubmit={registrar} className="space-y-4 rounded-2xl border border-surface-200 bg-white p-5">
         <div className="flex items-center gap-2 font-bold"><PackageCheck className="h-5 w-5 text-brand-terracota" />Vincular saco</div>
         <label className="block text-sm font-semibold">QR externo o URL escaneada *
-          <input required value={token} onChange={(e) => setToken(e.target.value)} placeholder="Pega el token o escanéalo"
+          <input required disabled={scanning} value={token} onChange={(e) => setToken(e.target.value)} placeholder="Pega el token o escanéalo"
             className="mt-1 block w-full rounded-xl border border-surface-200 px-3 py-2 font-mono text-sm" />
         </label>
-        <div className="flex gap-2"><button type="button" onClick={() => setScanning(value => !value)}
-          className="inline-flex items-center gap-2 rounded-xl border border-surface-200 px-3 py-2 text-sm"><Camera className="h-4 w-4" />{scanning ? 'Detener cámara' : 'Escanear con cámara'}</button></div>
-        {scanning && !modalWizard && <PrecintoCamera title="Escanear precinto de saco" onDetected={value => { setToken(value); setScanning(false); }} onClose={() => setScanning(false)} />}
+        <div className="flex gap-2"><button type="button" disabled={scanning||busy||!preofertaId||!pesoSacoValido(peso)} onClick={() => setScanning(true)}
+          className="inline-flex items-center gap-2 rounded-xl border border-surface-200 px-3 py-2 text-sm"><Camera className="h-4 w-4" />{scanning ? 'Lectura continua activa' : 'Iniciar lectura continua'}</button></div>
+        {scanning && !modalWizard && <LectorContinuoSacos preofertaId={preofertaId} codigoPreoferta={propias.find(item=>item.id===preofertaId)?.codigo_preoferta}
+          peso={peso} vincularSaco={vincularSaco} onClose={async()=>{
+            try {await cargarMisPrecintos(1);setPage(1);setError('');}
+            catch(err){setError(getErrorMessage(err,'Los sacos se guardaron. Actualiza el inventario.'));}
+            finally{setScanning(false);}
+          }} />}
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="text-sm font-semibold">Preoferta *
-            <select required value={preofertaId} onChange={(e) => setPreofertaId(e.target.value)} className="mt-1 block w-full rounded-xl border border-surface-200 px-3 py-2">
+            <select required disabled={scanning} value={preofertaId} onChange={(e) => setPreofertaId(e.target.value)} className="mt-1 block w-full rounded-xl border border-surface-200 px-3 py-2">
               <option value="">Selecciona una preoferta</option>
               {propias.map((p) => <option key={p.id} value={p.id}>{p.codigo_preoferta || p.id}</option>)}
             </select>
           </label>
           <label className="text-sm font-semibold">Peso neto del saco (kg) *
-            <input required type="number" min="0.01" max="999.99" step="0.01" value={peso} onChange={(e) => setPeso(e.target.value)} className="mt-1 block w-full rounded-xl border border-surface-200 px-3 py-2" />
+            <input required disabled={scanning} type="number" min="0.01" max="999.99" step="0.01" value={peso} onChange={(e) => setPeso(e.target.value)} className="mt-1 block w-full rounded-xl border border-surface-200 px-3 py-2" />
           </label>
         </div>
-        <button type="submit" disabled={busy || !propias.length} className="rounded-xl bg-brand-terracota px-4 py-2 font-semibold text-white disabled:opacity-50">{busy ? 'Vinculando...' : 'Vincular saco'}</button>
+        <button type="submit" disabled={scanning || busy || !propias.length} className="rounded-xl bg-brand-terracota px-4 py-2 font-semibold text-white disabled:opacity-50">{busy ? 'Vinculando...' : 'Vincular saco'}</button>
       </form>
       <div className="overflow-x-auto rounded-2xl border border-surface-200 bg-white">
         <table className="w-full text-left text-sm"><thead className="bg-surface-50"><tr><th className="p-3">Serial</th><th className="p-3">Tipo / destino</th><th className="p-3">Oferta vinculada</th><th className="p-3">Estado</th></tr></thead>

@@ -35,6 +35,7 @@ export function describeFlow(row) {
   if (closed[row.estado]) estadoFlujo = closed[row.estado];
   return { ...row, estado_flujo: estadoFlujo,
     puede_asignar_tecnico: ['OFERTA_DIRECTA_ASIGNADA', 'EN_INSPECCION_CAMPO', 'PENDIENTE_EVALUACION_LAB'].includes(row.estado)
+      && !row.asistente_tecnico_id && !row.inspeccion_finca_id
       && !row.laboratorio_asignado_id && !row.evaluacion_fisica_id && !row.sesion_catacion_id,
     puede_asignar_laboratorio: OPEN.includes(row.estado) && Boolean(row.asistente_tecnico_id) && !row.evaluacion_fisica_id,
     puede_decidir: ready && OPEN.includes(row.estado),
@@ -47,6 +48,7 @@ export default class PreofertaWorkflowService {
     if (!ids.length) return [];
     const [rows] = await sequelize.query(`
       SELECT p.id, p.estado, p.asistente_tecnico_id, p.laboratorio_asignado_id,
+        (SELECT i.id FROM cosechas.inspecciones_finca i WHERE i.preoferta_id=p.id ORDER BY i.fecha_creacion DESC,i.id DESC LIMIT 1) AS inspeccion_finca_id,
         l.nombre_laboratorio AS laboratorio_asignado, ef.id AS evaluacion_fisica_id,
         ef.es_conforme AS analisis_fisico_conforme, s.id AS sesion_catacion_id, o.precio_kg_usd,
         o.precio_kg_cop,o.trm_cop,o.fecha_trm,o.empaque_kg AS empaque_publicado_kg,o.instrucciones_empaque,

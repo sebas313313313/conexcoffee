@@ -5,15 +5,24 @@ import EvaluacionFisicaService from '../modules/evaluaciones_fisicas/services/Ev
 
 const input = { peso_muestra_analizada_gramos: 350, malla_18_porcentaje: 60, malla_17_porcentaje: 40,
   detalleAnalisisFisico: { peso_total: '1000', almendra: '280', almendra_sana: '270', negro: '2.5',
-    segundo_grupo_g: '3', malla_18_g: '210', malla_17_g: '140' } };
+    segundo_grupo_g: '3', malla_18_g: '162', malla_17_g: '108' } };
 
 test('las tres fases conservan pesos, defectos y granulometría para guardar y recargar', () => {
   const result = physicalDetails(input);
   assert.equal(result.malla_18_porcentaje, 60);
   assert.deepEqual(result.detalle_analisis_fisico, { peso_total: 1000, almendra: 280, almendra_sana: 270,
-    negro: 2.5, segundo_grupo_g: 3, malla_18_g: 210, malla_17_g: 140 });
+    negro: 2.5, segundo_grupo_g: 3, malla_18_g: 162, malla_17_g: 108 });
   assert.deepEqual(physicalDetails({ ...input, detalleAnalisisFisico: undefined,
     detalle_analisis_fisico: result.detalle_analisis_fisico }), result);
+});
+
+test('granulometría se limita a la almendra sana aunque el peso inicial analizado sea mayor',()=>{
+  assert.throws(()=>physicalDetails({...input,detalleAnalisisFisico:{almendra:280,almendra_sana:270,malla_18_g:200,malla_17_g:100}}),
+    error=>error.statusCode===422 && /almendra sana/.test(error.message));
+  const result=physicalDetails({...input,detalleAnalisisFisico:{...input.detalleAnalisisFisico,base_granulometria:'ALMENDRA_SANA'}});
+  assert.equal(result.detalle_analisis_fisico.base_granulometria,'ALMENDRA_SANA');
+  assert.throws(()=>physicalDetails({detalleAnalisisFisico:{almendra_sana:0,base_granulometria:'ALMENDRA_SANA'}}),/mayor a cero/);
+  assert.throws(()=>physicalDetails({detalleAnalisisFisico:{almendra_sana:270,base_granulometria:'OTRA'}}),/base de la granulometría/);
 });
 
 test('rechaza pesos incoherentes y porcentajes fuera de rango', () => {

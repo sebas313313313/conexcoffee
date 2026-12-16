@@ -9,13 +9,14 @@ const tecnicoId = '22222222-2222-4222-8222-222222222222';
 const otroId = '33333333-3333-4333-8333-333333333333';
 const actor = { userId: 'usuario-empresa', userRole: 'EMPRESA_EXPORTADORA' };
 
-async function withDatabase(run, { tecnicoActivo = true, preoferta = {} } = {}) {
+async function withDatabase(run, { tecnicoActivo = true, preoferta = {}, tieneInspeccion = false, tieneAnalisis = false } = {}) {
   const originalQuery = sequelize.query;
   const originalTransaction = sequelize.transaction;
   const transaction = { LOCK: { UPDATE: 'UPDATE' } };
   let saved;
   sequelize.transaction = async (callback) => callback(transaction);
   sequelize.query = async (sql) => {
+    if (sql.includes('AS tiene_inspeccion')) return [[{ tiene_inspeccion:tieneInspeccion, tiene_analisis:tieneAnalisis }]];
     if (sql.includes('empresas_exportadoras')) return [[{ id: empresaId }]];
     if (sql.includes('caficultores')) return [[{ id: 'productor' }]];
     return [tecnicoActivo ? [{ id: tecnicoId }] : []];
@@ -47,8 +48,8 @@ test('preoferta de productor vinculado puede asignarse sin empresa aliada explí
   }, { preoferta: { empresa_aliada_asignada_id: null, caficultor_id: 'productor' } });
 });
 
-test('asignar o reasignar un AT en laboratorio conserva el avance de la preoferta', async () => {
-  for (const asistente_tecnico_id of [null, otroId]) {
+test('solo una preoferta sin AT ni avances permite la asignación inicial sin reiniciar el estado', async () => {
+  for (const asistente_tecnico_id of [null]) {
     await withDatabase(async (service, saved) => {
       await service.asignarTecnico('preoferta', tecnicoId, actor);
       assert.deepEqual(saved(), {
@@ -56,6 +57,24 @@ test('asignar o reasignar un AT en laboratorio conserva el avance de la preofert
         estado: 'PENDIENTE_EVALUACION_LAB',
       });
     }, { preoferta: { estado: 'PENDIENTE_EVALUACION_LAB', asistente_tecnico_id } });
+  }
+});
+
+test('un AT asignado queda fijo desde la primera asignación, incluso si se repite el mismo ID',async()=>{
+  for(const estado of ['OFERTA_DIRECTA_ASIGNADA','EN_INSPECCION_CAMPO','PENDIENTE_EVALUACION_LAB']) {
+    for(const asistente_tecnico_id of [tecnicoId,otroId])await withDatabase(async(service,saved)=>{
+      await assert.rejects(service.asignarTecnico('preoferta',tecnicoId,actor),e=>e.statusCode===409 && /ya tiene un AT/.test(e.message));
+      assert.equal(saved(),undefined);
+    },{preoferta:{estado,asistente_tecnico_id}});
+  }
+});
+
+test('una inspección o un avance de laboratorio bloquea asignar aunque falte el ID del AT en datos históricos',async()=>{
+  for(const options of [{tieneInspeccion:true},{tieneAnalisis:true},{preoferta:{laboratorio_asignado_id:otroId}}]) {
+    await withDatabase(async(service,saved)=>{
+      await assert.rejects(service.asignarTecnico('preoferta',tecnicoId,actor),e=>e.statusCode===409);
+      assert.equal(saved(),undefined);
+    },options);
   }
 });
 

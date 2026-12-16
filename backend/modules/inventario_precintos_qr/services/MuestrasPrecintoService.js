@@ -8,10 +8,11 @@ export class MuestrasPrecintoService {
   async contexto(preofertaId, actor, transaction) {
     if (!uuidPrecinto.test(String(preofertaId))) throw invalidPrecinto('Selecciona una preoferta válida');
     const [rows] = await this.db.query(`SELECT p.id,p.asistente_tecnico_id AS tecnico_id,
-      p.empresa_aliada_asignada_id AS empresa_id,p.estado,p.laboratorio_asignado_id
+      COALESCE(p.empresa_aliada_asignada_id,c.empresa_exportadora_id) AS empresa_id,p.estado,p.laboratorio_asignado_id
       FROM cosechas.preofertas p
+      JOIN personas.caficultores c ON c.id=p.caficultor_id
       JOIN personas.asistentes_tecnicos t ON t.id=p.asistente_tecnico_id AND t.activo=true
-      JOIN personas.empresas_exportadoras e ON e.id=p.empresa_aliada_asignada_id
+      JOIN personas.empresas_exportadoras e ON e.id=COALESCE(p.empresa_aliada_asignada_id,c.empresa_exportadora_id)
       WHERE p.id=:id AND t.empresa_id=e.id AND (
         (:rol = 'ASISTENTE_TECNICO' AND t.usuario_id=:uid)
         OR (:rol = 'EMPRESA_EXPORTADORA' AND e.usuario_id=:uid) OR :rol = 'ADMINISTRADOR')

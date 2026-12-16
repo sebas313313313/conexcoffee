@@ -67,7 +67,7 @@ export function InformeLaboratorioContenido({ result }) {
         <Values entries={fields.map(([key, label]) => [label, physical[key]])} />
         {Object.keys(physical.detalle_analisis_fisico || {}).length > 0 && <details>
           <summary className="cursor-pointer text-sm font-semibold text-brand-terracota">Pesos y defectos registrados (g)</summary>
-          <div className="mt-3"><Values entries={Object.entries(physical.detalle_analisis_fisico).map(([key, value]) => [detailLabels[key] || key.replace(/^malla_(\d+)_g$/, 'Malla $1').replace(/_/g, ' '), value])} /></div>
+          <div className="mt-3"><Values entries={Object.entries(physical.detalle_analisis_fisico).filter(([key])=>key!=='base_granulometria').map(([key, value]) => [detailLabels[key] || key.replace(/^malla_(\d+)_g$/, 'Malla $1').replace(/_/g, ' '), value])} /></div>
         </details>}
       </> : <p className="text-sm text-surface-500">No hay análisis físico registrado.</p>}
     </section>

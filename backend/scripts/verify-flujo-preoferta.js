@@ -80,7 +80,7 @@ try {
       actividad_agua_aw: 0.6, factor_rendimiento: 88, es_conforme: true,
       malla_18_porcentaje: 60, malla_17_porcentaje: 40,
       detalleAnalisisFisico: { peso_total: 1000, almendra: 280, almendra_sana: 270,
-        negro: 2.5, malla_18_g: 210, malla_17_g: 140 } }, laboratory);
+        negro: 2.5, malla_18_g: 162, malla_17_g: 108,base_granulometria:'ALMENDRA_SANA' } }, laboratory);
     assert.equal(analysis.preoferta_id, pre.id);
     const [weightFlow] = await workflow.snapshots([pre.id], transaction);
     assert.equal(weightFlow.origen_peso_configuracion, 'LABORATORIO');

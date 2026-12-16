@@ -10,6 +10,7 @@ import InspeccionRepository from '../modules/inspecciones_finca/repository/Inspe
 import muestrasService from '../modules/inventario_precintos_qr/services/MuestrasPrecintoService.js';
 import Workflow from '../modules/preofertas/services/PreofertaWorkflowService.js';
 import TrazabilidadRepository from '../modules/trazabilidad_escaneos/repository/TrazabilidadEscaneoRepository.js';
+import InventarioPrecintoQrService from '../modules/inventario_precintos_qr/services/InventarioPrecintoQrService.js';
 
 sequelize.options.logging = false;
 const transaction = await sequelize.transaction();
@@ -36,6 +37,24 @@ try {
   }
   const [lab, comercial, saco] = rows;
   const actor = { id: profile.usuario_id, rol_principal: 'ASISTENTE_TECNICO' };
+  const inventario = new InventarioPrecintoQrService({});
+  const tecnico = { id: profile.tecnico_id, empresa_id: profile.empresa_id };
+  assert.equal((await inventario.preofertaDelTecnico(pre.id, tecnico, transaction)).id,pre.id);
+  assert.equal((await muestrasService.contexto(pre.id, actor, transaction)).empresa_id,profile.empresa_id);
+  // Regresión: la empresa procede del caficultor cuando no hay asignación explícita.
+  await pre.update({empresa_aliada_asignada_id:null},{transaction});
+  assert.equal((await inventario.preofertaDelTecnico(pre.id, tecnico, transaction)).id,pre.id);
+  assert.equal((await muestrasService.contexto(pre.id, actor, transaction)).empresa_id,profile.empresa_id);
+  await assert.rejects(inventario.preofertaDelTecnico(pre.id,{...tecnico,id:randomUUID()},transaction),/no está asignada/);
+  await assert.rejects(inventario.preofertaDelTecnico(pre.id,{...tecnico,empresa_id:randomUUID()},transaction),/no está asignada/);
+  const [otrasEmpresas]=await sequelize.query('SELECT id FROM personas.empresas_exportadoras WHERE id<>:id LIMIT 1',
+    {replacements:{id:profile.empresa_id},transaction});
+  if(otrasEmpresas.length) {
+    await pre.update({empresa_aliada_asignada_id:otrasEmpresas[0].id},{transaction});
+    await assert.rejects(inventario.preofertaDelTecnico(pre.id,tecnico,transaction),/no está asignada/);
+    await assert.rejects(muestrasService.contexto(pre.id,actor,transaction),/no está asignada/);
+    await pre.update({empresa_aliada_asignada_id:null},{transaction});
+  }
   const input = { preoferta_id: pre.id, token_qr_muestra_lab: lab.token_qr_externo,
     token_qr_muestra_comercial: comercial.token_qr_externo, fecha_visita: new Date(),
     estibas_madera_presentes: false, lugar_limpio_ventilado: true, empaque_bolsa_hermetica: true,

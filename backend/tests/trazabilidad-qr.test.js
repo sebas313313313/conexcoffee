@@ -15,6 +15,9 @@ test('la ficha pública solo existe después de vincular un saco o una muestra',
   sequelize.query = async (sql) => {
     assert.match(sql, /JOIN logistica\.sacos_cafe/);
     assert.match(sql, /q\.estado IN \('VINCULADO_A_SACO','VINCULADO_A_MUESTRA'\)/);
+    assert.match(sql,/f\.foto_portada_url/);
+    assert.match(sql,/f\.imagenes/);
+    assert.match(sql,/i\.preoferta_id=p\.id/);
     assert.doesNotMatch(sql, /SELECT \*|hash_contrasena|telefono_movil/);
     return [vinculada ? [{ serial: 'PX-1', variedad: 'Caturra' }] : []];
   };

@@ -1,4 +1,6 @@
-import { Coffee, MapPin, PackageCheck, UserRound } from 'lucide-react';
+import { MapPin, PackageCheck, UserRound } from 'lucide-react';
+import ImagenesTrazabilidad from './ImagenesTrazabilidad';
+import ResultadosLaboratorioPublicos from './ResultadosLaboratorioPublicos';
 
 const formatoPrecio = new Intl.NumberFormat('es-CO', {
   style: 'currency',
@@ -19,11 +21,7 @@ export default function FichaPublica({ ficha }) {
     formatoPrecio.format(Number(ficha.precio_esperado_cop));
   return (
     <div className="space-y-6">
-      <header className="rounded-2xl bg-brand-tint p-6">
-        <div className="flex items-center gap-3 text-brand-terracota"><Coffee className="h-7 w-7" /><span className="text-sm font-bold uppercase tracking-wide">Trazabilidad ConexCoffee</span></div>
-        <h1 className="mt-3 text-3xl font-bold text-surface-900">Café con origen verificable</h1>
-        <p className="mt-2 text-surface-600">Precinto {ficha.serial} · {muestra ? `Muestra ${ficha.muestra_destino === 'LABORATORIO' ? 'de laboratorio' : 'comercial'}` : `Saco ${ficha.numero_saco_consecutivo}`}</p>
-      </header>
+      <ImagenesTrazabilidad key={ficha.serial} ficha={ficha} />
       <section className="rounded-2xl border border-surface-200 bg-white p-5 shadow-sm">
         <h2 className="mb-4 flex items-center gap-2 text-xl font-bold text-surface-900"><PackageCheck className="h-5 w-5 text-brand-terracota" />El café</h2>
         <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -33,6 +31,7 @@ export default function FichaPublica({ ficha }) {
           {dato(muestra ? 'Estado de la muestra' : 'Estado del saco', ficha.estado_saco)}{dato('Precio esperado de la oferta', precio)}
         </dl>
       </section>
+      <ResultadosLaboratorioPublicos laboratorio={ficha.laboratorio} />
       <section className="rounded-2xl border border-surface-200 bg-white p-5 shadow-sm">
         <h2 className="mb-4 flex items-center gap-2 text-xl font-bold text-surface-900"><MapPin className="h-5 w-5 text-brand-terracota" />Origen</h2>
         <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

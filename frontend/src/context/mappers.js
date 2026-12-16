@@ -306,9 +306,9 @@ export function mapPreoferta(
     empresa_cedente: finca.empresa_nombre || null,
     empresa: finca.empresa_nombre || null,
     tecnico_asignado: raw.tecnico_asignado || null,
-    puedeAsignarTecnico: raw.puede_asignar_tecnico ?? (
+    puedeAsignarTecnico: !raw.asistente_tecnico_id && !raw.inspeccion_finca_id && (raw.puede_asignar_tecnico ?? (
       ['OFERTA_DIRECTA_ASIGNADA', 'EN_INSPECCION_CAMPO', 'PENDIENTE_EVALUACION_LAB'].includes(raw.estado)
-      && !raw.laboratorio_asignado_id && !raw.evaluacion_fisica_id && !raw.sesion_catacion_id),
+      && !raw.laboratorio_asignado_id && !raw.evaluacion_fisica_id && !raw.sesion_catacion_id)),
     estadoFlujo: raw.estado_flujo || estadoEmpresa,
     puedeAsignarLaboratorio: Boolean(raw.puede_asignar_laboratorio),
     puedeDecidir: Boolean(raw.puede_decidir),

@@ -3,7 +3,6 @@ import BaseService from '../../baseService.js';
 import { sequelize } from '../../../config/database.js';
 import { DomainError } from '../../../utils/DomainError.js';
 import { ERROR_CATALOG } from '../../../utils/errorCatalog.js';
-import Preoferta from '../../preofertas/Preoferta.js';
 import SacoCafe from '../../sacos_cafe/SacoCafe.js';
 import { assertPrecintoDisponible, precintoWhere } from '../precintoInput.js';
 
@@ -138,6 +137,18 @@ export class InventarioPrecintoQrService extends BaseService {
     });
   }
 
+  async preofertaDelTecnico(preofertaId, tecnico, transaction) {
+    const [rows] = await sequelize.query(`SELECT p.id FROM cosechas.preofertas p
+      JOIN personas.caficultores c ON c.id=p.caficultor_id
+      WHERE p.id=:preofertaId AND p.asistente_tecnico_id=:tecnicoId
+        AND COALESCE(p.empresa_aliada_asignada_id,c.empresa_exportadora_id)=:empresaId
+      FOR UPDATE OF p`, {
+      replacements: { preofertaId, tecnicoId: tecnico.id, empresaId: tecnico.empresa_id }, transaction,
+    });
+    if (!rows.length) throw invalid('La preoferta no está asignada a este técnico o no pertenece a su empresa');
+    return rows[0];
+  }
+
   async vincularSaco(actor, input) {
     const { token_qr_externo, preoferta_id: preofertaId, peso_neto_kg } = input || {};
     const selector = precintoWhere(token_qr_externo);
@@ -150,9 +161,7 @@ export class InventarioPrecintoQrService extends BaseService {
       const tecnico = await this.tecnicoDe(actor, transaction);
       // El bloqueo de preoferta primero serializa el consecutivo y coincide con
       // el orden de bloqueo utilizado al cerrar las muestras duales.
-      const preoferta = await Preoferta.findOne({ where: { id: preofertaId,
-        empresa_aliada_asignada_id: tecnico.empresa_id }, transaction, lock: transaction.LOCK.UPDATE });
-      if (!preoferta) throw invalid('La preoferta no pertenece a la empresa del técnico');
+      await this.preofertaDelTecnico(preofertaId, tecnico, transaction);
       const precinto = await this.repository.model.findOne({
         where: { ...selector, empresa_id: tecnico.empresa_id,
           asistente_tecnico_id: tecnico.id }, transaction, lock: transaction.LOCK.UPDATE,
@@ -184,11 +193,7 @@ export class InventarioPrecintoQrService extends BaseService {
         transaction, lock: transaction.LOCK.UPDATE,
       });
       if (!precinto) throw forbidden('El precinto no está vinculado bajo tu custodia');
-      const preoferta = await Preoferta.findOne({
-        where: { id: preofertaId, empresa_aliada_asignada_id: tecnico.empresa_id },
-        transaction, lock: transaction.LOCK.UPDATE,
-      });
-      if (!preoferta) throw invalid('La preoferta no pertenece a la empresa del técnico');
+      await this.preofertaDelTecnico(preofertaId, tecnico, transaction);
       const saco = await SacoCafe.findOne({ where: { precinto_id: precinto.id }, transaction, lock: transaction.LOCK.UPDATE });
       if (!saco) throw invalid('No se encontró el saco de este precinto');
       if (saco.estado_saco !== 'SELLADO_EN_FINCA') throw invalid('Solo se puede corregir el saco mientras permanece sellado en finca');
