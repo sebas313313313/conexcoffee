@@ -5,7 +5,7 @@ const names = fields('nombres apellidos primerNombre segundoNombre primerApellid
 const credentials = fields('correo_electronico email correo contrasena password');
 const profile = [...names, ...credentials];
 export const physicalFields = fields(`codigo_analisis codigo etapa preoferta_id laboratorio_id laboratorio codigoPreoferta lote_origen codigoLote analista_nombre responsable catadorAsignado fecha_analisis fecha fechaRegistro peso_muestra_analizada_gramos peso peso_g pesoMuestra humedad_porcentaje humedad densidad_g_l densidad actividad_agua_aw aw factor_rendimiento factorRendimiento malla_18_porcentaje malla_17_porcentaje malla_16_porcentaje malla_15_porcentaje malla_14_porcentaje menor_malla_14_porcentaje defectos_primer_grupo defectos_segundo_grupo defectosPrimerGrupo defectosSegundoGrupo es_conforme estado detalle_analisis_fisico detalleAnalisisFisico trilla_id motivo_no_conformidad firma_digital_laboratorio documento_certificado_url`);
-export const inspectionFields = fields(`preoferta_id asistente_tecnico_id fecha_visita modo_offline fecha_sincronizacion latitud_inspeccion longitud_inspeccion estibas_madera_presentes lugar_limpio_ventilado empaque_bolsa_hermetica tipo_empaque_hermetico humedad_pergamino_porcentaje temperatura_ambiente_c muestra_lab_extraida_gramos muestra_comercial_sellada_kg codigo_precinto_muestra_comercial fotos_evidencia resultado_inspeccion observaciones_tecnicas`);
+export const inspectionFields = fields(`preoferta_id asistente_tecnico_id fecha_visita modo_offline fecha_sincronizacion latitud_inspeccion longitud_inspeccion estibas_madera_presentes lugar_limpio_ventilado empaque_bolsa_hermetica tipo_empaque_hermetico humedad_pergamino_porcentaje temperatura_ambiente_c humedad_relativa_ambiente muestra_lab_extraida_gramos muestra_comercial_sellada_kg codigo_precinto_muestra_comercial fotos_evidencia resultado_inspeccion observaciones_tecnicas`);
 const session = fields('codigo_sesion titulo objetivo evaluacion_fisica_id empresa_creadora_id total_muestras');
 const sheet = fields('sesion_id catador_id numero_muestra puntuacion_catador_individual conclusion_catador detalle_evaluacion firma_digital_catador fecha_catacion');
 const container = fields('codigo_contenedor codigo empresa_exportadora_id broker_destino_id brokerId pais_destino paisDestino puerto_embarque_colombia pais_origen puerto_destino ciudad_destino capacidad_total_kg totalKg kilos_reservados cantidad_cafe_kg publicado estado fecha_apertura fecha_cierre_reservas fecha_cierre_estimada fecha_estimada_zarpe fecha_envio fecha_real_zarpe fecha_estimada_arribo fecha_entrega_estimada fecha_real_arribo numero_bl_maritimo factura_exportacion_consolidada_nro');
@@ -22,8 +22,8 @@ export const resourceFields = {
   'compradores-internacionales': [...profile, ...fields('usuario_id tipo_entidad nombre_empresa empresaCompradora empresa identificacion_tributaria pais_destino pais ciudad direccion_entrega direccion telefono_contacto sitio_web activo')],
   fincas: fields('caficultor_id caficultor nombre_finca nombre departamento municipio vereda altitud_msnm altura latitud longitud area_total_hectareas areaTotal area_protegida_hectareas areaConservacion area_cafe_hectareas areaCafe area_otros_cultivos_hectareas areaOtrosCultivos tipo_manejo certificaciones historia_familiar foto_portada_url logoUrl imagenes unidadArea pais'),
   'variedades-cafe': fields('nombre especie descripcion perfil_esperado_taza activo'),
-  'lotes-cultivo': fields('finca_id fincaId fincaNombre finca variedad_id variedad variedadCafe nombre_identificador nombreLote nombre numero_arboles numeroArboles edad_arboles_anos tipo_sombra'),
-  preofertas: fields('caficultor_id finca_id loteId variedad_id variedad proceso procesoCosecha proceso_postcosecha secado tipoSecado fecha_recoleccion fechaProduccion fecha_produccion fecha_almacenamiento_pos_secado cantidad_cargas cantidad_kg cantidadKg cantidad precio_esperado_cop precioEstimadoCop precio_estimado_cop tipo_modalidad empresa_aliada_asignada_id dias_vigencia_oferta_libre'),
+  'lotes-cultivo': fields('finca_id fincaId fincaNombre finca variedad_id variedad variedadCafe nombre_identificador nombreLote nombre numero_arboles numeroArboles edad_arboles_anos tipo_sombra tipo_manejo tipo_secado'),
+  preofertas: fields('caficultor_id finca_id loteId variedad_id variedad proceso procesoCosecha proceso_postcosecha secado tipoSecado descripcion_proceso fecha_recoleccion fechaProduccion fecha_produccion fecha_almacenamiento_pos_secado cantidad_cargas cantidad_kg cantidadKg cantidad precio_esperado_cop precioEstimadoCop precio_estimado_cop tipo_modalidad empresa_aliada_asignada_id dias_vigencia_oferta_libre'),
   'inspecciones-finca': inspectionFields,
   'evaluaciones-fisicas': physicalFields,
   'sesiones-catacion': session,
@@ -93,13 +93,13 @@ const operations = [
   operation('POST', /^pagos\/procesar-tarjeta$/, 'checkoutToken orderNumber signature tokenizedCard pedidoId tipoEtapaPago'),
   // La firma existente se calcula sobre estos cuatro valores, no sobre JSON crudo.
   operation('POST', /^pagos\/webhook\/paymentsway$/, 'orderNumber amountCOP status externalTransactionId signature'),
-  operation('POST', /^ofertas-productores-externos$/, 'nombres apellidos correo_electronico telefono_movil departamento municipio variedad proceso cantidad_sacos peso_total_kg precio_kg_cop condiciones_version acepta_condiciones captcha imagenes_almacenamiento'),
+  operation('POST', /^ofertas-productores-externos$/, 'nombres apellidos correo_electronico telefono_movil numero_documento departamento municipio variedad proceso cantidad_sacos peso_total_kg precio_kg_cop precio_carga_cop condiciones_version acepta_condiciones captcha imagenes_almacenamiento'),
   operation('POST', /^ofertas-productores-externos\/(confirmar|invitacion)$/, 'token'),
   operation('POST', /^ofertas-productores-externos\/reenviar-confirmacion$/, 'correo_electronico captcha'),
   operation('POST', /^ofertas-productores-externos\/invitacion\/aceptar$/, 'token captcha tipo_documento numero_documento genero contrasena'),
   operation('POST', /^ofertas-productores-externos\/liberadas\/[^/]+\/(liberar|aceptar)$/, ''),
-  operation('POST', /^ofertas-productores-externos\/[^/]+\/invitar$/, ''),
-  operation('POST', /^ofertas-productores-externos\/[^/]+\/aceptar$/, 'tipo_documento numero_documento genero contrasena'),
+  operation('POST', /^ofertas-productores-externos\/[^/]+\/(invitar|preparar-aceptacion)$/, ''),
+  operation('POST', /^ofertas-productores-externos\/[^/]+\/aceptar$/, 'contrasena'),
 ];
 
 export function requestFields(method, path) {
@@ -109,7 +109,8 @@ export function requestFields(method, path) {
   const match = operations.find(item => item.method === method && item.path.test(normalized));
   if (match) return match.allowed;
   // El servicio restringe el estado inicial a OFERTA_LIBRE/OFERTA_DIRECTA_ASIGNADA.
-  if (method === 'POST' && normalized === 'preofertas') return [...resourceFields.preofertas, 'estado'];
+  if (method === 'POST' && normalized === 'preofertas') return [...resourceFields.preofertas, 'estado', 'analisis_adjuntos'];
+  if (method === 'POST' && normalized === 'fincas') return [...resourceFields.fincas, 'certificacion_pdf'];
   if (method === 'DELETE') return [];
   const generic = (method === 'POST' && parts.length === 1)
     || (['PUT', 'PATCH'].includes(method) && parts.length === 2);

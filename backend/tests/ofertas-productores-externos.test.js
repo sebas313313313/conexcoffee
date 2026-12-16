@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import bcrypt from 'bcryptjs';
 import { sequelize } from '../config/database.js';
@@ -8,6 +7,7 @@ import Caficultor from '../modules/caficultores/Caficultor.js';
 import EmpresaExportadora from '../modules/empresas_exportadoras/EmpresaExportadora.js';
 import OfertasExternasRepository from '../modules/ofertas_productores_externos/OfertasExternasRepository.js';
 import OfertasExternasService from '../modules/ofertas_productores_externos/OfertasExternasService.js';
+import PreofertaRepository from '../modules/preofertas/repository/PreofertaRepository.js';
 import UsuarioSistema from '../modules/usuarios_sistema/UsuarioSistema.js';
 import { migrationSql as storagePhotosMigration } from '../scripts/migrate-imagenes-ofertas-externas.js';
 
@@ -15,8 +15,6 @@ test('una oferta externa se publica, expira o vincula al productor sin crear fin
   skip: process.env.TEST_OFERTAS_EXTERNAS_DB !== '1',
 }, async () => {
   const rollback = new Error('Descartar los datos de la prueba');
-  const migration = await readFile(new URL('../migrations/004_ofertas_productores_externos.sql', import.meta.url), 'utf8');
-  const migrationBody = migration.replace(/^BEGIN;/, '').replace(/COMMIT;\s*$/, '');
   const messages = [];
   const repository = new OfertasExternasRepository();
   const storage = { decode: value => Buffer.from(value), save: async (_buffer, category) => ({ url: `/api/imagenes/${category}-${randomUUID()}.webp` }), cleanup: async () => {} };
@@ -35,11 +33,10 @@ test('una oferta externa se publica, expira o vincula al productor sin crear fin
   try {
     await assert.rejects(sequelize.transaction({ logging: false }, async (outer) => {
       const options = { transaction: outer, logging: false };
-      await sequelize.query(migrationBody, options);
-      await sequelize.query(migrationBody, options);
       await sequelize.query(storagePhotosMigration, options);
       repository.transaction = (work) => sequelize.transaction(options, work);
       const { empresa, list, invitation } = repository;
+      const preofertas = new PreofertaRepository();
       repository.empresa = (id, tx = outer) => empresa.call(repository, id, tx);
       repository.list = (id, offset, tx = outer) => list.call(repository, id, offset, tx);
       repository.invitation = (hash, tx = outer) => invitation.call(repository, hash, tx);
@@ -97,7 +94,9 @@ test('una oferta externa se publica, expira o vincula al productor sin crear fin
         assert.equal(row.municipio, 'Piendamó');
         assert.equal(row.correo_electronico, undefined);
         assert.equal(row.telefono_movil, undefined);
+        assert.equal(row.permite_vinculacion_directa, false);
       }
+      await assert.rejects(service.prepareDirectAcceptance(a.user.id, published.id), { statusCode: 409 });
 
       await service.invite(a.user.id, published.id);
       const expiredInvite = tokenFromLastEmail();
@@ -132,6 +131,9 @@ test('una oferta externa se publica, expira o vincula al productor sin crear fin
       assert.equal(await bcrypt.compare(activation.contrasena, account.hash_contrasena), true);
       const profile = await Caficultor.findOne({ ...options, where: { usuario_id: account.id } });
       assert.equal(profile.empresa_exportadora_id, b.company.id);
+      const precioAnterior = await preofertas.findLandingPrice(account.id, outer);
+      assert.equal(Number(precioAnterior.precio_carga_cop), offer.precio_kg_cop * 125);
+      assert.equal(precioAnterior.convertido, true);
       const linkedRows = await sequelize.query('SELECT vinculada_en, imagenes_almacenamiento FROM cosechas.ofertas_productores_externos WHERE id=$id', { ...options, bind: { id: published.id } });
       assert.ok(linkedRows[0][0].vinculada_en);
       assert.equal(linkedRows[0][0].imagenes_almacenamiento.length, 3);
@@ -143,6 +145,35 @@ test('una oferta externa se publica, expira o vincula al productor sin crear fin
       await service.resendConfirmation({correo_electronico:correo});
       assert.equal(messages.length,afterLink,'No se recuperan solicitudes de productores ya vinculados');
       await assert.rejects(service.accept(activation), { statusCode: 404 });
+
+      const directOffer = {
+        ...offer, condiciones_version: '2026-12-16', correo_electronico: `directa-${suffix}@example.com`,
+        numero_documento: String(Date.now() + 1), precio_carga_cop: offer.precio_kg_cop * 125 + 0.23,
+      };
+      await service.submit(directOffer);
+      const direct = await service.confirm(tokenFromLastEmail());
+      // Otra oferta del mismo correo no modifica los datos declarados para la primera.
+      await service.submit({ ...directOffer, telefono_movil: '3111234567' });
+      await service.confirm(tokenFromLastEmail());
+      const preview = (await listFor(a)).data.find(row => row.id === direct.id);
+      assert.equal(preview.permite_vinculacion_directa, true);
+      assert.equal(preview.numero_documento, undefined);
+      assert.equal(preview.telefono_movil, undefined);
+      await assert.rejects(service.acceptDirect(a.user.id, direct.id, { contrasena: activation.contrasena }), { statusCode: 409 });
+      const contact = await service.prepareDirectAcceptance(a.user.id, direct.id);
+      assert.equal(contact.numero_documento, directOffer.numero_documento);
+      assert.equal(contact.telefono_movil, directOffer.telefono_movil);
+      await assert.rejects(service.prepareDirectAcceptance(b.user.id, direct.id), { statusCode: 409 });
+      await assert.rejects(service.acceptDirect(b.user.id, direct.id, { contrasena: activation.contrasena }), { statusCode: 409 });
+      const accepted = await service.acceptDirect(a.user.id, direct.id, { contrasena: activation.contrasena });
+      const directProfile = await Caficultor.findByPk(accepted.caficultor_id, options);
+      assert.equal(directProfile.empresa_exportadora_id, a.company.id);
+      assert.equal(directProfile.numero_documento, directOffer.numero_documento);
+      assert.equal(directProfile.telefono_movil, directOffer.telefono_movil);
+      const precioPublicado = await preofertas.findLandingPrice(directProfile.usuario_id, outer);
+      assert.equal(Number(precioPublicado.precio_carga_cop), directOffer.precio_carga_cop);
+      assert.equal(precioPublicado.convertido, false);
+      assert.equal(await preofertas.findLandingPrice(a.user.id, outer), null);
       throw rollback;
     }), (error) => error === rollback);
   } finally {

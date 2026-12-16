@@ -11,8 +11,13 @@ export async function invitarProductorExterno(id) {
   await api.post(`${resource}/${id}/invitar`, {}, { strictResponse: true });
 }
 
-export async function aceptarOfertaExterna(id, data) {
-  const response = await api.post(`${resource}/${id}/aceptar`, data, { strictResponse: true });
+export async function prepararAceptacionOfertaExterna(id) {
+  const response = await api.post(`${resource}/${id}/preparar-aceptacion`, {}, { strictResponse: true });
+  return response.data;
+}
+
+export async function aceptarOfertaExterna(id, contrasena) {
+  const response = await api.post(`${resource}/${id}/aceptar`, { contrasena }, { strictResponse: true });
   return response.data;
 }
 

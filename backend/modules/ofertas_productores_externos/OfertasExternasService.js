@@ -15,6 +15,7 @@ const newToken = () => randomBytes(32).toString('hex');
 const unavailable = () => new DomainError(ERROR_CATALOG.NOT_FOUND.code,
   'Este enlace venció o ya fue utilizado.', null, 404);
 const conflict = (message) => new DomainError(ERROR_CATALOG.DUPLICATE_RESOURCE.code, message, null, 409);
+const unavailableForLink = () => conflict('La oferta no está disponible para vinculación directa. Si sigue publicada, puedes invitar al productor.');
 const mailError = () => new DomainError(ERROR_CATALOG.INTERNAL_ERROR.code,
   'No se pudo enviar el correo. Intenta nuevamente más tarde.', null, 503);
 
@@ -66,8 +67,8 @@ export default class OfertasExternasService {
 
   async submit({ captcha, ...data }, ip) {
     await this.verifyCaptcha(captcha, ip);
-    const { nombres, apellidos, correo_electronico, telefono_movil, departamento, municipio } = data;
-    const contacto = { nombres, apellidos, correo_electronico, telefono_movil, departamento, municipio };
+    const { nombres, apellidos, correo_electronico, telefono_movil, numero_documento, departamento, municipio } = data;
+    const contacto = { nombres, apellidos, correo_electronico, telefono_movil, numero_documento, departamento, municipio };
     const token = newToken();
     const files = await saveStoragePhotos(data.imagenes_almacenamiento, this.imageStorage);
     try { await this.repository.transaction(async (tx) => {
@@ -183,28 +184,29 @@ export default class OfertasExternasService {
     }
   }
 
-  async acceptDirect(userId, id, { contrasena, tipo_documento = 'CC', numero_documento, genero = 'Prefiero no responder' }) {
+  async prepareDirectAcceptance(userId, id) {
+    return this.repository.transaction(async (tx) => {
+      const company = await this.requireCompany(userId, tx);
+      const productor = await this.repository.productorForOffer('id', id, tx);
+      if (!productor) throw unavailableForLink();
+      await this.requireNewAccount(productor, tx);
+      const reservation = await this.repository.reserveDirect(id, productor.id, company.id, tx);
+      if (!reservation) throw unavailableForLink();
+      return reservation;
+    });
+  }
+
+  async acceptDirect(userId, id, { contrasena }) {
     const hash_contrasena = await bcrypt.hash(contrasena, 10);
     let result;
     try {
       result = await this.repository.transaction(async (tx) => {
         const company = await this.requireCompany(userId, tx);
-        const offer = await this.repository.offerById(id, tx);
-        if (!offer || !offer.publicada_en || (offer.vence_en && new Date(offer.vence_en) <= new Date())) {
-          throw conflict('Esta oferta ya no está disponible.');
-        }
-        if (offer.vinculada_en) {
-          throw conflict('Esta oferta ya fue vinculada a una empresa.');
-        }
-        const reservedByOther = offer.empresa_id && offer.empresa_id !== company.id
-          && offer.invitacion_vence_en && new Date(offer.invitacion_vence_en) > new Date();
-        if (reservedByOther) {
-          throw conflict('Esta oferta tiene una invitación vigente con otra empresa.');
-        }
-
         const productor = await this.repository.productorForOffer('id', id, tx);
-        if (!productor) throw conflict('Esta oferta ya no está disponible.');
+        if (!productor) throw unavailableForLink();
         await this.requireNewAccount(productor, tx);
+        const offer = await this.repository.directReservation(id, company.id, tx);
+        if (!offer) throw conflict('La reserva ya no está activa. Abre de nuevo la opción de crear cuenta.');
 
         const user = await UsuarioSistema.create({
           correo_electronico: productor.correo_electronico, hash_contrasena,
@@ -212,11 +214,11 @@ export default class OfertasExternasService {
           creado_por_usuario_id: userId,
         }, { transaction: tx, logging: false });
 
-        const { nombres, apellidos, telefono_movil, departamento, municipio } = productor;
+        const { nombres, apellidos, telefono_movil, departamento, municipio, numero_documento } = offer;
         const caficultor = await this.caficultores.create({
           usuario_id: user.id, empresa_exportadora_id: company.id,
           nombres, apellidos, telefono_movil, departamento, municipio,
-          tipo_documento, numero_documento, genero,
+          tipo_documento: 'CC', numero_documento, genero: 'Prefiero no responder',
         }, { transaction: tx, logging: false });
 
         await this.repository.link(id, productor.id, caficultor.id, company.id, tx);

@@ -2,6 +2,7 @@ import { createEmpresaPrecintosActions } from './empresa/precintos';
 import {
   listarOfertasExternas,
   invitarProductorExterno,
+  prepararAceptacionOfertaExterna,
   aceptarOfertaExterna,
   listarOfertasLiberadas,
   liberarPreofertaEmpresa,
@@ -10,7 +11,7 @@ import {
 import { createContext, useMemo } from 'react';
 import { useRoleData } from './shared/useRoleData';
 import { empresaData } from './empresa/data';
-import { createEmpresaActions } from './empresa/actions';
+import { createEmpresaActions, descargarDocumentoPreoferta } from './empresa/actions';
 import { selectEmpresaSummary } from './empresa/summary';
 import { cargarVentasEmpresa } from './empresa/ventas';
 import { cargarTrillaEmpresa, leerBorradoresTrilla, guardarBorradorTrilla, registrarRecepcionTrilla as guardarRecepcionApi, registrarPreparacionTrilla as guardarPreparacionApi } from './empresa/trilla';
@@ -37,6 +38,7 @@ export const EmpresaProvider = ({ children }) => {
     ...precintosActions,
     listarOfertasExternas,
     invitarProductorExterno,
+    prepararAceptacionOfertaExterna,
     aceptarOfertaExterna,
     listarOfertasLiberadas,
     liberarPreofertaEmpresa,
@@ -79,6 +81,7 @@ export const EmpresaProvider = ({ children }) => {
     comprasOfertas: state.comprasOfertas ?? [],
     consultarResultadosLaboratorio: actions.consultarResultadosLaboratorio,
     consultarDetallePreoferta: actions.consultarDetallePreoferta,
+    descargarDocumentoPreoferta,
     createOferta: actions.createOferta,
     updateOferta: actions.updateOferta,
     updateOfertaLibre: actions.updateOfertaLibre,

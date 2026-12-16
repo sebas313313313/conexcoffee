@@ -7,7 +7,19 @@ import { imageFileDataUrl } from '@/lib/imageFile';
 import ReenviarConfirmacionOferta from '../components/ReenviarConfirmacionOferta';
 import UbicacionOfertaFields from '../components/UbicacionOfertaFields';
 
-const CONDITIONS_VERSION = '2026-11-11';
+const CONDITIONS_VERSION = '2026-12-16';
+const MIN_WEIGHT_KG = 250;
+const KG_PER_LOAD = 125;
+const MAX_PRICE_COP = 999999999999.99;
+const priceUnits = {
+  kilo: 'Por kilogramo de café verde',
+  carga: `Por carga (${KG_PER_LOAD} kg)`,
+};
+const photoFields = [
+  { id: 'cultivo', label: 'Foto del cultivo', description: 'Muestra las plantas de café.' },
+  { id: 'finca', label: 'Foto de la finca', description: 'Muestra la finca o su entorno.' },
+  { id: 'almacenamiento', label: 'Foto del almacenamiento', description: 'Muestra dónde guardas el café y en qué condiciones.' },
+];
 const processes = {
   LAVADO: 'Lavado', NATURAL: 'Natural', HONEY: 'Honey', ANAEROBICO: 'Anaeróbico',
   DOBLE_FERMENTACION: 'Doble fermentación', OTRO: 'Otro',
@@ -15,11 +27,19 @@ const processes = {
 const date = new Intl.DateTimeFormat('es-CO', { dateStyle: 'long', timeZone: 'America/Bogota' });
 const currency = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP' });
 
-function SelectField({ name, label, options }) {
+function pricePerKg(unit, amount) {
+  const price = Number(amount);
+  const kilos = unit === 'carga' ? KG_PER_LOAD : 1;
+  if (!Object.hasOwn(priceUnits, unit) || !Number.isFinite(price) || price < kilos / 100 || price > MAX_PRICE_COP) return null;
+
+  return Math.round(price * 100 / kilos) / 100;
+}
+
+function SelectField({ name, label, options, onChange }) {
   return (
     <label className="block text-sm font-medium text-surface-700">
       {label}
-      <select name={name} required defaultValue="" className="mt-1.5 w-full rounded-lg border border-surface-300 bg-white px-3.5 py-2.5 text-surface-900">
+      <select name={name} onChange={onChange} required defaultValue="" className="mt-1.5 w-full rounded-lg border border-surface-300 bg-white px-3.5 py-2.5 text-surface-900">
         <option value="" disabled>Selecciona una opción</option>
         {Object.entries(options).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
       </select>
@@ -28,6 +48,16 @@ function SelectField({ name, label, options }) {
 }
 
 function OfferFields({ photos, onPhotoChange, disabled }) {
+  const [priceUnit, setPriceUnit] = useState('');
+  const [expectedPrice, setExpectedPrice] = useState('');
+  const priceLabel = priceUnit === 'carga' ? 'Precio por carga (COP)' : 'Precio por kilogramo de café verde (COP)';
+  const equivalent = pricePerKg(priceUnit, expectedPrice);
+
+  function changePriceUnit(event) {
+    setPriceUnit(event.target.value);
+    setExpectedPrice('');
+  }
+
   return (
     <>
       <fieldset>
@@ -37,6 +67,7 @@ function OfferFields({ photos, onPhotoChange, disabled }) {
           <Input name="apellidos" label="Apellidos" autoComplete="family-name" maxLength={100} required />
           <Input name="correo_electronico" label="Correo electrónico" type="email" autoComplete="email" maxLength={150} required />
           <Input name="telefono_movil" label="Celular" type="tel" autoComplete="tel" minLength={7} maxLength={20} required />
+          <Input name="numero_documento" label="Cédula de ciudadanía" inputMode="numeric" pattern="[0-9]+" maxLength={25} required />
         </div>
       </fieldset>
       <fieldset>
@@ -46,24 +77,61 @@ function OfferFields({ photos, onPhotoChange, disabled }) {
           <Input name="variedad" label="Variedad" maxLength={100} required />
           <SelectField name="proceso" label="Proceso" options={processes} />
           <Input name="cantidad_sacos" label="Número de sacos" type="number" min="1" max="2147483647" step="1" required />
-          <Input name="peso_total_kg" label="Peso total (kg)" type="number" min="0.01" max="99999999.99" step="0.01" required />
-          <Input name="precio_kg_cop" label="Precio esperado por kg (COP)" type="number" min="0.01" max="999999999999.99" step="0.01" required />
+          <div>
+            <Input name="peso_total_kg" label="Peso total (kg)" type="number" min={MIN_WEIGHT_KG} max="99999999.99" step="0.01" aria-describedby="oferta-peso-ayuda" required />
+            <p id="oferta-peso-ayuda" className="mt-1.5 text-xs text-surface-600">El mínimo para publicar es de {MIN_WEIGHT_KG} kg.</p>
+          </div>
+          <div className="grid items-start gap-4 sm:col-span-2 sm:grid-cols-2">
+            <SelectField name="unidad_precio" label="¿Cómo quieres cobrar?" options={priceUnits} onChange={changePriceUnit} />
+            <div>
+              <Input
+                id="precio-esperado-oferta"
+                name="precio_esperado_cop"
+                label={priceUnit ? priceLabel : 'Precio esperado (COP)'}
+                type="number"
+                min={priceUnit === 'carga' ? KG_PER_LOAD / 100 : 0.01}
+                max={MAX_PRICE_COP}
+                step="0.01"
+                value={expectedPrice}
+                onChange={event => setExpectedPrice(event.target.value)}
+                aria-describedby={priceUnit === 'carga' ? 'oferta-precio-equivalente' : undefined}
+                disabled={!priceUnit}
+                required
+              />
+              {priceUnit === 'carga' && <p id="oferta-precio-equivalente" className="mt-1.5 text-xs text-surface-600">
+                {equivalent === null ? `La carga equivale a ${KG_PER_LOAD} kg. La oferta mostrará el precio por kilogramo.`
+                  : `En la oferta se mostrará ${currency.format(equivalent)} por kilogramo.`}
+              </p>}
+            </div>
+          </div>
         </div>
       </fieldset>
-      <fieldset disabled={disabled} aria-describedby="almacenamiento-ayuda">
-        <legend className="mb-2 font-semibold">Fotos del almacenamiento del café *</legend>
-        <p id="almacenamiento-ayuda" className="mb-3 text-sm text-surface-600">Adjunta 3 fotos diferentes que muestren cómo está guardado el café: el lugar de almacenamiento, los sacos y sus condiciones. Las tres son obligatorias. JPG, PNG, WebP o AVIF, máximo 5 MB por imagen.</p>
-        <div className="grid gap-4 sm:grid-cols-3">{photos.map((photo, index) => <label key={index} className="block rounded-lg border border-surface-200 p-3 text-sm font-medium text-surface-700">
-          Foto de almacenamiento {index + 1} *
-          {photo && <img src={photo} alt={`Vista previa del almacenamiento ${index + 1}`} className="mt-2 h-32 w-full rounded-lg object-cover" />}
-          <input type="file" required accept="image/jpeg,image/png,image/webp,image/avif" onChange={event => onPhotoChange(index, event.target.files?.[0])}
-            className="mt-3 block w-full text-xs file:mr-2 file:rounded-lg file:border-0 file:bg-surface-100 file:px-2 file:py-2 file:text-surface-700" />
-        </label>)}</div>
-        <p className="mt-2 text-sm text-surface-500" aria-live="polite">{photos.filter(Boolean).length} de 3 imágenes seleccionadas.</p>
+      <fieldset disabled={disabled} aria-describedby="oferta-fotos-ayuda">
+        <legend className="mb-2 font-semibold">Fotos de la oferta *</legend>
+        <p id="oferta-fotos-ayuda" className="mb-3 text-sm text-surface-600">Adjunta una foto diferente para cada categoría. Las tres son obligatorias. JPG, PNG, WebP o AVIF, máximo 5 MB por imagen.</p>
+        <div className="grid gap-4 sm:grid-cols-3">
+          {photoFields.map(({ id, label, description }, index) => (
+            <div key={id} className="min-w-0 rounded-lg border border-surface-200 p-3">
+              <label htmlFor={`oferta-foto-${id}`} className="block text-sm font-semibold text-surface-700">{label} *</label>
+              <p id={`oferta-foto-${id}-ayuda`} className="mt-1 text-xs text-surface-600">{description}</p>
+              {photos[index] && <img src={photos[index]} alt={`Vista previa: ${label.toLowerCase()}`} className="mt-2 h-32 w-full rounded-lg object-cover" />}
+              <input
+                id={`oferta-foto-${id}`}
+                type="file"
+                aria-describedby={`oferta-foto-${id}-ayuda`}
+                required
+                accept="image/jpeg,image/png,image/webp,image/avif"
+                onChange={event => onPhotoChange(index, event.currentTarget)}
+                className="mt-3 block w-full text-xs file:mr-2 file:rounded-lg file:border-0 file:bg-surface-100 file:px-2 file:py-2 file:text-surface-700"
+              />
+            </div>
+          ))}
+        </div>
+        <p className="mt-2 text-sm text-surface-500" aria-live="polite">{photos.filter(Boolean).length} de {photoFields.length} imágenes seleccionadas.</p>
       </fieldset>
       <label className="flex items-start gap-3 rounded-lg bg-surface-50 p-4 text-sm text-surface-700">
         <input name="acepta_condiciones" className="mt-1" type="checkbox" required />
-        <span>Entiendo que mi oferta estará visible para las empresas exportadoras durante 15 días desde que confirme mi correo. Publicar mi café no garantiza que una empresa me contacte, me vincule ni compre el café.</span>
+        <span>Mi oferta estará visible para las empresas exportadoras durante 15 días desde que confirme mi correo. Autorizo compartir mi cédula y mis datos de contacto con la empresa que reserve esta oferta para crear mi cuenta de caficultor. Publicar la oferta no garantiza la compra del café.</span>
       </label>
       <Link to="/privacy" target="_blank" rel="noopener noreferrer" className="text-sm text-brand-terracota underline">Política de privacidad</Link>
     </>
@@ -94,21 +162,25 @@ export default function AddProductPage({ mode = 'publicar' }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const [photos, setPhotos] = useState([null, null, null]);
+  const [photos, setPhotos] = useState(() => photoFields.map(() => null));
   const [readingPhoto, setReadingPhoto] = useState(false);
   const accepting = mode === 'invitacion';
   const confirming = mode === 'confirmar';
   const requireCaptcha = import.meta.env.PROD && !confirming;
 
-  async function selectPhoto(index, file) {
+  async function selectPhoto(index, input) {
+    const file = input.files?.[0];
     setPhotos(previous => previous.map((photo, position) => position === index ? null : photo));
     if (!file) return;
     setReadingPhoto(true); setError('');
     try {
       const photo = await imageFileDataUrl(file);
-      if (photos.some((existing, position) => position !== index && existing === photo)) throw new Error('Selecciona tres fotos diferentes del almacenamiento del café.');
+      if (photos.some((existing, position) => position !== index && existing === photo)) throw new Error('Usa una foto diferente para el cultivo, la finca y el almacenamiento.');
       setPhotos(previous => previous.map((existing, position) => position === index ? photo : existing));
-    } catch (failure) { setError(failure.message); }
+    } catch (failure) {
+      input.value = '';
+      setError(failure.message);
+    }
     finally { setReadingPhoto(false); }
   }
 
@@ -124,16 +196,29 @@ export default function AddProductPage({ mode = 'publicar' }) {
   async function submit(event) {
     event.preventDefault();
     if (busy || readingPhoto) return;
-    if (!accepting && !confirming && photos.filter(Boolean).length !== 3) {
-      setError('Adjunta las 3 imágenes obligatorias del almacenamiento del café.'); return;
-    }
     const {
       confirmar_contrasena,
+      unidad_precio,
+      precio_esperado_cop,
       'cf-turnstile-response': _turnstile,
       ...fields
     } = Object.fromEntries(new FormData(event.currentTarget));
-    if (!accepting && !confirming && (!fields.departamento || !fields.municipio)) {
+    const publishing = !accepting && !confirming;
+    const price = pricePerKg(unidad_precio, precio_esperado_cop);
+    if (publishing && photos.some(photo => !photo)) {
+      setError('Adjunta las fotos del cultivo, la finca y el almacenamiento.');
+      return;
+    }
+    if (publishing && (!fields.departamento || !fields.municipio)) {
       setError('Selecciona el departamento y el municipio de origen. Si el catálogo no está disponible, pulsa Reintentar.');
+      return;
+    }
+    if (publishing && (!Number.isFinite(Number(fields.peso_total_kg)) || Number(fields.peso_total_kg) < MIN_WEIGHT_KG)) {
+      setError(`Ingresa un peso total de al menos ${MIN_WEIGHT_KG} kg.`);
+      return;
+    }
+    if (publishing && price === null) {
+      setError('Selecciona cómo quieres cobrar e ingresa un precio válido.');
       return;
     }
     if (accepting && fields.contrasena !== confirmar_contrasena) {
@@ -151,7 +236,15 @@ export default function AddProductPage({ mode = 'publicar' }) {
         await aceptarInvitacion({ ...fields, token, ...captchaPayload });
         setSuccess(`Tu cuenta de caficultor está activa y quedó vinculada a ${invitation.razon_social}.`);
       } else {
-        await enviarOferta({ ...fields, imagenes_almacenamiento: photos, acepta_condiciones: fields.acepta_condiciones === 'on', condiciones_version: CONDITIONS_VERSION, ...captchaPayload });
+        await enviarOferta({
+          ...fields,
+          precio_kg_cop: price,
+          ...(unidad_precio === 'carga' && { precio_carga_cop: Number(precio_esperado_cop) }),
+          imagenes_almacenamiento: photos,
+          acepta_condiciones: fields.acepta_condiciones === 'on',
+          condiciones_version: CONDITIONS_VERSION,
+          ...captchaPayload,
+        });
         setSuccess('Revisa tu correo. Abre el enlace de confirmación en las próximas 24 horas para publicar tu oferta.');
       }
     } catch (failure) {

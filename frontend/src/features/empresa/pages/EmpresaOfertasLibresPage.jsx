@@ -13,6 +13,7 @@ import toast from 'react-hot-toast';
 import { Button } from '@/components/ui';
 import { useEmpresa } from '@/hooks/useEmpresa';
 import { getErrorMessage } from '@/lib/axios';
+import DetalleOfertaLibreModal from '../components/DetalleOfertaLibreModal';
 import OfertasProductoresExternos from '../components/OfertasProductoresExternos';
 
 const number = new Intl.NumberFormat('es-CO');
@@ -36,6 +37,7 @@ export default function EmpresaOfertasLibresPage() {
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState('');
   const [takingId, setTakingId] = useState(null);
+  const [selected, setSelected] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [departamentoFiltro, setDepartamentoFiltro] = useState('Todos');
 
@@ -93,6 +95,7 @@ export default function EmpresaOfertasLibresPage() {
         `¡Oferta ${oferta.codigo_preoferta} asignada a tu empresa! El productor mantiene su vínculo original.`,
         { duration: 4000 }
       );
+      setSelected(null);
       await refetch();
       reload();
     } catch (error) {
@@ -206,7 +209,9 @@ export default function EmpresaOfertasLibresPage() {
                         {oferta.codigo_preoferta}
                       </span>
                       <h3 className="font-bold text-surface-900">
-                        {oferta.variedad} · {processes[oferta.proceso] || oferta.proceso}
+                        <button type="button" onClick={() => setSelected(oferta)} className="cursor-pointer text-left hover:text-brand-terracota hover:underline">
+                          {oferta.variedad} · {processes[oferta.proceso] || oferta.proceso}
+                        </button>
                       </h3>
                     </div>
                     <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
@@ -238,16 +243,19 @@ export default function EmpresaOfertasLibresPage() {
                   )}
                 </div>
 
-                <Button
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" variant="outline" onClick={() => setSelected(oferta)}>Ver detalle</Button>
+                  <Button
                   size="sm"
                   loading={takingId === oferta.id}
                   disabled={Boolean(takingId)}
                   onClick={() => handleAceptarLiberada(oferta)}
                   className="self-start"
-                >
-                  <CheckCircle2 className="w-4 h-4 mr-1.5" />
-                  Aceptar oferta
-                </Button>
+                  >
+                    <CheckCircle2 className="w-4 h-4 mr-1.5" />
+                    Aceptar oferta
+                  </Button>
+                </div>
               </li>
             ))}
           </ul>
@@ -263,6 +271,28 @@ export default function EmpresaOfertasLibresPage() {
               Siguiente
             </Button>
           </div>
+        )}
+        {selected && (
+          <DetalleOfertaLibreModal
+            isOpen onClose={() => { if (!takingId) setSelected(null); }}
+            subtitle={`${selected.codigo_preoferta} · ${selected.variedad}`}
+            fields={[
+              ['Finca', selected.finca_nombre],
+              ['Municipio', selected.municipio],
+              ['Departamento', selected.departamento],
+              ['Caficultor', selected.caficultor_nombre],
+              ['Empresa de origen', selected.empresa_origen],
+              ['Proceso', processes[selected.proceso] ?? selected.proceso],
+              ['Secado', selected.secado],
+              ['Peso total', `${number.format(selected.cantidad_kg)} kg`],
+              ['Cargas', selected.cantidad_cargas == null ? null : number.format(selected.cantidad_cargas)],
+              ['Precio esperado', currency.format(selected.precio_esperado_cop)],
+              ['Vence el', selected.vence_en && dateFmt.format(new Date(selected.vence_en))],
+            ]}
+          >
+            <Button size="sm" variant="ghost" disabled={Boolean(takingId)} onClick={() => setSelected(null)}>Cerrar</Button>
+            <Button size="sm" loading={takingId === selected.id} onClick={() => handleAceptarLiberada(selected)}>Aceptar oferta</Button>
+          </DetalleOfertaLibreModal>
         )}
       </section>
     </div>

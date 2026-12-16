@@ -8,9 +8,13 @@ const controller = new PreofertaController();
 
 // Rutas de consulta
 router.get('/', checkAuth, controller.getAll);
+router.get('/precio-publicacion', checkAuth, checkRoles('CAFICULTOR'), controller.landingPrice);
+router.get('/:id/analisis-adjuntos', checkAuth, checkRoles('CAFICULTOR'), controller.analysisFiles);
+router.get('/:id/analisis-adjuntos/:tipo', checkAuth, checkRoles('CAFICULTOR'), controller.analysisFile);
 router.get('/trm-vigente', checkAuth, checkRoles('EMPRESA_EXPORTADORA'), controller.trmVigente);
 router.get('/:id/resultados-laboratorio', checkAuth, checkRoles('EMPRESA_EXPORTADORA'), controller.resultadosEmpresa);
 router.get('/:id/detalle-empresa', checkAuth, checkRoles('EMPRESA_EXPORTADORA'), controller.detalleEmpresa);
+router.get('/:id/documentos-empresa/:tipo', checkAuth, checkRoles('EMPRESA_EXPORTADORA'), controller.documentoEmpresa);
 router.get('/:id', controller.getById);
 
 // Gestión de preofertas

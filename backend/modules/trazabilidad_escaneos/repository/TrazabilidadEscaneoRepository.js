@@ -71,6 +71,7 @@ class TrazabilidadEscaneoRepository extends BaseRepository {
     if(!ficha)return null;
     const {analisis_fisico,hojas_catacion,...publica}=ficha;
     return {...publica,laboratorio:resultadosPublicos(analisis_fisico,hojas_catacion),imagenes_cafe:Array.isArray(ficha.imagenes_cafe)?ficha.imagenes_cafe
+      .filter(foto=>foto?.tipo!=='productor')
       .map(foto=>typeof foto==='string'?foto:foto && typeof foto==='object'?{url:foto.url,tipo:foto.tipo}:null).filter(Boolean):[]};
   }
 

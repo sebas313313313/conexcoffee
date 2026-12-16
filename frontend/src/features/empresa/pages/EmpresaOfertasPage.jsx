@@ -29,6 +29,8 @@ import {
   useEmpresaTecnicos,
 } from '../hooks/useEmpresaData';
 
+const cantidadEntera = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 0, useGrouping: false });
+
 export default function EmpresaOfertasPage({ vistaInicial = 'ofertas' }) {
   const navigate = useNavigate();
   // Pestaña principal activa: 'ofertas' | 'preofertas'
@@ -370,7 +372,6 @@ export default function EmpresaOfertasPage({ vistaInicial = 'ofertas' }) {
 
       {/* ========================================================================= */}
       {/* VISTA 2: PREOFERTAS (Idéntica a conexcoffee.co/pre-ofertas)              */}
-      {/* Columnas: N°, Código, Cantidad, Variedad de café, Estado, Acciones        */}
       {/* ========================================================================= */}
       {tabPrincipal === 'preofertas' && (
         <div className="bg-white rounded-2xl border border-stone-200 shadow-sm overflow-hidden">
@@ -380,8 +381,9 @@ export default function EmpresaOfertasPage({ vistaInicial = 'ofertas' }) {
                 <tr>
                   <th className="px-4 py-3.5 text-center w-12">N°</th>
                   <th className="px-6 py-3.5">Código</th>
-                  <th className="px-6 py-3.5">Cantidad</th>
+                  <th className="px-6 py-3.5">Cantidad (kg)</th>
                   <th className="px-6 py-3.5">Variedad de café</th>
+                  <th className="px-6 py-3.5">Proceso</th>
                   <th className="px-6 py-3.5 text-center">Estado</th>
                   <th className="px-6 py-3.5 text-right">Acciones</th>
                 </tr>
@@ -389,7 +391,7 @@ export default function EmpresaOfertasPage({ vistaInicial = 'ofertas' }) {
               <tbody className="divide-y divide-stone-100 text-xs">
                 {preofertasFiltradas.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-6 py-12 text-center text-stone-400">
+                    <td colSpan={7} className="px-6 py-12 text-center text-stone-400">
                       No se encontraron preofertas con esos criterios.
                     </td>
                   </tr>
@@ -403,7 +405,7 @@ export default function EmpresaOfertasPage({ vistaInicial = 'ofertas' }) {
                         {item.codigo}
                       </td>
                       <td className="px-6 py-4 font-semibold text-stone-900">
-                        {item.cantidad_kg.toLocaleString('es-CO', { minimumFractionDigits: 2 })} KG
+                        {cantidadEntera.format(item.cantidad_kg)}
                       </td>
                       <td className="px-6 py-4">
                         <div className="font-bold text-stone-900">{item.variedad}</div>
@@ -411,6 +413,7 @@ export default function EmpresaOfertasPage({ vistaInicial = 'ofertas' }) {
                           {item.caficultor.nombre} • Finca {item.finca.nombre} ({item.finca.altura_msnm} msnm)
                         </div>
                       </td>
+                      <td className="px-6 py-4 text-stone-700">{item.proceso_postcosecha}</td>
                       <td className="px-6 py-4 text-center">
                         <span
                           className={`inline-block px-2.5 py-1 rounded-full text-[11px] font-semibold ${
@@ -445,6 +448,7 @@ export default function EmpresaOfertasPage({ vistaInicial = 'ofertas' }) {
                             type="button"
                             onClick={() => handleAbrirDetallePreoferta(item)}
                             title="Ver Detalle Preoferta"
+                            aria-label={`Ver preoferta ${item.codigo}`}
                             className="p-1.5 text-stone-500 hover:text-stone-900 hover:bg-stone-100 rounded-lg transition-colors"
                           >
                             <Eye className="w-4 h-4" />

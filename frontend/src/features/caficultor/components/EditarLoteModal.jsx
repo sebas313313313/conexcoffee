@@ -1,22 +1,28 @@
 import { useState } from 'react';
 import { Pencil, X } from 'lucide-react';
 import toast from 'react-hot-toast';
+import ManejoLoteFields from './ManejoLoteFields';
+import VariedadLoteFields from './VariedadLoteFields';
 
-export default function EditarLoteModal({ isOpen, onClose, lote, onGuardar }) {
+export default function EditarLoteModal({ isOpen, onClose, lote, variedades, onGuardar }) {
   const [loteEdicion, setLoteEdicion] = useState(lote);
+  const [saving, setSaving] = useState(false);
 
   if (!isOpen || !loteEdicion) return null;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (saving) return;
     if (!loteEdicion.nombreLote) {
       toast.error('Complete el nombre del lote');
       return;
     }
 
-    onGuardar(loteEdicion);
-    toast.success('Lote actualizado con éxito');
-    onClose();
+    const { id, nombreLote, numeroArboles, variedad_id, tipo_manejo } = loteEdicion;
+    setSaving(true);
+    try { await onGuardar({ id, nombre_identificador: nombreLote, numero_arboles: numeroArboles, variedad_id: Number(variedad_id), tipo_manejo }); onClose(); }
+    catch { /* El proveedor muestra el error y conserva el formulario. */ }
+    finally { setSaving(false); }
   };
 
   return (
@@ -35,6 +41,7 @@ export default function EditarLoteModal({ isOpen, onClose, lote, onGuardar }) {
           <button
             type="button"
             onClick={onClose}
+            disabled={saving}
             className="text-stone-400 hover:text-stone-600 p-1 cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -55,39 +62,16 @@ export default function EditarLoteModal({ isOpen, onClose, lote, onGuardar }) {
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block font-semibold text-stone-700 mb-1">Especie</label>
-              <select
-                value={loteEdicion.especie}
-                onChange={(e) =>
-                  setLoteEdicion({ ...loteEdicion, especie: e.target.value })
-                }
-                className="w-full px-3 py-2 border border-stone-200 rounded-xl bg-white"
-              >
-                <option value="Arábica">Arábica</option>
-                <option value="Robusta">Robusta</option>
-              </select>
-            </div>
-            <div>
-              <label className="block font-semibold text-stone-700 mb-1">Variedad de Café</label>
-              <input
-                type="text"
-                value={loteEdicion.variedad}
-                onChange={(e) =>
-                  setLoteEdicion({ ...loteEdicion, variedad: e.target.value })
-                }
-                className="w-full px-3 py-2 border border-stone-200 rounded-xl"
-              />
-            </div>
-          </div>
+          <VariedadLoteFields variedades={variedades} variedadId={loteEdicion.variedad_id}
+            onChange={(variedad_id) => setLoteEdicion((previous) => ({ ...previous, variedad_id }))} />
 
-          <div className="grid grid-cols-3 gap-3">
-            <div>
-              <label className="block font-semibold text-stone-700 mb-1">N° Árboles</label>
+          <div>
+              <label htmlFor="editar-lote-arboles" className="block font-semibold text-stone-700 mb-1">Número de árboles</label>
               <input
+                id="editar-lote-arboles"
                 type="number"
                 min="0"
+                max="2147483647"
                 value={loteEdicion.numeroArboles}
                 onChange={(e) =>
                   setLoteEdicion({
@@ -97,54 +81,25 @@ export default function EditarLoteModal({ isOpen, onClose, lote, onGuardar }) {
                 }
                 className="w-full px-3 py-2 border border-stone-200 rounded-xl font-mono"
               />
-            </div>
-            <div>
-              <label className="block font-semibold text-stone-700 mb-1">Distancia Árboles (m)</label>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                value={loteEdicion.distanciaArboles}
-                onChange={(e) =>
-                  setLoteEdicion({
-                    ...loteEdicion,
-                    distanciaArboles: parseFloat(e.target.value) || 0,
-                  })
-                }
-                className="w-full px-3 py-2 border border-stone-200 rounded-xl font-mono"
-              />
-            </div>
-            <div>
-              <label className="block font-semibold text-stone-700 mb-1">Distancia Surcos (m)</label>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                value={loteEdicion.distanciaSurcos}
-                onChange={(e) =>
-                  setLoteEdicion({
-                    ...loteEdicion,
-                    distanciaSurcos: parseFloat(e.target.value) || 0,
-                  })
-                }
-                className="w-full px-3 py-2 border border-stone-200 rounded-xl font-mono"
-              />
-            </div>
           </div>
+          <ManejoLoteFields value={loteEdicion.tipo_manejo}
+            onChange={(tipo_manejo) => setLoteEdicion((previous) => ({ ...previous, tipo_manejo }))} />
 
           <div className="flex items-center justify-end gap-3 pt-3 border-t border-stone-100">
             <button
               type="button"
               onClick={onClose}
+              disabled={saving}
               className="px-4 py-2 border border-stone-200 text-stone-600 rounded-xl hover:bg-stone-50 font-medium cursor-pointer"
             >
               Cancelar
             </button>
             <button
               type="submit"
+              disabled={saving}
               className="px-5 py-2 bg-brand-terracota hover:bg-brand-terracota-dark text-white font-bold rounded-xl shadow-xs cursor-pointer"
             >
-              Guardar Cambios
+              {saving ? 'Guardando…' : 'Guardar cambios'}
             </button>
           </div>
         </form>

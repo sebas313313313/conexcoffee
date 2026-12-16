@@ -14,8 +14,31 @@ class PreofertaController extends BaseController {
     this.execute(res, async () => {
       return await this.service.getAll(req.query, { userId: req.userId, userRole: req.userRole });
     });
+  create = (req, res) => this.execute(res, () => this.service.create(req.body,
+    { userId: req.userId, userRole: req.userRole }), 201);
+  update = (req, res) => this.execute(res, () => this.service.update(req.params.id, req.body,
+    { userId: req.userId, userRole: req.userRole }));
+  landingPrice = (req, res) => this.execute(res.set('Cache-Control', 'no-store'), () => this.service.landingPrice(req.userId));
+  analysisFiles = (req, res) => this.execute(res.set('Cache-Control', 'no-store'), () => this.service.analysisFiles(req.params.id, req.userId));
+  analysisFile = async (req, res) => {
+    try {
+      const file = await this.service.analysisFile(req.params.id, req.userId, req.params.tipo);
+      return res.set('Cache-Control', 'no-store').attachment(file.nombre).type(file.contenido_tipo).send(file.contenido);
+    } catch (error) {
+      return this.sendError(res, error);
+    }
+  };
   trmVigente = (_req, res) => this.execute(res, () => trmService.current());
-  detalleEmpresa = (req,res)=>this.execute(res,()=>this.workflow.detalleEmpresa(req.params.id,{userId:req.userId,userRole:req.userRole}));
+  detalleEmpresa = (req, res) => this.execute(res.set('Cache-Control', 'no-store'), () => this.workflow.detalleEmpresa(req.params.id,
+    { userId: req.userId, userRole: req.userRole }));
+  documentoEmpresa = async (req, res) => {
+    try {
+      const file = await this.workflow.documentoEmpresa(req.params.id, req.params.tipo, { userId: req.userId, userRole: req.userRole });
+      return res.set('Cache-Control', 'no-store').attachment(file.nombre).type(file.contenido_tipo).send(file.contenido);
+    } catch (error) {
+      return this.sendError(res, error);
+    }
+  };
 
   cambiarEstado = (req, res) =>
     this.execute(res, async () => {

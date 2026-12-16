@@ -297,7 +297,42 @@ export default class PreofertaWorkflowService {
   async detalleEmpresa(id,actor){
     return sequelize.transaction(async transaction=>{
       await this.deEmpresa(id,actor,transaction);
-      return this.detalleConsulta(id,transaction);
+      const detail = await this.detalleConsulta(id, transaction);
+      const [rows] = await sequelize.query(`SELECT
+        CASE WHEN o.id IS NOT NULL THEN jsonb_build_object(
+          'id', o.id, 'variedad', o.variedad, 'publicada_en', o.publicada_en,
+          'imagenes', o.imagenes_almacenamiento, 'clasificadas', o.condiciones_version = '2026-12-16'
+        ) END AS publicacion_origen,
+        f.certificacion_pdf_nombre,
+        COALESCE((SELECT jsonb_agg(jsonb_build_object('tipo', a.tipo, 'nombre', a.nombre) ORDER BY a.tipo)
+          FROM cosechas.preoferta_analisis_adjuntos a WHERE a.preoferta_id = p.id), '[]'::jsonb) AS analisis_adjuntos
+        FROM cosechas.preofertas p
+        LEFT JOIN agronomia.fincas f ON f.id = p.finca_id AND f.caficultor_id = p.caficultor_id
+        LEFT JOIN LATERAL (
+          SELECT o.id, o.variedad, o.publicada_en, o.imagenes_almacenamiento, o.condiciones_version
+          FROM cosechas.ofertas_productores_externos o
+          JOIN personas.productores_externos pe ON pe.id = o.productor_externo_id
+          WHERE pe.caficultor_id = p.caficultor_id AND o.publicada_en IS NOT NULL AND o.vinculada_en IS NOT NULL
+          ORDER BY o.vinculada_en DESC, o.id DESC LIMIT 1
+        ) o ON TRUE WHERE p.id = :id`, { transaction, replacements: { id }, logging: false });
+      return { ...detail, ...rows[0] };
+    });
+  }
+
+  async documentoEmpresa(id, tipo, actor) {
+    if (!UUID.test(String(id)) || !['finca', 'fisico', 'sensorial'].includes(tipo)) throw invalid('Selecciona un documento válido');
+    return sequelize.transaction(async (transaction) => {
+      const { pre } = await this.deEmpresa(id, actor, transaction);
+      const [rows] = tipo === 'finca'
+        ? await sequelize.query(`SELECT certificacion_pdf_nombre AS nombre, 'application/pdf' AS contenido_tipo,
+            certificacion_pdf_bytes AS contenido FROM agronomia.fincas
+            WHERE id = :fincaId AND caficultor_id = :caficultorId AND certificacion_pdf_bytes IS NOT NULL`, {
+            transaction, replacements: { fincaId: pre.finca_id, caficultorId: pre.caficultor_id }, logging: false,
+          })
+        : await sequelize.query(`SELECT nombre, contenido_tipo, contenido FROM cosechas.preoferta_analisis_adjuntos
+            WHERE preoferta_id = :id AND tipo = :tipo`, { transaction, replacements: { id, tipo }, logging: false });
+      if (!rows.length) throw new DomainError(ERROR_CATALOG.NOT_FOUND.code, 'No se encontró el documento.', null, 404);
+      return rows[0];
     });
   }
 

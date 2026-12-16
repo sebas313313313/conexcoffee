@@ -9,7 +9,8 @@ export function createCaficultorActions(state, setters) {
   const createFinca = async (payload) => {
     try {
       const { data } = await axiosClient.post('/fincas', payload, { strictResponse:true });
-      const mapped = mapFinca({ ...payload, ...data }, { caficultores, lotes });
+      const { certificacion_pdf: _certificacion, ...form } = payload;
+      const mapped = mapFinca({ ...form, ...data }, { caficultores, lotes });
       setFincas((prev) => [mapped, ...prev]);
       toast.success('Finca registrada correctamente');
       return mapped;
@@ -34,7 +35,7 @@ export function createCaficultorActions(state, setters) {
 
   const createLote = async (payload) => {
     try {
-      const { data } = await axiosClient.post('/lotes-cultivo', payload);
+      const { data } = await axiosClient.post('/lotes-cultivo', payload, { strictResponse: true });
       const mapped = mapLote({ ...payload, ...data }, { fincas, variedades });
       setLotes((prev) => [mapped, ...prev]);
       toast.success('Lote de cultivo registrado correctamente');
@@ -47,7 +48,7 @@ export function createCaficultorActions(state, setters) {
 
   const updateLote = async (id, payload) => {
     try {
-      const { data } = await axiosClient.put(`/lotes-cultivo/${id}`, payload);
+      const { data } = await axiosClient.put(`/lotes-cultivo/${id}`, payload, { strictResponse: true });
       setLotes((prev) =>
         prev.map((l) => (l.id === id ? mapLote({ ...l, ...payload, ...data }, { fincas, variedades }) : l))
       );
@@ -61,7 +62,8 @@ export function createCaficultorActions(state, setters) {
   const createPreoferta = async (payload) => {
     try {
       const { data } = await axiosClient.post('/preofertas', payload, { strictResponse:true });
-      const mapped = mapPreoferta({ ...payload, ...data }, { caficultores, fincas, lotes, variedades });
+      const { analisis_adjuntos: _adjuntos, ...form } = payload;
+      const mapped = mapPreoferta({ ...form, ...data }, { caficultores, fincas, lotes, variedades });
       setPreofertas((prev) => [{ ...mapped, estado: mapped.estadoCaficultor }, ...prev]);
       toast.success('Preoferta creada correctamente');
       return mapped;
@@ -76,6 +78,8 @@ export function createCaficultorActions(state, setters) {
       const editable = {...payload};
       delete editable.estado;
       delete editable.rawEstado;
+      delete editable.secado;
+      delete editable.tipoSecado;
       const { data } = await axiosClient.put(`/preofertas/${id}`, editable, { strictResponse:true });
       const mapped = mapPreoferta(data, { caficultores, fincas, lotes, variedades });
       setPreofertas((prev) =>

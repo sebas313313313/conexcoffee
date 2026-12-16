@@ -16,7 +16,6 @@ export function createTecnicoActions(state, setters) {
         asistente_tecnico_id: payload.asistente_tecnico_id || tecMatch?.id,
         fecha_inspeccion: payload.fecha || new Date().toISOString().slice(0, 10),
         altitud_medida_msnm: Number(String(payload.altitud || '1750').replace(/[^0-9.]/g, '')) || 1750,
-        humedad_relativa_ambiente: 68.5,
         observaciones_agronomicas:
           payload.recomendacion || payload.observaciones || 'Inspección fitosanitaria aprobada en campo.',
         es_aprobada: true,

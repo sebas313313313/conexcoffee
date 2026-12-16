@@ -3,7 +3,7 @@ import { DomainError } from '../../../utils/DomainError.js';
 import { ERROR_CATALOG } from '../../../utils/errorCatalog.js';
 import { sequelize } from '../../../config/database.js';
 import webPushService from '../../../services/WebPushService.js';
-import { validateInspectionConditions } from '../condiciones.js';
+import { validateInspectionConditions, validateInspectionPhotos } from '../condiciones.js';
 import muestrasService from '../../inventario_precintos_qr/services/MuestrasPrecintoService.js';
 
 class InspeccionFincaService extends BaseService {
@@ -22,16 +22,16 @@ class InspeccionFincaService extends BaseService {
     const payload=validateInspectionConditions(data);
     const humedad = parseFloat(data.humedad_pergamino_porcentaje);
 
-    // Validación técnica bloqueante: El pergamino debe tener entre 10.0% y 11.0%
-    // para evitar exceder el límite exportable del 12.5% al trillar a verde.
+    // El rango para la inspección de café en almacenamiento es de 10.0% a 11.0%.
     if (isNaN(humedad) || humedad < 10.0 || humedad > 11.0) {
       throw new DomainError(
         ERROR_CATALOG.HUMIDITY_OUT_OF_RANGE.code,
         ERROR_CATALOG.HUMIDITY_OUT_OF_RANGE.message,
-        `Humedad registrada: ${isNaN(humedad) ? 'No especificada' : humedad + '%'}. El rango óptimo exigido para café especial en pergamino seco es de 10.0% a 11.0% (límite crítico trilla verde: 12.5%). Se requiere reacondicionamiento y secado en finca antes de autorizar el precintado.`,
+        `Humedad registrada: ${isNaN(humedad) ? 'No especificada' : humedad + '%'}. El rango para la inspección es de 10 % a 11 %.`,
         422
       );
     }
+    if (options.muestrasActor?.rol_principal === 'ASISTENTE_TECNICO') validateInspectionPhotos(payload.fotos_evidencia);
 
     const save=async transaction=>{
       let prepared;

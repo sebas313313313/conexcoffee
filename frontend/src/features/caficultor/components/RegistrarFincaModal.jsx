@@ -5,6 +5,18 @@ import { COLOMBIA_GEOGRAFIA } from '../../../lib/constants';
 import FincaGaleriaFields from './FincaGaleriaFields';
 import { getErrorMessage } from '@/lib/axios';
 
+function readCertificate(file) {
+  if (!/\.pdf$/i.test(file.name) || file.name.length > 200 || file.size > 3 * 1024 * 1024) {
+    throw new Error('Selecciona un archivo PDF de hasta 3 MB con un nombre de máximo 200 caracteres.');
+  }
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve({ nombre: file.name, base64: reader.result.split(',')[1] });
+    reader.onerror = () => reject(new Error('No se pudo leer la certificación seleccionada.'));
+    reader.readAsDataURL(file);
+  });
+}
+
 export default function RegistrarFincaModal({ isOpen, onClose, onGuardar, empresaVinculada }) {
   const [gallery,setGallery]=useState({imagenes:[],foto_portada_url:null});
   const [reading,setReading]=useState(false);
@@ -52,6 +64,8 @@ export default function RegistrarFincaModal({ isOpen, onClose, onGuardar, empres
       return;
     }
 
+    const details = new FormData(e.currentTarget);
+    const certificate = details.get('certificacion_pdf');
     const nuevaFinca = {
       id: Date.now(),
       nombre: formData.nombre,
@@ -67,17 +81,23 @@ export default function RegistrarFincaModal({ isOpen, onClose, onGuardar, empres
       areaOtrosCultivos: parseFloat(formData.areaOtrosCultivos) || 0,
       areaConservacion: parseFloat(formData.areaConservacion) || 0,
       altura: parseInt(formData.altura, 10) || 0,
+      historia_familiar: details.get('historia_familiar')?.trim() || null,
     };
 
     setSaving(true);setError('');
-    try { await onGuardar(nuevaFinca);setGallery({imagenes:[],foto_portada_url:null});onClose(); }
+    try {
+      if (certificate?.name) nuevaFinca.certificacion_pdf = await readCertificate(certificate);
+      await onGuardar(nuevaFinca);
+      setGallery({ imagenes: [], foto_portada_url: null });
+      onClose();
+    }
     catch(failure){setError(getErrorMessage(failure));}
     finally{setSaving(false);}
   };
 
   return (
     <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-stone-200 space-y-4 my-8 animate-in fade-in zoom-in-95">
+      <div className="bg-white rounded-2xl max-w-2xl max-h-[90dvh] overflow-y-auto w-full p-6 shadow-2xl border border-stone-200 space-y-4 animate-in fade-in zoom-in-95">
         <div className="flex items-center justify-between border-b border-stone-100 pb-3">
           <div className="flex items-center gap-2">
             <span className="p-2 rounded-xl bg-amber-50 text-brand-terracota">
@@ -272,7 +292,7 @@ export default function RegistrarFincaModal({ isOpen, onClose, onGuardar, empres
             </div>
             <div>
               <label className="block font-semibold text-stone-700 mb-1">
-                Conservación Ambiental (numérico)
+                Área de conservación ambiental
               </label>
               <input
                 type="number"
@@ -306,6 +326,22 @@ export default function RegistrarFincaModal({ isOpen, onClose, onGuardar, empres
               className="w-full px-3 py-2 border border-stone-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-700/20 font-mono"
             />
           </div>
+
+          <fieldset className="space-y-3 rounded-xl border border-surface-200 p-4">
+            <legend className="px-1 font-semibold text-surface-900">Historia y certificación</legend>
+            <div>
+              <label htmlFor="finca-historia" className="mb-1 block font-semibold text-surface-700">Historia breve de la finca</label>
+              <textarea id="finca-historia" name="historia_familiar" rows={3} maxLength={1200} disabled={saving}
+                placeholder="Cuenta cómo nació la finca, quién la cultiva o qué la distingue."
+                className="w-full rounded-xl border border-surface-200 px-3 py-2 focus:border-brand-terracota focus:outline-none" />
+            </div>
+            <div>
+              <label htmlFor="finca-certificacion" className="mb-1 block font-semibold text-surface-700">Certificación de la finca</label>
+              <input id="finca-certificacion" name="certificacion_pdf" type="file" accept=".pdf,application/pdf" disabled={saving}
+                aria-describedby="finca-certificacion-ayuda" className="block w-full text-surface-700 file:mr-2 file:cursor-pointer file:rounded-lg file:border-0 file:bg-surface-100 file:px-3 file:py-2" />
+              <p id="finca-certificacion-ayuda" className="mt-1 text-surface-600">Opcional. Un archivo PDF de hasta 3 MB.</p>
+            </div>
+          </fieldset>
 
           <div className="flex items-center justify-end gap-3 pt-3 border-t border-stone-100">
             <button

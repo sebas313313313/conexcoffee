@@ -3,6 +3,10 @@ import { axiosClient, getErrorMessage } from '../../lib/axios';
 import { mapCaficultor, mapPreoferta, mapTecnico, mapLaboratorio, mapBroker, mapMuestraYAnalisisFisico, mapContenedor } from '../mappers';
 import { crearDetalleSensorial, vincularFichaMuestra } from '../muestras/detalle.js';
 
+export const descargarDocumentoPreoferta = async (id, tipo) => (await axiosClient.get(`/preofertas/${id}/documentos-empresa/${tipo}`, {
+  responseType: 'blob', strictResponse: true,
+})).data;
+
 export function createEmpresaActions(state, setters, refetch) {
   const consultarDetallePreoferta=async(id,signal)=>(await axiosClient.get(`/preofertas/${id}/detalle-empresa`,{signal,strictResponse:true})).data;
   const consultarResultadosLaboratorio = async (id) => {

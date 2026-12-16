@@ -120,12 +120,14 @@ export const VARIEDADES_POR_ESPECIE = {
   ],
 };
 
-export const TIPOS_SECADO = [
-  'Mecánico dinámico',
-  'Mecánico estático',
-  'Mecánico por deshumidificación',
-  'Solar',
-];
+export const TIPOS_SECADO = {
+  MECANICO_DINAMICO: 'Mecánico dinámico',
+  MECANICO_ESTATICO: 'Mecánico estático',
+  MECANICO_DESHUMIDIFICACION: 'Mecánico por deshumidificación',
+  SOLAR: 'Solar',
+};
+
+export const MANEJOS_LOTE = { ORGANICO: 'Orgánico', CONVENCIONAL: 'Convencional' };
 
 export const PROCESOS_COSECHA = [
   'Honey amarillo',

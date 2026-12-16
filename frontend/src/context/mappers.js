@@ -161,7 +161,10 @@ export function mapPreoferta(
   const finca = fincas.find((f) => f.id === raw.finca_id) || {};
   const caf = caficultores.find((c) => c.id === (raw.caficultor_id || finca.caficultor_id)) || {};
   const variedadObj = variedades.find((v) => Number(v.id) === Number(raw.variedad_id));
-  const loteMatch = lotes.find((l) => (l.finca_id || l.fincaId) === finca.id) || lotes[0] || {};
+  const loteMatch = lotes.find((l) => l.id === raw.loteId)
+    || lotes.find((l) => (l.finca_id || l.fincaId) === finca.id && Number(l.variedad_id) === Number(raw.variedad_id))
+    || lotes.find((l) => (l.finca_id || l.fincaId) === finca.id)
+    || lotes[0] || {};
   const efMatch = raw.evaluacion_fisica_id
     ? evalFisicas.find((ef) => ef.id === raw.evaluacion_fisica_id)
     : evalFisicas.find((ef) => ef.preoferta_id === raw.id && ef.etapa === 'FASE_1_FINCA_MUESTRA');
@@ -244,8 +247,8 @@ export function mapPreoferta(
     id: raw.id,
     codigo,
     codigo_preoferta: codigo,
-    loteId: loteMatch.id || '',
-    loteNombre: loteMatch.nombre_identificador || loteMatch.nombreLote || 'Lote Principal',
+    loteId: raw.loteId || loteMatch.id || '',
+    loteNombre: raw.loteNombre || loteMatch.nombre_identificador || loteMatch.nombreLote || 'Lote Principal',
     especie,
     variedad,
     variedadCafe: variedad,
@@ -268,7 +271,7 @@ export function mapPreoferta(
     descripcion_fermentacion: `Fermentación controlada en proceso ${procesoLabel}`,
     procesoCosecha: procesoLabel,
     proceso_postcosecha: procesoLabel,
-    descripcion_proceso: `Beneficio ecológico con ${secadoLabel}`,
+    descripcion_proceso: raw.descripcion_proceso ?? raw.descripcion ?? null,
     proceso: procesoLabel,
     precioEstimadoCop: precioCop,
     precio_estimado_cop: precioCop,
@@ -280,7 +283,7 @@ export function mapPreoferta(
     puntaje_sca: puntajeSca,
     puntajeSca,
     descripcion:
-      raw.descripcion ||
+      raw.descripcion_proceso || raw.descripcion ||
       `Microlote ${variedad} (${procesoLabel}) cultivado en ${fincaNombre} a ${finca.altitud_msnm || 1850} msnm.`,
     notas_cata:
       raw.notas_cata ||

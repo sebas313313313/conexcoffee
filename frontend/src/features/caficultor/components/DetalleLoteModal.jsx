@@ -1,4 +1,5 @@
 import { X } from 'lucide-react';
+import { MANEJOS_LOTE } from '@/lib/constants';
 
 export default function DetalleLoteModal({ isOpen, onClose, lote }) {
   if (!isOpen || !lote) return null;
@@ -37,20 +38,12 @@ export default function DetalleLoteModal({ isOpen, onClose, lote }) {
           <div className="flex justify-between">
             <span className="text-stone-500">Número de Árboles:</span>
             <span className="font-mono font-bold text-stone-900">
-              {lote.numeroArboles ? lote.numeroArboles.toLocaleString('es-CO') : '—'}
+              {lote.numeroArboles?.toLocaleString('es-CO') ?? '—'}
             </span>
           </div>
           <div className="flex justify-between">
-            <span className="text-stone-500">Distancia Árboles:</span>
-            <span className="font-mono text-stone-800">{lote.distanciaArboles} m</span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-stone-500">Distancia Surcos:</span>
-            <span className="font-mono text-stone-800">{lote.distanciaSurcos} m</span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-stone-500">Fertilizaciones al año:</span>
-            <span className="font-mono text-stone-800">{lote.fertilizacionesAno} veces/año</span>
+            <span className="text-stone-500">Manejo agronómico</span>
+            <span className="font-semibold text-stone-800">{MANEJOS_LOTE[lote.tipo_manejo] ?? 'Por registrar'}</span>
           </div>
         </div>
 
