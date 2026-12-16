@@ -3,6 +3,7 @@ import { ModalBase } from '@/components/modals';
 import { useEmpresa } from '@/hooks/useEmpresa';
 import { getErrorMessage } from '@/lib/axios';
 import SensorialCafeResumen from './SensorialCafeResumen';
+import InspeccionCampoResumen from './InspeccionCampoResumen';
 
 const show = value => value == null || value === '' ? 'Sin registrar' : Array.isArray(value) ? value.join(', ') || 'Ninguno' : String(value);
 const date = value => value && Number.isFinite(Date.parse(value))
@@ -44,8 +45,13 @@ export function InformeLaboratorioPanel({ preofertaId, onLoaded }) {
     <p>{error}</p><button type="button" onClick={() => { onLoaded?.(null); setRetry(value => value + 1); }} className="underline">Reintentar informe</button>
   </div>;
   if (!result) return <p role="status" className="text-sm text-surface-500">Cargando resultados de laboratorio…</p>;
+  return <InformeLaboratorioContenido result={result} />;
+}
+
+export function InformeLaboratorioContenido({ result }) {
   const physical = result.analisis_fisico;
   return <div className="space-y-5">
+    <InspeccionCampoResumen inspeccion={result.inspeccion} />
     {result.precio_kg_usd != null && <section className="space-y-3 rounded-xl border border-surface-200 p-4">
       <h3 className="font-semibold text-surface-900">Condiciones comerciales publicadas</h3>
       <Values entries={[
@@ -61,7 +67,7 @@ export function InformeLaboratorioPanel({ preofertaId, onLoaded }) {
         <Values entries={fields.map(([key, label]) => [label, physical[key]])} />
         {Object.keys(physical.detalle_analisis_fisico || {}).length > 0 && <details>
           <summary className="cursor-pointer text-sm font-semibold text-brand-terracota">Pesos y defectos registrados (g)</summary>
-          <div className="mt-3"><Values entries={Object.entries(physical.detalle_analisis_fisico).map(([key, value]) => [detailLabels[key] || key.replace(/^malla_(\d+)_g$/, 'Malla $1').replace(/_/g, ' '), value])} /></div>
+          <div className="mt-3"><Values entries={Object.entries(physical.detalle_analisis_fisico).filter(([key])=>key!=='base_granulometria').map(([key, value]) => [detailLabels[key] || key.replace(/^malla_(\d+)_g$/, 'Malla $1').replace(/_/g, ' '), value])} /></div>
         </details>}
       </> : <p className="text-sm text-surface-500">No hay análisis físico registrado.</p>}
     </section>

@@ -1,88 +1,66 @@
+import { axiosClient } from '../../lib/axios';
 import toast from 'react-hot-toast';
-import { setStored } from './storage.js';
 
-export function createBrokerActions(state, setters) {
-  const { eventos, muestras } = state;
-  const { setEventos, setMuestras } = setters;
-  // Acciones de Eventos
-  const crearEvento = (nuevoEvento) => {
-    const eventoCompleto = {
-      ...nuevoEvento,
-      id: `evt-${Date.now()}`,
-      invitados: nuevoEvento.invitados || [],
-    };
-    const actualizados = [eventoCompleto, ...eventos];
-    setEventos(actualizados);
-    setStored('conexcoffee_broker_eventos', actualizados);
-    toast.success('Evento de catación creado exitosamente');
-    return eventoCompleto;
+// Consultas de detalle. Este contexto no expone mutaciones de ofertas.
+export function createBrokerReadActions() {
+  const consultarOferta = async (id, signal) => {
+    const { data } = await axiosClient.get(`/broker-panel/ofertas/${encodeURIComponent(id)}`, { signal, strictResponse: true });
+    return data;
   };
+  return { consultarOferta };
+}
 
-  const invitarCompradoresAEvento = (eventoId, compradoresAInvitar) => {
-    const actualizados = eventos.map((ev) => {
-      if (ev.id !== eventoId) return ev;
-      const existentesIds = new Set((ev.invitados || []).map((i) => i.comprador_id));
-      const nuevosInvitados = [...(ev.invitados || [])];
-
-      compradoresAInvitar.forEach((c) => {
-        if (!existentesIds.has(c.id)) {
-          nuevosInvitados.push({
-            comprador_id: c.id,
-            nombre: c.nombre,
-            empresa: c.empresa,
-            pais: c.pais,
-            correo: c.correo,
-            telefono: c.telefono,
-            estado_invitacion: 'Invitación Enviada',
-            fecha_envio: new Date().toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' }),
-          });
-        }
-      });
-      return { ...ev, invitados: nuevosInvitados };
-    });
-
-    setEventos(actualizados);
-    setStored('conexcoffee_broker_eventos', actualizados);
-    toast.success(`Se enviaron ${compradoresAInvitar.length} invitaciones al evento`);
+export function createBrokerEventosActions(refetch) {
+  const consultarEvento = async (id,signal) => {
+    const {data}=await axiosClient.get(`/broker-panel/eventos/${encodeURIComponent(id)}`,{signal,strictResponse:true});
+    return data;
   };
-
-  const cambiarEstadoInvitacion = (eventoId, compradorId, nuevoEstado) => {
-    const actualizados = eventos.map((ev) => {
-      if (ev.id !== eventoId) return ev;
-      const invitados = (ev.invitados || []).map((inv) =>
-        inv.comprador_id === compradorId ? { ...inv, estado_invitacion: nuevoEstado } : inv
-      );
-      return { ...ev, invitados };
-    });
-    setEventos(actualizados);
-    setStored('conexcoffee_broker_eventos', actualizados);
-    toast.success(`Estado de invitación actualizado a: ${nuevoEstado}`);
+  const guardar = async (method,path,payload) => {
+    const {data}=await axiosClient[method](`/broker-panel/eventos${path}`,payload,{strictResponse:true});
+    try { await refetch(); }
+    catch { toast.error('Los datos quedaron guardados. Actualiza para consultar los cambios.'); }
+    return data;
   };
-
-  // Acciones de Muestras
-  const actualizarEstadoMuestra = (muestraId, nuevoEstado) => {
-    const actualizados = muestras.map((m) =>
-      m.id === muestraId ? { ...m, estado: nuevoEstado } : m
-    );
-    setMuestras(actualizados);
-    setStored('conexcoffee_broker_muestras', actualizados);
-    toast.success('Estado de la muestra actualizado');
+  return {
+    consultarEvento,
+    crearEvento: payload=>guardar('post','',payload),
+    registrarAsistenteEvento: (id,payload)=>guardar('post',`/${encodeURIComponent(id)}/asistentes`,payload),
+    actualizarAsistenciaEvento: (id,asistenteId,estado)=>guardar('patch',`/${encodeURIComponent(id)}/asistentes/${encodeURIComponent(asistenteId)}`,{estado}),
+    cerrarEvento: (id,estado)=>guardar('patch',`/${encodeURIComponent(id)}/cierre`,{estado}),
   };
+}
 
-  const crearSolicitudMuestra = (datosMuestra) => {
-    const nueva = {
-      ...datosMuestra,
-      id: `mst-${Date.now()}`,
-      codigo: `MUESTRA-${Date.now().toString().slice(-6)}`,
-      fecha_solicitud: new Date().toISOString().slice(0, 10),
-      estado: 'En Preparación en Laboratorio',
-    };
-    const actualizados = [nueva, ...muestras];
-    setMuestras(actualizados);
-    setStored('conexcoffee_broker_muestras', actualizados);
-    toast.success('Solicitud de muestra registrada');
-    return nueva;
+export function createBrokerPedidosActions(refetch) {
+  const registrar = async (id,operacion,payload) => {
+    const {data}=await axiosClient.post(`/broker-panel/pedidos/${encodeURIComponent(id)}/${operacion}`,payload,{strictResponse:true});
+    try { await refetch(); }
+    catch { toast.error('El movimiento quedó guardado. Actualiza para consultar el seguimiento.'); }
+    return data;
   };
+  return {
+    registrarEnvioPedido: (id,payload) => registrar(id,'envio',payload),
+    registrarEntregaPedido: (id,payload) => registrar(id,'entrega',payload),
+  };
+}
 
-  return { crearEvento, invitarCompradoresAEvento, cambiarEstadoInvitacion, actualizarEstadoMuestra, crearSolicitudMuestra };
+export function createBrokerMuestrasActions({ setMuestras, setEnviosMuestras }) {
+  const cargarBancoMuestras = async () => {
+    const [bank,shipments] = await Promise.all([
+      axiosClient.get('/broker-panel/muestras',{strictResponse:true}),
+      axiosClient.get('/broker-panel/muestras/envios',{strictResponse:true}),
+    ]);
+    setMuestras(bank.data); setEnviosMuestras(shipments.data);
+  };
+  const guardar = async (url,payload) => {
+    const {data}=await axiosClient.post(url,payload,{strictResponse:true});
+    try { await cargarBancoMuestras(); }
+    catch { toast.error('El movimiento quedó guardado. Actualiza la vista para consultar el saldo y seguimiento actuales.'); }
+    return data;
+  };
+  return {
+    cargarBancoMuestras,
+    registrarRecepcionMuestra: payload => guardar('/broker-panel/muestras/recepciones',payload),
+    registrarEnvioMuestras: payload => guardar('/broker-panel/muestras/envios',payload),
+    registrarEntregaMuestra: (id,payload) => guardar(`/broker-panel/muestras/envios/${encodeURIComponent(id)}/entrega`,payload),
+  };
 }

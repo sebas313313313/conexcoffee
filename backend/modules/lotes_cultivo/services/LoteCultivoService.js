@@ -1,3 +1,5 @@
+import { pickInput } from '../../../middleware/requestInput.js';
+import { resourceFields } from '../../../middleware/requestContracts.js';
 import { Op } from 'sequelize';
 import BaseService from '../../baseService.js';
 import { sequelize } from '../../../config/database.js';
@@ -91,7 +93,7 @@ class LoteCultivoService extends BaseService {
         ? 'PARCIAL'
         : undefined;
 
-    const payload = { ...data };
+    const payload = pickInput(data, resourceFields['lotes-cultivo']);
     if (nombre_identificador) payload.nombre_identificador = nombre_identificador;
     if (numero_arboles !== undefined) payload.numero_arboles = numero_arboles;
     if (tipo_sombra) payload.tipo_sombra = tipo_sombra;

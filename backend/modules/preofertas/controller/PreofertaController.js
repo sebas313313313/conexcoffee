@@ -15,6 +15,7 @@ class PreofertaController extends BaseController {
       return await this.service.getAll(req.query, { userId: req.userId, userRole: req.userRole });
     });
   trmVigente = (_req, res) => this.execute(res, () => trmService.current());
+  detalleEmpresa = (req,res)=>this.execute(res,()=>this.workflow.detalleEmpresa(req.params.id,{userId:req.userId,userRole:req.userRole}));
 
   cambiarEstado = (req, res) =>
     this.execute(res, async () => {

@@ -1,3 +1,5 @@
+self.addEventListener('install',()=>self.skipWaiting());
+self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
 self.addEventListener('push', (event) => {
   let message = {};
   try { message = event.data?.json() || {}; } catch { message = { body: event.data?.text() || '' }; }
@@ -6,6 +8,7 @@ self.addEventListener('push', (event) => {
   const url = typeof message.url === 'string' && message.url.startsWith('/') && !message.url.startsWith('//') ? message.url : '/';
   event.waitUntil(self.registration.showNotification(title, {
     body,
+    tag: typeof message.tag==='string'?message.tag:undefined,
     icon: '/images/logo-sm_conex.png',
     data: { url },
   }));

@@ -1,4 +1,6 @@
 export function initialFincaEdition(finca) {
+  const cover=finca.foto_portada_url ?? finca.logoUrl ?? null;
+  const images=[...new Set([...(Array.isArray(finca.imagenes)?finca.imagenes:[]),...(cover?[cover]:[])])];
   return {
     nombre_finca: finca.nombre_finca ?? finca.nombre ?? '',
     departamento: finca.departamento ?? '', municipio: finca.municipio ?? '', vereda: finca.vereda ?? '',
@@ -9,7 +11,7 @@ export function initialFincaEdition(finca) {
     area_otros_cultivos_hectareas: finca.area_otros_cultivos_hectareas ?? finca.areaOtrosCultivos ?? 0,
     area_protegida_hectareas: finca.area_protegida_hectareas ?? finca.areaConservacion ?? 0,
     tipo_manejo: finca.tipo_manejo ?? 'CONVENCIONAL', historia_familiar: finca.historia_familiar ?? '',
-    foto_portada_url: finca.foto_portada_url ?? finca.logoUrl ?? null,
+    imagenes:images, foto_portada_url:images.includes(cover)?cover:images[0] || null,
   };
 }
 

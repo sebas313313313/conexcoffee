@@ -9,12 +9,15 @@ const token = '11111111-1111-4111-8111-111111111111';
 const empresaId = '22222222-2222-4222-8222-222222222222';
 const tecnicoId = '33333333-3333-4333-8333-333333333333';
 
-test('la ficha pública solo existe después de vincular un saco', async () => {
+test('la ficha pública solo existe después de vincular un saco o una muestra', async () => {
   const originalQuery = sequelize.query;
   let vinculada = false;
   sequelize.query = async (sql) => {
     assert.match(sql, /JOIN logistica\.sacos_cafe/);
-    assert.match(sql, /q\.estado = 'VINCULADO_A_SACO'/);
+    assert.match(sql, /q\.estado IN \('VINCULADO_A_SACO','VINCULADO_A_MUESTRA'\)/);
+    assert.match(sql,/f\.foto_portada_url/);
+    assert.match(sql,/f\.imagenes/);
+    assert.match(sql,/i\.preoferta_id=p\.id/);
     assert.doesNotMatch(sql, /SELECT \*|hash_contrasena|telefono_movil/);
     return [vinculada ? [{ serial: 'PX-1', variedad: 'Caturra' }] : []];
   };

@@ -1,3 +1,5 @@
+import { pickInput } from '../../../middleware/requestInput.js';
+import { resourceFields } from '../../../middleware/requestContracts.js';
 import BaseService from '../../baseService.js';
 import { DomainError } from '../../../utils/DomainError.js';
 import { ERROR_CATALOG } from '../../../utils/errorCatalog.js';
@@ -49,7 +51,7 @@ class CatadorService extends BaseService {
       data.fecha_vencimiento_q_grader || (isCreate ? '2028-12-31' : undefined);
     const telefono_movil = data.telefono_movil || data.telefono || undefined;
 
-    const normalized = { ...data };
+    const normalized = pickInput(data, resourceFields['catadores']);
     if (nombres) normalized.nombres = nombres;
     if (apellidos) normalized.apellidos = apellidos;
     if (numero_documento) normalized.numero_documento = String(numero_documento);

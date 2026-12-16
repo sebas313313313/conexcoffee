@@ -8,6 +8,9 @@ import Workflow from '../modules/preofertas/services/PreofertaWorkflowService.js
 import Hoja from '../modules/hojas_catacion_cva/HojaCatacionCva.js';
 import EvaluacionFisica from '../modules/evaluaciones_fisicas/EvaluacionFisica.js';
 import { createGroups, groupedDetail } from '../../frontend/src/features/catador/lib/groupedCupping.js';
+import { WebPushService } from '../services/WebPushService.js';
+import InspeccionService from '../modules/inspecciones_finca/services/InspeccionFincaService.js';
+import InspeccionRepository from '../modules/inspecciones_finca/repository/InspeccionFincaRepository.js';
 
 // Prueba contra PostgreSQL con perfiles existentes. Todos los registros de prueba
 // y decisiones se revierten: no modifica las preofertas reales.
@@ -17,7 +20,8 @@ let transaction;
 try {
   transaction = await originalTransaction();
   const [profiles] = await sequelize.query(`SELECT p.id AS original_id, e.id AS empresa_id, e.usuario_id AS empresa_usuario,
-    t.id AS tecnico_id, l.id AS laboratorio_id, l.usuario_id AS laboratorio_usuario
+    t.id AS tecnico_id, t.usuario_id AS tecnico_usuario, c.usuario_id AS productor_usuario,
+    l.id AS laboratorio_id, l.usuario_id AS laboratorio_usuario
     FROM cosechas.preofertas p JOIN personas.caficultores c ON c.id = p.caficultor_id
     JOIN personas.empresas_exportadoras e ON e.id = COALESCE(p.empresa_aliada_asignada_id, c.empresa_exportadora_id)
     JOIN personas.asistentes_tecnicos t ON t.empresa_id = e.id AND t.activo = true
@@ -28,6 +32,10 @@ try {
   const profile = profiles[0];
   const [tasters] = await sequelize.query('SELECT id, usuario_id FROM personas.catadores WHERE laboratorio_id = :lab AND activo = true LIMIT 2',
     { replacements: { lab: profile.laboratorio_id }, transaction });
+  const pushPrefix=`https://push.example.test/rollback-${randomUUID()}/`;
+  const users=[...new Set([profile.empresa_usuario,profile.tecnico_usuario,profile.laboratorio_usuario,profile.productor_usuario,...tasters.map(t=>t.usuario_id)].filter(Boolean))];
+  for(const uid of users)await sequelize.query(`INSERT INTO acceso.suscripciones_web_push(endpoint,usuario_id,p256dh,auth)
+    VALUES(:endpoint,:uid,'test-public-key','test-auth')`,{transaction,replacements:{endpoint:pushPrefix+uid,uid}});
   sequelize.transaction = (options, callback) => {
     if (typeof options === 'function') return options(transaction);
     if (typeof callback === 'function') return callback(transaction);
@@ -44,8 +52,24 @@ try {
     const pre = await Preoferta.create({ ...base, codigo_preoferta: `TEST-${randomUUID().slice(0, 12)}`,
       empresa_aliada_asignada_id: profile.empresa_id, estado: 'OFERTA_DIRECTA_ASIGNADA',
       asistente_tecnico_id: null, laboratorio_asignado_id: null, fecha_decision: null, motivo_decision: null }, { transaction });
+    const detail=await workflow.detalleEmpresa(pre.id,company);
+    const [producerRows]=await sequelize.query(`SELECT c.*,u.correo_electronico FROM personas.caficultores c
+      JOIN acceso.usuarios_sistema u ON u.id=c.usuario_id WHERE c.id=:id`,{transaction,replacements:{id:pre.caficultor_id}});
+    assert.equal(detail.productor.id,pre.caficultor_id);assert.equal(detail.finca.id,pre.finca_id);
+    for(const field of ['nombres','apellidos','numero_documento','telefono_movil','correo_electronico','direccion','municipio','departamento'])assert.equal(detail.productor[field],producerRows[0][field],`El detalle debe conservar el dato real: ${field}`);
+    assert.equal(detail.productor.hash_contrasena,undefined,'No se exponen credenciales de la cuenta');
     await assert.rejects(workflow.asignarLaboratorio(pre.id, profile.laboratorio_id, company), (e) => e.statusCode === 422);
     await service.asignarTecnico(pre.id, profile.tecnico_id, company);
+    await new InspeccionService(new InspeccionRepository()).create({preoferta_id:pre.id,asistente_tecnico_id:profile.tecnico_id,
+      fecha_visita:new Date(),estibas_madera_presentes:decision!=='PUBLICAR',lugar_limpio_ventilado:true,empaque_bolsa_hermetica:true,
+      humedad_pergamino_porcentaje:10.5,codigo_precinto_muestra_comercial:`PUSH-TEST-${randomUUID()}`,
+      fotos_evidencia:[],resultado_inspeccion:decision==='PUBLICAR'?'SUBSANABLE':'CONFORME',
+      observaciones_tecnicas:decision==='PUBLICAR'?'Instalar estibas para separar los sacos del suelo':null},{transaction});
+    const audited=await workflow.detalleEmpresa(pre.id,company);
+    assert.equal(audited.inspeccion.estibas_madera_presentes,decision!=='PUBLICAR');
+    assert.equal(audited.inspeccion.resultado_inspeccion,decision==='PUBLICAR'?'SUBSANABLE':'CONFORME');
+    const companyReport=await workflow.resultadosEmpresa(pre.id,company);
+    assert.deepEqual(companyReport.inspeccion,audited.inspeccion,'La empresa conserva los hallazgos antes de tomar su decisión');
     assert.equal((await workflow.snapshots([pre.id], transaction))[0].puede_asignar_laboratorio, true);
     await workflow.asignarLaboratorio(pre.id, profile.laboratorio_id, company);
     assert.match((await workflow.snapshots([pre.id], transaction))[0].estado_flujo, /Laboratorio asignado/);
@@ -56,7 +80,7 @@ try {
       actividad_agua_aw: 0.6, factor_rendimiento: 88, es_conforme: true,
       malla_18_porcentaje: 60, malla_17_porcentaje: 40,
       detalleAnalisisFisico: { peso_total: 1000, almendra: 280, almendra_sana: 270,
-        negro: 2.5, malla_18_g: 210, malla_17_g: 140 } }, laboratory);
+        negro: 2.5, malla_18_g: 162, malla_17_g: 108,base_granulometria:'ALMENDRA_SANA' } }, laboratory);
     assert.equal(analysis.preoferta_id, pre.id);
     const [weightFlow] = await workflow.snapshots([pre.id], transaction);
     assert.equal(weightFlow.origen_peso_configuracion, 'LABORATORIO');
@@ -98,10 +122,26 @@ try {
       assert.equal(commercial[0].fecha_trm,'2026-12-09');
       assert.equal(commercial[0].empaque_kg,70);
       assert.equal(Number(commercial[0].cantidad_kg_configurada), weightFlow.cantidad_kg_configurada);
+      const [push]=await sequelize.query(`SELECT q.usuario_id,q.payload->>'title' AS title,q.evento
+        FROM acceso.cola_web_push q WHERE q.endpoint LIKE :prefix AND q.payload->>'body' LIKE :code`,{
+        transaction,replacements:{prefix:pushPrefix+'%',code:'%'+pre.codigo_preoferta}});
+      for(const [title,uid] of [['Preoferta asignada',profile.tecnico_usuario],['Muestra asignada',profile.laboratorio_usuario],
+        ['Inspección registrada',profile.empresa_usuario],['Análisis físico disponible',profile.empresa_usuario],['Resultados completos',profile.empresa_usuario],
+        ['Oferta de café publicada',profile.productor_usuario]]) {
+        if(uid)assert.ok(push.some(item=>item.title===title && item.usuario_id===uid),`Falta Web Push: ${title}`);
+      }
+      for(const taster of tasters)assert.equal(push.filter(item=>item.title==='Catación asignada' && item.usuario_id===taster.usuario_id).length,1,'Reasignar no duplica el aviso');
+      const job=push.find(item=>item.title==='Oferta de café publicada');
+      let delivered=0;
+      const testPush=new WebPushService(sequelize,{setVapidDetails(){},sendNotification:async()=>{delivered++;}});
+      assert.equal(await testPush.sendOne(undefined,job.evento),false,'Una conexión externa no ve avisos sin confirmar');
+      assert.equal(delivered,0,'Nunca se envía una notificación antes de confirmar la operación');
+      await testPush.sendOne(transaction,job.evento);
+      assert.equal(delivered,1,'La prueba verifica la entrega con transporte controlado, sin enviar avisos reales');
     }
     await assert.rejects(workflow.decidir(pre.id, { decision, precio_kg_cop: 48000, empaque_kg: 70 }, company), (e) => e.statusCode === 422);
   }
-  console.log(`OK: flujo AT → laboratorio → análisis físico → ${tasters.length} catador(es) → publicar/no publicar. Registros de prueba revertidos.`);
+  console.log(`OK: flujo AT → laboratorio → análisis físico → ${tasters.length} catador(es) → publicar/no publicar; Web Push encolado por destinatario y sin duplicados. Registros de prueba revertidos.`);
 } catch (error) {
   console.error('Falló la verificación:', error.original?.code || error.code || error.name, error.message);
   process.exitCode = 1;

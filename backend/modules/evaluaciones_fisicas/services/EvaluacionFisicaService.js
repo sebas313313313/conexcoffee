@@ -1,4 +1,6 @@
 import BaseService from '../../baseService.js';
+import { pickInput } from '../../../middleware/requestInput.js';
+import { physicalFields } from '../../../middleware/requestContracts.js';
 import { DomainError } from '../../../utils/DomainError.js';
 import { ERROR_CATALOG } from '../../../utils/errorCatalog.js';
 import { sequelize } from '../../../config/database.js';
@@ -89,7 +91,7 @@ class EvaluacionFisicaService extends BaseService {
           ? true
           : undefined;
 
-    const payload = { ...data, ...physicalDetails(data) };
+    const payload = { ...pickInput(data, physicalFields), ...physicalDetails(data) };
     delete payload.detalleAnalisisFisico;
     if (codigo_analisis) payload.codigo_analisis = codigo_analisis;
     if (etapa) payload.etapa = etapa;

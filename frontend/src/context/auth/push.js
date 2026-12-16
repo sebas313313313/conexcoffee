@@ -4,10 +4,17 @@
  * desmontar un componente no debe cancelar las notificaciones del navegador.
  */
 export function createPushActions(api) {
-  const getPushSubscription = async () => {
+  const localSubscription = async () => {
     if (!('serviceWorker' in navigator) || !('PushManager' in window)) return null;
     const registration = await navigator.serviceWorker.getRegistration('/');
     return registration?.pushManager.getSubscription() || null;
+  };
+
+  const getPushSubscription = async () => {
+    const subscription=await localSubscription();
+    if(!subscription)return null;
+    const {data}=await api.get('/web-push/subscription',{params:{endpoint:subscription.endpoint},strictResponse:true});
+    return data?.subscribed?subscription:null;
   };
 
   const enablePush = async () => {
@@ -23,8 +30,15 @@ export function createPushActions(api) {
     const padding = '='.repeat((4 - key.length % 4) % 4);
     const binary = atob((key + padding).replace(/-/g, '+').replace(/_/g, '/'));
     const applicationServerKey = Uint8Array.from(binary, (char) => char.charCodeAt(0));
-    const existing = await registration.pushManager.getSubscription();
-    const subscription = existing || await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
+    const activeRegistration=registration.active?registration:await navigator.serviceWorker.ready;
+    const pushManager=activeRegistration?.pushManager || registration.pushManager;
+    let existing = await pushManager.getSubscription();
+    const previousKey=existing?.options?.applicationServerKey;
+    if(previousKey && Array.from(new Uint8Array(previousKey)).join(',')!==Array.from(applicationServerKey).join(',')) {
+      await api.delete('/web-push/subscription',{data:{endpoint:existing.endpoint},strictResponse:true});
+      await existing.unsubscribe();existing=null;
+    }
+    const subscription = existing || await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
     try {
       await api.post('/web-push/subscription', { subscription: subscription.toJSON() }, { strictResponse: true });
     } catch (error) {
@@ -35,7 +49,7 @@ export function createPushActions(api) {
   };
 
   const disablePush = async () => {
-    const subscription = await getPushSubscription();
+    const subscription = await localSubscription();
     if (!subscription) return;
     await api.delete('/web-push/subscription', {
       data: { endpoint: subscription.endpoint }, strictResponse: true,
@@ -43,5 +57,10 @@ export function createPushActions(api) {
     await subscription.unsubscribe();
   };
 
-  return { getPushSubscription, enablePush, disablePush };
+  const testPush = async () => {
+    const subscription=await getPushSubscription();
+    if(!subscription)throw new Error('Activa primero las notificaciones en este navegador.');
+    return (await api.post('/web-push/test',{endpoint:subscription.endpoint},{strictResponse:true})).data;
+  };
+  return { getPushSubscription, enablePush, disablePush, testPush };
 }

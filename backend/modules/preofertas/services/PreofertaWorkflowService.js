@@ -13,6 +13,7 @@ import { validateGroupedDetail } from '../../hojas_catacion_cva/groupedDetail.js
 import { assertHojaEditable } from '../../hojas_catacion_cva/finalization.js';
 import trmService from '../../../services/TrmService.js';
 import { validateCommercialInput, commercialConfiguration, commercialWeight } from './commercialConfiguration.js';
+import webPushService from '../../../services/WebPushService.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const invalid = (message) => new DomainError(ERROR_CATALOG.VALIDATION_ERROR.code, message, null, 422);
@@ -33,7 +34,8 @@ export function describeFlow(row) {
     CANCELADA: 'Cancelada', EXPIRADA: 'Expirada', OFERTA_LIBRE: 'Oferta libre', EN_NEGOCIACION: 'En negociación' };
   if (closed[row.estado]) estadoFlujo = closed[row.estado];
   return { ...row, estado_flujo: estadoFlujo,
-    puede_asignar_tecnico: ['OFERTA_DIRECTA_ASIGNADA', 'EN_INSPECCION_CAMPO'].includes(row.estado)
+    puede_asignar_tecnico: ['OFERTA_DIRECTA_ASIGNADA', 'EN_INSPECCION_CAMPO', 'PENDIENTE_EVALUACION_LAB'].includes(row.estado)
+      && !row.asistente_tecnico_id && !row.inspeccion_finca_id
       && !row.laboratorio_asignado_id && !row.evaluacion_fisica_id && !row.sesion_catacion_id,
     puede_asignar_laboratorio: OPEN.includes(row.estado) && Boolean(row.asistente_tecnico_id) && !row.evaluacion_fisica_id,
     puede_decidir: ready && OPEN.includes(row.estado),
@@ -46,6 +48,7 @@ export default class PreofertaWorkflowService {
     if (!ids.length) return [];
     const [rows] = await sequelize.query(`
       SELECT p.id, p.estado, p.asistente_tecnico_id, p.laboratorio_asignado_id,
+        (SELECT i.id FROM cosechas.inspecciones_finca i WHERE i.preoferta_id=p.id ORDER BY i.fecha_creacion DESC,i.id DESC LIMIT 1) AS inspeccion_finca_id,
         l.nombre_laboratorio AS laboratorio_asignado, ef.id AS evaluacion_fisica_id,
         ef.es_conforme AS analisis_fisico_conforme, s.id AS sesion_catacion_id, o.precio_kg_usd,
         o.precio_kg_cop,o.trm_cop,o.fecha_trm,o.empaque_kg AS empaque_publicado_kg,o.instrucciones_empaque,
@@ -126,7 +129,9 @@ export default class PreofertaWorkflowService {
         'SELECT id FROM personas.laboratorios WHERE id = :laboratorioId AND empresa_id = :empresaId AND activo = true',
         { replacements: { laboratorioId, empresaId }, transaction });
       if (!labs.length) throw invalid('Selecciona un laboratorio activo de tu empresa');
+      const changed=pre.laboratorio_asignado_id!==laboratorioId;
       await pre.update({ laboratorio_asignado_id: laboratorioId, estado: 'PENDIENTE_EVALUACION_LAB' }, { transaction });
+      if(changed)await webPushService.enqueue('LAB',id,{transaction,targetIds:[laboratorioId]});
       return pre;
     });
   }
@@ -148,7 +153,7 @@ export default class PreofertaWorkflowService {
       const { pre, lab } = await this.deLaboratorio(id, actor, transaction);
       const [flow] = await this.snapshots([id], transaction);
       if (flow.evaluacion_fisica_id) throw invalid('La preoferta ya tiene análisis físico registrado');
-      return EvaluacionFisica.create({
+      const analysis=await EvaluacionFisica.create({
         codigo_analisis: `FIS-${randomUUID().replace(/-/g, '').slice(0, 24)}`,
         etapa: 'FASE_1_FINCA_MUESTRA', preoferta_id: pre.id, laboratorio_id: lab.id,
         analista_nombre: input.analista_nombre.trim().slice(0, 100), fecha_analisis: new Date(),
@@ -157,6 +162,8 @@ export default class PreofertaWorkflowService {
         defectos_segundo_grupo: Number(input.defectos_segundo_grupo ?? 0), es_conforme: input.es_conforme,
         ...detail,
       }, { transaction });
+      await webPushService.enqueue('FISICO',id,{transaction,eventKey:`fisico:${analysis.id}`});
+      return analysis;
     });
   }
 
@@ -183,7 +190,8 @@ export default class PreofertaWorkflowService {
         evaluacion_fisica_id: flow.evaluacion_fisica_id, empresa_creadora_id: lab.empresa_id,
       }, { transaction });
       for (const catador_id of catadorIds) {
-        await AsignacionSesionCatacion.findOrCreate({ where: { sesion_id: sesion.id, catador_id }, transaction });
+        const [,created]=await AsignacionSesionCatacion.findOrCreate({ where: { sesion_id: sesion.id, catador_id }, transaction });
+        if(created)await webPushService.enqueue('CATADOR',id,{transaction,targetIds:[catador_id],eventKey:`catador:${sesion.id}:${catador_id}`});
       }
       return sesion;
     });
@@ -224,6 +232,9 @@ export default class PreofertaWorkflowService {
         puntuacion_catador_individual: { [Op.ne]: null } }, transaction });
       const promedio = hojas.reduce((sum, h) => sum + Number(h.puntuacion_catador_individual), 0) / hojas.length;
       await sesion.update({ puntuacion_sca_global: promedio }, { transaction });
+      await webPushService.enqueue('CATACION',pre.id,{transaction,eventKey:`hoja:${hoja.id}`});
+      const assigned=await AsignacionSesionCatacion.count({where:{sesion_id:sesionId},transaction});
+      if(assigned>0 && hojas.length===assigned)await webPushService.enqueue('COMPLETA',pre.id,{transaction,eventKey:`completa:${sesionId}`});
       return { ...sesion.toJSON(), estado: 'Completada', unido: true,
         mi_puntuacion: score, mi_hoja_id: hoja.id, detalle_evaluacion: hoja.detalle_evaluacion,
         conclusion_catador: hoja.conclusion_catador, fecha_catacion: hoja.fecha_catacion };
@@ -250,6 +261,7 @@ export default class PreofertaWorkflowService {
             trm_cop=EXCLUDED.trm_cop,fecha_trm=EXCLUDED.fecha_trm,empaque_kg=EXCLUDED.empaque_kg,
             instrucciones_empaque=EXCLUDED.instrucciones_empaque,cantidad_kg_configurada=EXCLUDED.cantidad_kg_configurada,fecha_publicacion=now()`,
         { replacements: { id, ...config }, transaction });
+        await webPushService.enqueue('PUBLICACION',id,{transaction,eventKey:`publicacion:${id}`});
       }
       return pre.update({ estado: input.decision === 'PUBLICAR' ? 'OFERTA_PUBLICADA' : 'RECHAZADA_CALIDAD',
         motivo_decision: String(input.motivo || '').trim() || null, fecha_decision: new Date() }, { transaction });
@@ -259,6 +271,13 @@ export default class PreofertaWorkflowService {
   async resultadosEmpresa(id, actor) {
     return sequelize.transaction(async transaction => {
       const { pre } = await this.deEmpresa(id, actor, transaction);
+      return this.resultadosConsulta(pre,transaction);
+    });
+  }
+
+  // Lectura compartida: el llamador debe comprobar el acceso al registro.
+  async resultadosConsulta(pre,transaction) {
+      const id=pre.id;
       const [flow] = await this.snapshots([id], transaction);
       const physical = flow.evaluacion_fisica_id
         ? await EvaluacionFisica.findByPk(flow.evaluacion_fisica_id, { transaction }) : null;
@@ -272,7 +291,49 @@ export default class PreofertaWorkflowService {
         WHERE a.sesion_id = :sesionId ORDER BY c.nombres, c.apellidos, a.catador_id`,
       { replacements: { sesionId: flow.sesion_catacion_id }, transaction }) : [[]];
       return { preoferta_id: pre.id, codigo: pre.codigo_preoferta, ...flow,
-        analisis_fisico: physical?.toJSON() ?? null, catadores };
+        analisis_fisico: physical?.toJSON() ?? null, catadores, inspeccion:await this.inspeccionCampo(id,transaction) };
+  }
+
+  async detalleEmpresa(id,actor){
+    return sequelize.transaction(async transaction=>{
+      await this.deEmpresa(id,actor,transaction);
+      return this.detalleConsulta(id,transaction);
     });
+  }
+
+  // Lectura compartida, invocada después de autorizar empresa o broker.
+  async detalleConsulta(id,transaction){
+      const [rows]=await sequelize.query(`SELECT p.*,
+        jsonb_build_object('id',eo.id,'nombre',eo.razon_social,'telefono',eo.telefono_contacto,
+          'correo',ue.correo_electronico) AS empresa_oferta,
+        jsonb_build_object('id',c.id,'nombres',c.nombres,'apellidos',c.apellidos,'tipo_documento',c.tipo_documento,
+          'numero_documento',c.numero_documento,'telefono_movil',c.telefono_movil,'correo_electronico',u.correo_electronico,
+          'departamento',c.departamento,'municipio',c.municipio,'direccion',c.direccion,
+          'estado_verificacion',c.estado_verificacion,'empresa_nombre',e.razon_social) AS productor,
+        CASE WHEN f.id IS NULL THEN NULL ELSE jsonb_build_object('id',f.id,'nombre_finca',f.nombre_finca,
+          'departamento',f.departamento,'municipio',f.municipio,'vereda',f.vereda,'latitud',f.latitud,'longitud',f.longitud,
+          'altitud_msnm',f.altitud_msnm,'area_total_hectareas',f.area_total_hectareas,
+          'area_cafe_hectareas',f.area_cafe_hectareas,'area_otros_cultivos_hectareas',f.area_otros_cultivos_hectareas,
+          'area_protegida_hectareas',f.area_protegida_hectareas,'tipo_manejo',f.tipo_manejo,
+          'historia_familiar',f.historia_familiar,'certificaciones',f.certificaciones,'foto_portada_url',f.foto_portada_url,'imagenes',f.imagenes) END AS finca,
+        v.nombre AS variedad,v.especie
+        FROM cosechas.preofertas p
+        JOIN personas.caficultores c ON c.id=p.caficultor_id
+        LEFT JOIN acceso.usuarios_sistema u ON u.id=c.usuario_id
+        LEFT JOIN personas.empresas_exportadoras e ON e.id=c.empresa_exportadora_id
+        LEFT JOIN personas.empresas_exportadoras eo ON eo.id=COALESCE(p.empresa_aliada_asignada_id,c.empresa_exportadora_id)
+        LEFT JOIN acceso.usuarios_sistema ue ON ue.id=eo.usuario_id
+        LEFT JOIN agronomia.fincas f ON f.id=p.finca_id
+        LEFT JOIN agronomia.variedades_cafe v ON v.id=p.variedad_id WHERE p.id=:id`,{transaction,replacements:{id},logging:false});
+      if(!rows[0])throw invalid('No se encontró el detalle de la preoferta');
+      const [flow]=await this.snapshots([id],transaction);
+      return {...rows[0],flujo:flow,inspeccion:await this.inspeccionCampo(id,transaction)};
+  }
+
+  async inspeccionCampo(id,transaction){
+    const [rows]=await sequelize.query(`SELECT to_jsonb(i)||jsonb_build_object('tecnico_nombre',concat_ws(' ',t.nombres,t.apellidos)) AS inspeccion
+      FROM cosechas.inspecciones_finca i LEFT JOIN personas.asistentes_tecnicos t ON t.id=i.asistente_tecnico_id
+      WHERE i.preoferta_id=:id ORDER BY i.fecha_visita DESC,i.fecha_creacion DESC,i.id DESC LIMIT 1`,{transaction,replacements:{id},logging:false});
+    return rows[0]?.inspeccion ?? null;
   }
 }

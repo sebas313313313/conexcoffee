@@ -24,6 +24,10 @@ export function physicalDetails(input = {}) {
   if (detail !== undefined) {
     if (!detail || typeof detail !== 'object' || Array.isArray(detail)) throw invalid('El detalle del análisis físico debe ser un objeto');
     const values = {};
+    if (detail.base_granulometria !== undefined) {
+      if (detail.base_granulometria !== 'ALMENDRA_SANA') throw invalid('La base de la granulometría debe ser la almendra sana');
+      values.base_granulometria='ALMENDRA_SANA';
+    }
     for (const field of detailFields) {
       if (detail[field] === undefined || detail[field] === '' || detail[field] === null) continue;
       const value = Number(detail[field]);
@@ -37,8 +41,10 @@ export function physicalDetails(input = {}) {
       throw invalid('El peso para analizar no puede superar el peso total de la muestra');
     }
     const distributed = [0, 12, 13, 14, 15, 16, 17, 18].reduce((sum, malla) => sum + (values[`malla_${malla}_g`] || 0), 0);
-    if (Number.isFinite(Number(input.peso_muestra_analizada_gramos)) && distributed > Number(input.peso_muestra_analizada_gramos) + 0.04) {
-      throw invalid('El peso distribuido en las mallas no puede superar el peso analizado');
+    if (values.base_granulometria && !(values.almendra_sana>0)) throw invalid('Registra un peso de almendra sana mayor a cero para la granulometría');
+    const base=values.almendra_sana??Number(input.peso_muestra_analizada_gramos);
+    if (Number.isFinite(base) && distributed > base + 0.04) {
+      throw invalid(values.almendra_sana!=null?'El peso distribuido en las mallas no puede superar el peso de almendra sana':'El peso distribuido en las mallas no puede superar el peso analizado');
     }
     payload.detalle_analisis_fisico = values;
   }

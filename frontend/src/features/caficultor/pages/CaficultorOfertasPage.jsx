@@ -45,7 +45,7 @@ export default function CaficultorOfertasPage() {
             Ofertas de Café
           </h1>
           <p className="text-xs sm:text-sm text-stone-500 mt-0.5">
-            Lotes aprobados y publicados para empresas exportadoras y compradores internacionales.
+            Cafés publicados por la empresa después de completar la inspección, el laboratorio y la catación.
           </p>
         </div>
 
@@ -98,7 +98,7 @@ export default function CaficultorOfertasPage() {
               {ofertasFiltradas.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="text-center py-10 text-stone-400">
-                    No tienes ofertas registradas con ese criterio.
+                    No tienes ofertas publicadas con ese criterio. Las preofertas en proceso se consultan en Preofertas.
                   </td>
                 </tr>
               ) : (

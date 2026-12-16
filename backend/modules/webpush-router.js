@@ -1,78 +1,60 @@
 import { Router } from 'express';
-import webpush from 'web-push';
-import { sequelize } from '../config/database.js';
+import { ECDH } from 'node:crypto';
 import checkAuth from '../middleware/checkAuth.js';
 import { DomainError } from '../utils/DomainError.js';
 import { ERROR_CATALOG } from '../utils/errorCatalog.js';
+import webPushService from '../services/WebPushService.js';
 
-const router = Router();
-const publicKey = process.env.VAPID_PUBLIC_KEY;
-const privateKey = process.env.VAPID_PRIVATE_KEY;
-const email = process.env.VAPID_EMAIL;
-const configured = Boolean(publicKey && privateKey && email);
-if (configured) webpush.setVapidDetails(email, publicKey, privateKey);
+const invalid=message=>new DomainError(ERROR_CATALOG.VALIDATION_ERROR.code,message,null,422);
+const respond=(res,data)=>res.json({status:'success',data,meta:null,error:null});
+const handle=operation=>async(req,res,next)=>{try{await operation(req,res);}catch(error){next(error);}};
+export function validSubscription(subscription){
+ try {
+  const url=new URL(subscription?.endpoint);
+  const {p256dh,auth}=subscription.keys || {};
+  if(url.protocol!=='https:' || url.username || url.password || url.hash || subscription.endpoint.length>2048
+   || typeof p256dh!=='string' || typeof auth!=='string' || !/^[A-Za-z0-9_-]+={0,2}$/.test(p256dh) || !/^[A-Za-z0-9_-]+={0,2}$/.test(auth))return false;
+  const publicKey=Buffer.from(p256dh,'base64url');
+  return publicKey.length===65 && publicKey[0]===4 && Buffer.from(auth,'base64url').length===16
+   && ECDH.convertKey(publicKey,'prime256v1').length===65;
+ }catch{return false;}
+}
 
-const respond = (res, data) => res.json({ status: 'success', data, meta: null, error: null });
-const handle = (operation) => async (req, res, next) => {
-  try { await operation(req, res); } catch (error) { next(error); }
-};
-const requireConfigured = (_req, _res, next) => configured
-  ? next()
-  : next(new DomainError(ERROR_CATALOG.VALIDATION_ERROR.code, 'Web Push no está configurado en el servidor', null, 503));
-const validSubscription = (subscription) => {
-  try {
-    const url = new URL(subscription?.endpoint);
-    return url.protocol === 'https:' && subscription.keys?.p256dh && subscription.keys?.auth &&
-      subscription.endpoint.length <= 2048 && subscription.keys.p256dh.length <= 512 && subscription.keys.auth.length <= 512;
-  } catch { return false; }
-};
-
-router.use(checkAuth, requireConfigured);
-router.get('/public-key', handle(async (_req, res) => respond(res, { publicKey })));
-router.post('/subscription', handle(async (req, res) => {
-  const subscription = req.body?.subscription;
-  if (!validSubscription(subscription)) {
-    throw new DomainError(ERROR_CATALOG.VALIDATION_ERROR.code, 'Suscripción Web Push inválida', null, 422);
-  }
-  await sequelize.query(`INSERT INTO acceso.suscripciones_web_push (endpoint, usuario_id, p256dh, auth)
-    VALUES (:endpoint, :userId, :p256dh, :auth)
-    ON CONFLICT (endpoint) DO UPDATE SET usuario_id = EXCLUDED.usuario_id,
-      p256dh = EXCLUDED.p256dh, auth = EXCLUDED.auth`, {
-    replacements: { endpoint: subscription.endpoint, userId: req.user.id,
-      p256dh: subscription.keys.p256dh, auth: subscription.keys.auth },
+export function createWebPushRouter(auth=checkAuth,service=webPushService){
+ const router=Router(),db=service.db;
+ router.use(auth,(_req,_res,next)=>service.configured?next():next(new DomainError(ERROR_CATALOG.VALIDATION_ERROR.code,'Web Push no está configurado en el servidor',null,503)));
+ router.get('/public-key',handle(async(_req,res)=>respond(res,{publicKey:service.publicKey})));
+ router.get('/subscription',handle(async(req,res)=>{
+  if(typeof req.query.endpoint!=='string' || req.query.endpoint.length>2048)throw invalid('Indica una suscripción válida');
+  const [rows]=await db.query('SELECT 1 FROM acceso.suscripciones_web_push WHERE usuario_id=:uid AND endpoint=:endpoint',{
+   replacements:{uid:req.userId,endpoint:req.query.endpoint},logging:false});
+  respond(res,{subscribed:rows.length>0});
+ }));
+ router.post('/subscription',handle(async(req,res)=>{
+  const subscription=req.body?.subscription;
+  if(!validSubscription(subscription))throw invalid('Suscripción Web Push inválida');
+  await db.transaction(async transaction=>{
+   const replacements={endpoint:subscription.endpoint,userId:req.userId,p256dh:subscription.keys.p256dh,auth:subscription.keys.auth};
+   await db.query('DELETE FROM acceso.cola_web_push WHERE endpoint=:endpoint AND usuario_id<>:userId',{replacements,transaction,logging:false});
+   await db.query(`INSERT INTO acceso.suscripciones_web_push(endpoint,usuario_id,p256dh,auth) VALUES(:endpoint,:userId,:p256dh,:auth)
+    ON CONFLICT(endpoint) DO UPDATE SET usuario_id=EXCLUDED.usuario_id,p256dh=EXCLUDED.p256dh,auth=EXCLUDED.auth,fecha_registro=now()`,{replacements,transaction,logging:false});
   });
-  respond(res, { subscribed: true });
-}));
-router.delete('/subscription', handle(async (req, res) => {
-  const endpoint = req.body?.endpoint;
-  if (typeof endpoint !== 'string' || !endpoint) {
-    throw new DomainError(ERROR_CATALOG.VALIDATION_ERROR.code, 'Endpoint requerido', null, 422);
-  }
-  await sequelize.query('DELETE FROM acceso.suscripciones_web_push WHERE usuario_id = :userId AND endpoint = :endpoint', {
-    replacements: { userId: req.user.id, endpoint },
-  });
-  respond(res, { subscribed: false });
-}));
-router.post('/test', handle(async (req, res) => {
-  const [subscriptions] = await sequelize.query(
-    'SELECT endpoint, p256dh, auth FROM acceso.suscripciones_web_push WHERE usuario_id = :userId',
-    { replacements: { userId: req.user.id } }
-  );
-  let sent = 0;
-  for (const subscription of subscriptions) {
-    try {
-      await webpush.sendNotification({ endpoint: subscription.endpoint, keys: {
-        p256dh: subscription.p256dh, auth: subscription.auth,
-      } }, JSON.stringify({ title: 'ConexCoffee', body: 'Las notificaciones están activas.', url: '/' }));
-      sent++;
-    } catch (error) {
-      if ([404, 410].includes(error.statusCode)) {
-        await sequelize.query('DELETE FROM acceso.suscripciones_web_push WHERE endpoint = :endpoint', {
-          replacements: { endpoint: subscription.endpoint },
-        });
-      } else throw error;
-    }
-  }
-  respond(res, { sent });
-}));
-export default router;
+  respond(res,{subscribed:true});
+ }));
+ router.delete('/subscription',handle(async(req,res)=>{
+  const endpoint=req.body?.endpoint;
+  if(typeof endpoint!=='string' || !endpoint || endpoint.length>2048)throw invalid('Indica la suscripción a desactivar');
+  await db.query('DELETE FROM acceso.suscripciones_web_push WHERE usuario_id=:userId AND endpoint=:endpoint',{
+   replacements:{userId:req.userId,endpoint},logging:false});
+  respond(res,{subscribed:false});
+ }));
+ router.post('/test',handle(async(req,res)=>{
+  const endpoint=req.body?.endpoint;
+  if(typeof endpoint!=='string' || !endpoint || endpoint.length>2048)throw invalid('Activa primero las notificaciones en este navegador');
+  const queued=await service.queueTest(req.userId,endpoint);
+  if(!queued)throw invalid('Este navegador no tiene una suscripción activa para tu cuenta');
+  respond(res,{queued});
+ }));
+ return router;
+}
+export default createWebPushRouter();

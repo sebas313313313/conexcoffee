@@ -14,17 +14,12 @@ import {
   Printer,
   Layers,
   Send,
-  Coffee,
-  MapPin,
-  Phone,
-  Mail,
-  Home,
-  ShieldCheck,
   Store,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { AsignarLaboratorioPreofertaModal, DecisionCompraPreofertaModal } from '../components/PreofertaWorkflowModals';
 import InformeLaboratorioPreoferta from '../components/InformeLaboratorioPreoferta';
+import DetallePreofertaEmpresaModal from '../components/DetallePreofertaEmpresaModal';
 import { QueryState } from '@/components/feedback';
 import { useEmpresa } from '@/hooks/useEmpresa';
 import { getErrorMessage } from '@/lib/axios';
@@ -61,7 +56,6 @@ export default function EmpresaOfertasPage({ vistaInicial = 'ofertas' }) {
   // Modales Preofertas
   const [modalDetallePreoferta, setModalDetallePreoferta] = useState(false);
   const [preofertaSeleccionada, setPreofertaSeleccionada] = useState(null);
-  const [tabDetallePreoferta, setTabDetallePreoferta] = useState('preoferta'); // 'preoferta' | 'caficultor' | 'finca'
 
   const [modalAsignarTecnico, setModalAsignarTecnico] = useState(false);
   const [tecnicoSeleccionadoId, setTecnicoSeleccionadoId] = useState('');
@@ -112,11 +106,14 @@ export default function EmpresaOfertasPage({ vistaInicial = 'ofertas' }) {
   // ----------------------------------------------------
   const handleAbrirDetallePreoferta = (item) => {
     setPreofertaSeleccionada(item);
-    setTabDetallePreoferta('preoferta');
     setModalDetallePreoferta(true);
   };
 
   const handleAbrirAsignarTecnico = (item) => {
+    if (!item.puedeAsignarTecnico || item.asistente_tecnico_id || item.inspeccion_finca_id) {
+      toast.error('Esta preoferta ya tiene un AT asignado o una visita registrada.');
+      return;
+    }
     setPreofertaSeleccionada(item);
     setTecnicoSeleccionadoId(item.asistente_tecnico_id || '');
     setModalAsignarTecnico(true);
@@ -135,6 +132,9 @@ export default function EmpresaOfertasPage({ vistaInicial = 'ofertas' }) {
   const handleGuardarAsignarTecnico = async (e) => {
     e.preventDefault();
     if (!preofertaSeleccionada || !tecnicoSeleccionadoId || asignandoTecnico) return;
+    if (!preofertaSeleccionada.puedeAsignarTecnico || preofertaSeleccionada.asistente_tecnico_id || preofertaSeleccionada.inspeccion_finca_id) {
+      toast.error('No se puede cambiar el AT de esta preoferta.');return;
+    }
     setAsignandoTecnico(true);
     try {
       await asignarTecnico(preofertaSeleccionada.id, tecnicoSeleccionadoId);
@@ -522,342 +522,11 @@ export default function EmpresaOfertasPage({ vistaInicial = 'ofertas' }) {
       {/* MODAL 1: DETALLE PREOFERTA (CON LAS 3 PESTAÑAS IDÉNTICAS A LA ORIGINAL)    */}
       {/* Tab 1: Preoferta, Tab 2: Caficultor, Tab 3: Finca                       */}
       {/* ========================================================================= */}
-      {modalDetallePreoferta && preofertaSeleccionada && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-stone-200 my-8 overflow-hidden animate-in fade-in zoom-in-95">
-            {/* Header del Modal */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-stone-100 bg-stone-50/60">
-              <div>
-                <span className="text-xs font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-md">
-                  {preofertaSeleccionada.codigo}
-                </span>
-                <h3 className="font-bold text-stone-900 text-base mt-1">
-                  Detalle de Preoferta de Café
-                </h3>
-              </div>
-              <button
-                onClick={() => setModalDetallePreoferta(false)}
-                className="text-stone-400 hover:text-stone-600 p-1"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Selector de 3 Pestañas Oficiales */}
-            <div className="flex border-b border-stone-200 bg-stone-50 px-6">
-              <button
-                type="button"
-                onClick={() => setTabDetallePreoferta('preoferta')}
-                className={`py-3 px-4 text-xs font-bold border-b-2 transition-colors flex items-center gap-1.5 ${
-                  tabDetallePreoferta === 'preoferta'
-                    ? 'border-amber-800 text-amber-900 bg-white'
-                    : 'border-transparent text-stone-500 hover:text-stone-800'
-                }`}
-              >
-                <Coffee className="w-3.5 h-3.5 text-amber-700" />
-                1. Preoferta
-              </button>
-              <button
-                type="button"
-                onClick={() => setTabDetallePreoferta('caficultor')}
-                className={`py-3 px-4 text-xs font-bold border-b-2 transition-colors flex items-center gap-1.5 ${
-                  tabDetallePreoferta === 'caficultor'
-                    ? 'border-amber-800 text-amber-900 bg-white'
-                    : 'border-transparent text-stone-500 hover:text-stone-800'
-                }`}
-              >
-                <UserCheck className="w-3.5 h-3.5 text-amber-700" />
-                2. Caficultor
-              </button>
-              <button
-                type="button"
-                onClick={() => setTabDetallePreoferta('finca')}
-                className={`py-3 px-4 text-xs font-bold border-b-2 transition-colors flex items-center gap-1.5 ${
-                  tabDetallePreoferta === 'finca'
-                    ? 'border-amber-800 text-amber-900 bg-white'
-                    : 'border-transparent text-stone-500 hover:text-stone-800'
-                }`}
-              >
-                <Home className="w-3.5 h-3.5 text-amber-700" />
-                3. Finca
-              </button>
-            </div>
-
-            {/* Contenido según pestaña activa */}
-            <div className="p-6 text-xs text-stone-700 space-y-4 max-h-[65vh] overflow-y-auto">
-              <div className="rounded-xl border border-surface-200 bg-surface-50 p-4 space-y-1">
-                <p className="font-semibold text-surface-900">{preofertaSeleccionada.estadoFlujo}</p>
-                {preofertaSeleccionada.evaluacion_fisica_id && <button type="button"
-                  onClick={() => { setModalDetallePreoferta(false); setInformePreoferta(preofertaSeleccionada); }}
-                  className="text-sm font-semibold text-brand-terracota underline">Ver resultados de laboratorio</button>}
-                {Number(preofertaSeleccionada.catadores_total) > 0 && <p>
-                  Catadores completados: {preofertaSeleccionada.catadores_completados}/{preofertaSeleccionada.catadores_total}.
-                  {preofertaSeleccionada.puntaje_sca != null && <> Puntaje SCA {Number(preofertaSeleccionada.catadores_completados) < Number(preofertaSeleccionada.catadores_total) ? 'parcial' : 'final'}: {preofertaSeleccionada.puntaje_sca.toFixed(2)}.</>}
-                </p>}
-                {preofertaSeleccionada.conclusiones_catacion && <p className="whitespace-pre-line">{preofertaSeleccionada.conclusiones_catacion}</p>}
-                {!preofertaSeleccionada.puedeDecidir && Number(preofertaSeleccionada.catadores_total) > Number(preofertaSeleccionada.catadores_completados) && <p>La decisión de publicación estará disponible cuando todos los catadores asignados registren su resultado.</p>}
-              </div>
-              {/* PESTAÑA 1: PREOFERTA */}
-              {tabDetallePreoferta === 'preoferta' && (
-                <div className="space-y-4">
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-stone-50 p-4 rounded-xl border border-stone-100">
-                    <div>
-                      <span className="text-stone-400 block text-[10px] uppercase font-bold">Código</span>
-                      <span className="font-mono font-bold text-stone-900 text-sm">
-                        {preofertaSeleccionada.codigo}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-stone-400 block text-[10px] uppercase font-bold">Fecha Creación</span>
-                      <span className="font-semibold text-stone-800">
-                        {preofertaSeleccionada.fecha_creacion}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-stone-400 block text-[10px] uppercase font-bold">Especie</span>
-                      <span className="font-semibold text-stone-800">
-                        {preofertaSeleccionada.especie || 'Arábica'}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-stone-400 block text-[10px] uppercase font-bold">Variedad</span>
-                      <span className="font-bold text-stone-900">
-                        {preofertaSeleccionada.variedad}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-stone-400 block text-[10px] uppercase font-bold">Cantidad (KG)</span>
-                      <span className="font-bold text-amber-900">
-                        {preofertaSeleccionada.cantidad_kg.toLocaleString()} kg
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-stone-400 block text-[10px] uppercase font-bold">Fecha Producción</span>
-                      <span className="font-semibold text-stone-800">
-                        {preofertaSeleccionada.fecha_produccion}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-stone-400 block text-[10px] uppercase font-bold">Método Secado</span>
-                      <span className="font-semibold text-stone-800">{preofertaSeleccionada.secado}</span>
-                    </div>
-                    <div>
-                      <span className="text-stone-400 block text-[10px] uppercase font-bold">Sombrío</span>
-                      <span className="font-semibold text-stone-800">{preofertaSeleccionada.sombrio}</span>
-                    </div>
-                    <div>
-                      <span className="text-stone-400 block text-[10px] uppercase font-bold">Tipo Sombrío</span>
-                      <span className="font-semibold text-stone-800">{preofertaSeleccionada.tipo_sombrio}</span>
-                    </div>
-                  </div>
-
-                  <div className="space-y-3">
-                    <div>
-                      <span className="font-bold text-stone-900 block mb-1">
-                        Proceso Postcosecha y Beneficio:
-                      </span>
-                      <div className="p-3 bg-amber-50/50 rounded-xl border border-amber-100 font-semibold text-amber-950">
-                        {preofertaSeleccionada.proceso_postcosecha}
-                      </div>
-                    </div>
-
-                    <div>
-                      <span className="font-bold text-stone-900 block mb-1">
-                        Descripción del Proceso de Fermentación:
-                      </span>
-                      <p className="p-3 bg-stone-50 rounded-xl border border-stone-200/60 italic text-stone-600">
-                        &ldquo;{preofertaSeleccionada.descripcion_fermentacion}&rdquo;
-                      </p>
-                    </div>
-
-                    <div>
-                      <span className="font-bold text-stone-900 block mb-1">
-                        Descripción del Proceso General:
-                      </span>
-                      <p className="p-3 bg-stone-50 rounded-xl border border-stone-200/60 text-stone-600">
-                        {preofertaSeleccionada.descripcion_proceso}
-                      </p>
-                    </div>
-
-                    <div className="p-3 bg-emerald-50 rounded-xl border border-emerald-100 flex items-center justify-between">
-                      <span className="font-bold text-emerald-900">
-                        Precio Estimado Solicitado:
-                      </span>
-                      <span className="font-mono font-bold text-emerald-800 text-sm">
-                        ${preofertaSeleccionada.precio_estimado_cop?.toLocaleString('es-CO')} COP
-                        {preofertaSeleccionada.precio_kg_usd && (
-                          <span className="ml-2 text-emerald-700 font-normal">
-                            (~${preofertaSeleccionada.precio_kg_usd} USD/kg)
-                          </span>
-                        )}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* PESTAÑA 2: CAFICULTOR */}
-              {tabDetallePreoferta === 'caficultor' && (
-                <div className="space-y-4">
-                  <div className="flex items-center gap-4 p-4 bg-stone-50 rounded-xl border border-stone-100">
-                    <div className="w-14 h-14 rounded-full bg-amber-100 text-amber-900 flex items-center justify-center font-bold text-xl border border-amber-200 shrink-0">
-                      {preofertaSeleccionada.caficultor.nombre[0]}
-                    </div>
-                    <div>
-                      <h4 className="font-bold text-stone-900 text-sm">
-                        {preofertaSeleccionada.caficultor.nombre}
-                      </h4>
-                      <p className="text-stone-500 text-xs">
-                        Productor Cafetero Afiliado
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-stone-50 p-4 rounded-xl border border-stone-100">
-                    <div>
-                      <span className="text-stone-400 block text-[10px] uppercase font-bold">Teléfono</span>
-                      <span className="font-semibold text-stone-800 flex items-center gap-1.5 mt-0.5">
-                        <Phone className="w-3.5 h-3.5 text-stone-400" />
-                        {preofertaSeleccionada.caficultor.telefono}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-stone-400 block text-[10px] uppercase font-bold">Correo Electrónico</span>
-                      <span className="font-semibold text-stone-800 flex items-center gap-1.5 mt-0.5">
-                        <Mail className="w-3.5 h-3.5 text-stone-400" />
-                        {preofertaSeleccionada.caficultor.correo}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-stone-400 block text-[10px] uppercase font-bold">Dirección de Contacto</span>
-                      <span className="font-semibold text-stone-800">
-                        {preofertaSeleccionada.caficultor.direccion}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-stone-400 block text-[10px] uppercase font-bold">País y Municipio</span>
-                      <span className="font-semibold text-stone-800 flex items-center gap-1.5 mt-0.5">
-                        <MapPin className="w-3.5 h-3.5 text-amber-700" />
-                        {preofertaSeleccionada.caficultor.municipio}, {preofertaSeleccionada.caficultor.pais}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* PESTAÑA 3: FINCA */}
-              {tabDetallePreoferta === 'finca' && (
-                <div className="space-y-4">
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-stone-50 p-4 rounded-xl border border-stone-100">
-                    <div>
-                      <span className="text-stone-400 block text-[10px] uppercase font-bold">Nombre de la Finca</span>
-                      <span className="font-bold text-stone-900 text-sm">
-                        {preofertaSeleccionada.finca.nombre}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-stone-400 block text-[10px] uppercase font-bold">Vereda</span>
-                      <span className="font-semibold text-stone-800">
-                        {preofertaSeleccionada.finca.vereda}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-stone-400 block text-[10px] uppercase font-bold">Altura</span>
-                      <span className="font-bold text-amber-800">
-                        {preofertaSeleccionada.finca.altura_msnm} m s.n.m.
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-stone-400 block text-[10px] uppercase font-bold">Asociación</span>
-                      <span className="font-semibold text-stone-800">
-                        {preofertaSeleccionada.finca.asociacion}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-stone-400 block text-[10px] uppercase font-bold">Área en Café</span>
-                      <span className="font-semibold text-stone-800">
-                        {preofertaSeleccionada.finca.area_cafe_ha} Ha
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-stone-400 block text-[10px] uppercase font-bold">Área Conservación</span>
-                      <span className="font-semibold text-stone-800">
-                        {preofertaSeleccionada.finca.area_conservacion_ha} Ha
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="p-4 bg-stone-50 rounded-xl border border-stone-100">
-                    <span className="font-bold text-stone-900 block mb-2">
-                      Verificación de Cédula y Documento de Identidad:
-                    </span>
-                    <div className="flex items-center gap-3 p-3 bg-white rounded-lg border border-stone-200">
-                      <ShieldCheck className="w-6 h-6 text-emerald-600 shrink-0" />
-                      <div>
-                        <div className="font-mono font-bold text-stone-800">
-                          C.C. {preofertaSeleccionada.finca.cedula_numero}
-                        </div>
-                        <div className="text-[11px] text-stone-500">
-                          Documento validado en plataforma y vinculado al caficultor.
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Footer con Acciones */}
-            <div className="px-6 py-4 border-t border-stone-100 bg-stone-50/50 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                {preofertaSeleccionada.puedeAsignarTecnico && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setModalDetallePreoferta(false);
-                      handleAbrirAsignarTecnico(preofertaSeleccionada);
-                    }}
-                    className="px-3 py-1.5 bg-cyan-700 text-white rounded-xl text-xs font-semibold hover:bg-cyan-800 flex items-center gap-1.5"
-                  >
-                    <UserCheck className="w-3.5 h-3.5" />
-                    Asignar Técnico
-                  </button>
-                )}
-                {preofertaSeleccionada.puedeAsignarLaboratorio && <button type="button"
-                  onClick={() => { setModalDetallePreoferta(false); setPreofertaLaboratorio(preofertaSeleccionada); }}
-                  className="rounded-xl bg-brand-terracota px-3 py-2 text-xs font-semibold text-white">Asignar laboratorio</button>}
-                {preofertaSeleccionada.puedeDecidir && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setModalDetallePreoferta(false);
-                      handleAbrirConversion(preofertaSeleccionada);
-                    }}
-                    className="px-3 py-1.5 bg-emerald-700 text-white rounded-xl text-xs font-semibold hover:bg-emerald-800 flex items-center gap-1.5"
-                  >
-                    <Send className="w-3.5 h-3.5" />
-                    Publicar como oferta
-                  </button>
-                )}
-                {preofertaSeleccionada.puedeDecidir && <button type="button"
-                  onClick={() => { setModalDetallePreoferta(false); handleAbrirRechazar(preofertaSeleccionada); }}
-                  className="rounded-xl bg-danger-50 px-3 py-2 text-xs font-semibold text-danger-700">
-                  No publicar
-                </button>}
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setModalDetallePreoferta(false)}
-                className="px-4 py-2 bg-stone-900 text-white rounded-xl text-xs font-medium hover:bg-black"
-              >
-                Cerrar
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
+      {modalDetallePreoferta && preofertaSeleccionada && <DetallePreofertaEmpresaModal
+        key={preofertaSeleccionada.id} preoferta={preofertaSeleccionada}
+        onClose={() => setModalDetallePreoferta(false)} onAssign={handleAbrirAsignarTecnico}
+        onPublish={handleAbrirConversion} onReject={handleAbrirRechazar} onResults={setInformePreoferta}
+      />}
       {/* ========================================================================= */}
       {/* MODAL 2: ASIGNAR TÉCNICO A PREOFERTA (Idéntico a modal conexcoffee.co)    */}
       {/* ========================================================================= */}

@@ -2,6 +2,9 @@ import BaseService from '../../baseService.js';
 import { DomainError } from '../../../utils/DomainError.js';
 import { ERROR_CATALOG } from '../../../utils/errorCatalog.js';
 import { sequelize } from '../../../config/database.js';
+import webPushService from '../../../services/WebPushService.js';
+import { validateInspectionConditions } from '../condiciones.js';
+import muestrasService from '../../inventario_precintos_qr/services/MuestrasPrecintoService.js';
 
 class InspeccionFincaService extends BaseService {
   /**
@@ -10,8 +13,13 @@ class InspeccionFincaService extends BaseService {
   constructor(repository) {
     super(repository, 'Inspección Técnica en Finca');
   }
+  async createForActor(data, actor) {
+    if (!actor?.id) throw new DomainError(ERROR_CATALOG.ROLE_UNAUTHORIZED.code,'Se requiere una sesión para registrar las muestras',null,403);
+    return this.create(data, { muestrasActor: actor });
+  }
 
   async create(data, options = {}) {
+    const payload=validateInspectionConditions(data);
     const humedad = parseFloat(data.humedad_pergamino_porcentaje);
 
     // Validación técnica bloqueante: El pergamino debe tener entre 10.0% y 11.0%
@@ -25,7 +33,22 @@ class InspeccionFincaService extends BaseService {
       );
     }
 
-    return await super.create(data, options);
+    const save=async transaction=>{
+      let prepared;
+      if (options.muestrasActor) {
+        prepared = await muestrasService.preparar(options.muestrasActor, data, transaction);
+        payload.asistente_tecnico_id = prepared.context.tecnico_id;
+        payload.codigo_precinto_muestra_lab = prepared.laboratorio.codigo_suncho_precinto;
+        payload.codigo_precinto_muestra_comercial = prepared.comercial.codigo_suncho_precinto;
+        payload.muestra_lab_extraida_gramos = 1000;
+        payload.muestra_comercial_sellada_kg = 5;
+      }
+      const result=await super.create(payload,{...options,transaction});
+      if (prepared) await muestrasService.vincular(prepared, result, transaction);
+      if(result.preoferta_id)await webPushService.enqueue('INSPECCION',result.preoferta_id,{transaction,eventKey:`inspeccion:${result.id}`});
+      return result;
+    };
+    return options.transaction?save(options.transaction):sequelize.transaction(save);
   }
 
   async getAll(query = {}, actor = null) {
@@ -36,6 +59,18 @@ class InspeccionFincaService extends BaseService {
     );
     if (!rows[0]) return { data: [], meta: { page: 1, limit: 20, totalRecords: 0, totalPages: 0 } };
     return super.getAll({ ...query, asistente_tecnico_id: rows[0].id });
+  }
+
+  async update(id,data,options={}){
+    const current=await this.getById(id);
+    if (current.codigo_precinto_muestra_lab && ['preoferta_id','asistente_tecnico_id',
+      'codigo_precinto_muestra_comercial','muestra_lab_extraida_gramos','muestra_comercial_sellada_kg']
+      .some(key => Object.hasOwn(data,key) && String(data[key]) !== String(current[key]))) {
+      throw new DomainError(ERROR_CATALOG.VALIDATION_ERROR.code,'Las muestras de una inspección registrada no se pueden reemplazar',null,422);
+    }
+    const payload=validateInspectionConditions({...(current.toJSON ? current.toJSON() : current),...data});
+    delete payload.id;
+    return super.update(id,payload,options);
   }
 
   async getByPreoferta(preofertaId) {

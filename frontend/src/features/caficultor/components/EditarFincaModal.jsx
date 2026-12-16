@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ModalBase } from '@/components/modals';
 import { useCaficultor } from '@/hooks/useCaficultor';
 import { getErrorMessage } from '@/lib/axios';
-import { imageFileDataUrl } from '@/lib/imageFile';
+import FincaGaleriaFields from './FincaGaleriaFields';
 import { initialFincaEdition, fincaEditionPayload } from '../lib/fincaEdicion';
 
 const fieldClass = 'mt-1 block w-full rounded-lg border border-surface-300 bg-white px-3 py-2 text-sm text-surface-900 focus:outline-none focus:ring-2 focus:ring-brand-terracota/25';
@@ -31,21 +31,13 @@ export default function EditarFincaModal({ isOpen, onClose, finca, onGuardar }) 
   if (!isOpen || !finca) return null;
   const departamentos = catalogo.map(item => item.departamento);
   const municipios = catalogo.find(item => item.departamento === form.departamento)?.municipios || [];
-  async function selectImage(event) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    setReading(true); setError('');
-    try { change('foto_portada_url', await imageFileDataUrl(file)); setImageChanged(true); }
-    catch (failure) { setError(failure.message); }
-    finally { setReading(false); event.target.value=''; }
-  }
   async function submit(event) {
     event.preventDefault();
     if (busy) return;
     setError('');
     try {
       const payload = fincaEditionPayload(form);
-      if (!imageChanged) delete payload.foto_portada_url;
+      if (!imageChanged) { delete payload.foto_portada_url; delete payload.imagenes; }
       setSaving(true);
       await onGuardar({ id:finca.id, payload });
       onClose();
@@ -90,13 +82,7 @@ export default function EditarFincaModal({ isOpen, onClose, finca, onGuardar }) 
           </div>
           <Field label="Historia familiar de la finca"><textarea rows={3} value={form.historia_familiar} onChange={e=>change('historia_familiar',e.target.value)} className={fieldClass} /></Field>
         </section>
-        <section className="space-y-3 rounded-xl border border-surface-200 p-4">
-          <h3 className="font-semibold text-surface-900">Imagen de la finca</h3>
-          {form.foto_portada_url ? <img src={form.foto_portada_url} alt="Vista previa de la imagen de la finca" className="h-44 w-full rounded-lg bg-surface-50 object-contain" /> : <p className="text-sm text-surface-500">Sin imagen registrada.</p>}
-          <Field label="Reemplazar imagen"><input type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={selectImage} className="mt-2 block w-full text-sm text-surface-600" /></Field>
-          <p className="text-xs text-surface-500">JPG, PNG, WebP o AVIF, máximo 5 MB. La imagen se comprime al guardar.</p>
-          {form.foto_portada_url && <button type="button" className="text-sm font-semibold text-danger-700 underline" onClick={()=>{ change('foto_portada_url',null); setImageChanged(true); }}>Quitar imagen</button>}
-        </section>
+        <FincaGaleriaFields value={form} onChange={gallery=>{setForm(previous=>({...previous,...gallery}));setImageChanged(true);}} onBusy={setReading} disabled={saving} />
       </fieldset>
       {error && <p role="alert" className="text-sm text-danger-700">{error}</p>}
       <div className="flex justify-end gap-3 border-t border-surface-200 pt-4">

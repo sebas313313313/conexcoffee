@@ -1,4 +1,15 @@
 import test from 'node:test';
+
+test('una preoferta en estado de laboratorio sin iniciar permite asignar el AT pendiente',()=>{
+ const row={estado:'PENDIENTE_EVALUACION_LAB',asistente_tecnico_id:null,laboratorio_asignado_id:null,evaluacion_fisica_id:null,sesion_catacion_id:null};
+ const flow=describeFlow(row);
+ assert.equal(flow.puede_asignar_tecnico,true);
+ assert.equal(flow.estado_flujo,'Pendiente de asignar AT');
+ assert.equal(flow.puede_asignar_laboratorio,false);
+ for(const progress of [{asistente_tecnico_id:'at'},{inspeccion_finca_id:'visita'},{laboratorio_asignado_id:'lab'},{evaluacion_fisica_id:'fisico'},{sesion_catacion_id:'catacion'}]){
+  assert.equal(describeFlow({...row,...progress}).puede_asignar_tecnico,false,'No vuelve a asignación de campo cuando ya hay avances');
+ }
+});
 import assert from 'node:assert/strict';
 import Workflow, { describeFlow } from '../modules/preofertas/services/PreofertaWorkflowService.js';
 import { sequelize } from '../config/database.js';

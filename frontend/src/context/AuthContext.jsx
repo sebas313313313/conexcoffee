@@ -4,7 +4,7 @@ import useAuthStore from '@/store/useAuthStore';
 import { ROLE_DASHBOARD_ROUTES } from '@/lib/constants';
 import { createPushActions } from './auth/push';
 
-const { getPushSubscription, enablePush, disablePush } = createPushActions(api);
+const { getPushSubscription, enablePush, disablePush, testPush } = createPushActions(api);
 
 export const AuthContext = createContext(null);
 
@@ -113,6 +113,7 @@ export const AuthProvider = ({ children }) => {
         getPushSubscription,
         enablePush,
         disablePush,
+        testPush,
         logout,
         getDashboardRoute,
       }}

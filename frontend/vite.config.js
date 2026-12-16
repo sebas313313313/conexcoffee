@@ -12,7 +12,7 @@ export default defineConfig(({ mode }) => {
   const host = env.DEV_HOST === 'false' ? 'localhost' : (env.DEV_HOST || true)
   const proxy = {
     '^/api(?:/|$)': {
-      target: env.API_PROXY_TARGET || 'http://127.0.0.1:3001',
+      target: env.API_PROXY_TARGET,
       changeOrigin: true,
     },
   }

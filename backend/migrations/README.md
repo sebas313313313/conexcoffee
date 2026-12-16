@@ -1,5 +1,12 @@
 # Vinculación de caficultores con empresas en conex5
 
+## Galería y portada de fincas
+
+Ejecutar `npm run db:migrate:galeria-fincas` y reiniciar el backend. Agrega el
+arreglo `imagenes` y conserva cada portada existente como imagen de la galería.
+Cada finca admite hasta 8 imágenes, con una portada perteneciente a la galería.
+Las nuevas imágenes se comprimen a WebP; la base guarda únicamente sus URLs.
+
 ## Áreas editables de finca
 
 Ejecutar `npm run db:migrate:areas-finca` y reiniciar el backend. Agrega campos
@@ -211,15 +218,48 @@ Estas pruebas no sustituyen la comprobación de la FK sobre conex5.
 
 ## Web Push
 
-Ejecutar `002_web_push.sql` sobre la misma base configurada en `backend/.env` antes de activar notificaciones. La migración crea `acceso.suscripciones_web_push`, vinculada a `acceso.usuarios_sistema`, y permite varias suscripciones por usuario (una por navegador/dispositivo). No se ejecuta automáticamente al iniciar el servidor.
+Ejecutar `npm run db:migrate:web-push` sobre la base configurada en `backend/.env`.
+El script es idempotente y no depende de archivos SQL externos. Crea
+`acceso.suscripciones_web_push` y `acceso.cola_web_push`, vinculadas a los usuarios
+del sistema. Conserva las suscripciones existentes y admite varios dispositivos.
 
-Después de aplicar la migración, reiniciar el backend. La campana del encabezado permite activar o desactivar las notificaciones en un navegador compatible. Web Push requiere HTTPS o `localhost` y permiso del navegador. La ruta autenticada `POST /api/web-push/test` envía una notificación de prueba solo al usuario de la sesión actual.
+Configurar `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` y `VAPID_EMAIL` (URI `mailto:` o
+HTTPS), y reiniciar el backend. La pareja de claves se valida al cargar el servicio;
+no es necesario regenerarlas si ya son válidas. El proceso del backend revisa la
+cola cada 15 segundos. Los eventos se guardan en la misma transacción de la
+operación y se envían después de confirmar. Los fallos de transporte no alteran
+el flujo; se reintentan hasta 8 veces, se eliminan suscripciones 404/410 y los
+avisos pendientes de más de un día se descartan. Las claves de evento evitan
+duplicar las asignaciones de catadores y los avisos de resultados completos.
+
+Eventos: asignación de AT al técnico, laboratorio al laboratorio, catación a los
+catadores nuevos; inspección del AT y análisis físico a la empresa; hoja terminada al laboratorio;
+resultados completos a empresa y caficultor; publicación al caficultor y a los
+compradores activos suscritos. Los eventos sin dispositivos suscritos no generan
+envíos retrospectivos. La cola conserva solo URLs internas y mensajes breves.
+
+La campana del encabezado permite activar o desactivar los avisos. Se requiere
+HTTPS o `localhost`, navegador compatible y permiso de notificaciones. El botón
+«Probar aviso» aparece tras activarlas y usa `POST /api/web-push/test` con el
+endpoint del navegador actual. Solo permite probar suscripciones de la sesión.
+`GET /api/web-push/subscription` verifica que el dispositivo pertenece a esa cuenta.
+
+Pruebas: `node --test tests/web-push.test.js`, y `npm run test:flujo-preoferta`
+para el flujo real de PostgreSQL con datos revertidos y transporte simulado.
 
 ## Brokers vinculados a empresas
 
 Ejecutar `003_broker_empresa.sql` en la base de datos del backend antes de usar el registro de brokers desde el rol empresa. La columna conserva el nombre `empresa_exportadora_is` del SQL entregado. El backend toma la empresa desde el usuario autenticado; el formulario no envía ese ID. Los brokers existentes quedan sin empresa (`NULL`) hasta que se asignen mediante una migración de datos comprobada. La lista del rol empresa muestra solo sus brokers; el administrador conserva la vista general.
 
 ## Inventario de precintos QR
+
+### Tipos y muestras duales
+
+Ejecutar `npm run db:migrate:tipos-precinto` desde `backend`. La migración JavaScript es idempotente; no requiere un archivo `.sql`. Los precintos anteriores conservan el tipo `SACO`. La empresa elige `SACO` o `MUESTRA` al generar cada lote, y el tipo se incluye en las etiquetas impresas.
+
+La inspección requiere dos precintos distintos de tipo `MUESTRA`, bajo custodia del AT asignado: laboratorio (1 kg) y comercial (5 kg). El lector de cámara admite QR externos; también se puede pegar el enlace/token o el serial PX. La consulta previa solo valida disponibilidad: ambos se vinculan al guardar el acta, dentro de la misma transacción. No se pueden reutilizar ni sustituir después del registro. El inventario y el informe de empresa conservan preoferta, destino y serial. PostgreSQL impide usar un precinto de muestra como saco, incluso desde el CRUD genérico.
+
+Verificar con `node --test tests/muestras-precinto.test.js` y `node scripts/verify-muestras-precinto.js` (PostgreSQL, datos revertidos). La cámara usa la dependencia `html5-qrcode` existente; necesita permiso del navegador y HTTPS o localhost.
 
 La empresa crea de 1 a 500 precintos desde `/empresa/precintos`, imprime los QR externos por páginas de hasta 100 y entrega los seleccionados a un asistente técnico activo de su empresa. No indica un lote de café: `codigo_lote_fabricacion` es una referencia interna de generación obligatoria por el esquema y se asigna automáticamente. La oferta vinculada aparece vacía hasta que el técnico escanea el QR en `/tecnico/precintos` y lo vincula a un saco y una preoferta de la misma empresa. El backend asigna serial, token externo e interno, propietario y estado; el navegador no puede elegir estos valores. Los QR dañados se anulan con motivo y no se pueden reutilizar.
 

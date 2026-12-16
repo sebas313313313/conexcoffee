@@ -10,7 +10,7 @@ const backendRoot = fileURLToPath(new URL('..', import.meta.url));
 export const imageDirectory = path.resolve(backendRoot, '../uploads/imagenes');
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const invalid = (message, status = 422) => new DomainError(ERROR_CATALOG.VALIDATION_ERROR.code, message, null, status);
-const policies = { foto_portada_url: 'fincas', imagen_destacada_url: 'blog', fotos_evidencia: 'inspecciones' };
+const policies = { foto_portada_url: 'fincas', imagenes: 'fincas', imagen_destacada_url: 'blog', fotos_evidencia: 'inspecciones' };
 
 export class ImageStorageService {
   constructor(directory = imageDirectory) { this.directory = directory; }
@@ -57,6 +57,7 @@ export class ImageStorageService {
   async prepare(data, attributes = {}) {
     const output = { ...data }, files = [];
     let total = 0;
+    const converted = new Map();
     const convert = async (value, category) => {
       if (value == null || value === '') return value;
       if (typeof value !== 'string') throw invalid('El campo de imagen debe contener un archivo base64 o una URL');
@@ -65,14 +66,21 @@ export class ImageStorageService {
         if (!/^https?:\/\//i.test(value) && !/^\/(?!\/)/.test(value)) throw invalid('La referencia de imagen debe ser una URL HTTP(S) o una ruta pública');
         return value;
       }
+      const cacheKey=`${category}:${value}`;
+      if (converted.has(cacheKey)) return converted.get(cacheKey);
       const input = this.decode(value); total += input.length;
       if (files.length >= 8 || total > 20 * 1024 * 1024) throw invalid('Envía como máximo 8 imágenes y 20 MB por registro', 413);
-      const file = await this.save(input, category); files.push(file); return file.url;
+      const file = await this.save(input, category); files.push(file); converted.set(cacheKey,file.url); return file.url;
     };
     try {
       for (const [field, category] of Object.entries(policies)) {
         if (!Object.hasOwn(attributes, field) || !Object.hasOwn(data, field)) continue;
-        if (field !== 'fotos_evidencia') output[field] = await convert(data[field], category);
+        if (field === 'imagenes') {
+          if (!Array.isArray(data[field]) || data[field].length>8 || data[field].some(photo=>typeof photo!=='string')) throw invalid('Envía una galería de máximo 8 imágenes');
+          output[field]=[];
+          for (const photo of data[field]) output[field].push(await convert(photo,category));
+        }
+        else if (field !== 'fotos_evidencia') output[field] = await convert(data[field], category);
         else {
           if (!Array.isArray(data[field]) || data[field].length > 8) throw invalid('Envía un arreglo de máximo 8 fotos de evidencia');
           output[field] = [];

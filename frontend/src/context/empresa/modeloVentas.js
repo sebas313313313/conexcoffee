@@ -31,6 +31,7 @@ export function agruparVentas(empresaId, contenedores, pedidos, compradores, pag
       return [{
         id: pedido.id,
         codigo: pedido.codigo_pedido,
+        estadoPedido: pedido.estado,
         fecha: pedido.fecha_pedido,
         comprador: cliente?.nombre_empresa || 'Comprador sin nombre registrado',
         identificacion: cliente?.identificacion_tributaria,

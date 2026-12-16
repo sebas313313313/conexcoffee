@@ -1,3 +1,5 @@
+import { pickInput } from '../../middleware/requestInput.js';
+import { resourceFields } from '../../middleware/requestContracts.js';
 import { DataTypes, Model } from 'sequelize';
 import { sequelize } from '../../config/database.js';
 import BaseRepository from '../baseRepository.js';
@@ -73,7 +75,7 @@ class CompradorInternacionalService extends BaseService {
     const telefono_contacto = data.telefono_contacto || data.telefono || undefined;
     const sitio_web = data.sitio_web || fullName || undefined;
 
-    const payload = { ...data };
+    const payload = pickInput(data, resourceFields['compradores-internacionales']);
     if (nombre_empresa) payload.nombre_empresa = nombre_empresa;
     if (identificacion_tributaria) payload.identificacion_tributaria = String(identificacion_tributaria);
     if (pais_destino) payload.pais_destino = pais_destino;

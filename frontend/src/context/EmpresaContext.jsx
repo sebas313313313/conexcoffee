@@ -78,6 +78,7 @@ export const EmpresaProvider = ({ children }) => {
     decidirCompra: actions.decidirCompra,
     comprasOfertas: state.comprasOfertas ?? [],
     consultarResultadosLaboratorio: actions.consultarResultadosLaboratorio,
+    consultarDetallePreoferta: actions.consultarDetallePreoferta,
     createOferta: actions.createOferta,
     updateOferta: actions.updateOferta,
     updateOfertaLibre: actions.updateOfertaLibre,

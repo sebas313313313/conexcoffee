@@ -2,9 +2,20 @@ import { Router } from 'express';
 import InventarioPrecintoQrController from '../controller/InventarioPrecintoQrController.js';
 import checkAuth from '../../../middleware/checkAuth.js';
 import checkRoles from '../../../middleware/checkRoles.js';
+import BrokerMuestrasService from '../../brokers/BrokerMuestrasService.js';
+import muestrasService from '../services/MuestrasPrecintoService.js';
 
 const router = Router();
 const controller = new InventarioPrecintoQrController();
+const muestrasBroker = new BrokerMuestrasService();
+router.post('/:id/despacho-broker',checkAuth,checkRoles('EMPRESA_EXPORTADORA'),(req,res)=>{
+  const {id}=req.params;
+  return controller.execute(res,()=>muestrasBroker.despacharOrigen(id,req.body,req.user),201);
+});
+router.post('/validar-muestra', checkAuth, checkRoles('ASISTENTE_TECNICO','EMPRESA_EXPORTADORA','ADMINISTRADOR'), (req, res) => {
+  const { codigo, preoferta_id } = req.body;
+  return controller.execute(res, () => muestrasService.validar(req.user, { codigo, preoferta_id }));
+});
 
 router.get('/', checkAuth, (req, res) =>
   controller.execute(res, () => controller.service.listar(req.user, req.query)));

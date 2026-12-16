@@ -1,3 +1,4 @@
+import { pedidoEstadoLabel } from '@/lib/estadosPedido';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Package } from 'lucide-react';
 import { Button, Card } from '@/components/ui';
@@ -48,7 +49,7 @@ export default function EmpresaVentasPage() {
                 </div>
                 <div className="text-sm">
                   <p className="font-medium text-surface-800">{fechaVenta(item.fecha)}</p>
-                  <p className="text-surface-600">{contenedor.estado}</p>
+                  <p className="text-surface-600">{pedidoEstadoLabel(item.estadoPedido)}</p>
                 </div>
                 <Button size="sm" variant="outline" onClick={() => setParams({ contenedor: contenedor.id, pedido: item.id })}>
                   Ver información
@@ -90,7 +91,7 @@ export default function EmpresaVentasPage() {
             <div><dt className="text-xs text-surface-600">Pendiente de pago</dt><dd className="font-bold">{usdVentas.format(venta.pendiente)}</dd></div>
           </dl>
           <p className="text-sm font-semibold text-surface-800">
-            {venta.pendiente === 0 ? 'Pago completo' : venta.anticipo ? 'Reserva con anticipo' : 'Pago parcial'}
+            {pedidoEstadoLabel(venta.estadoPedido)}
           </p>
           {venta.transacciones.length > 0 && (
             <ul className="mt-2 max-h-[40dvh] divide-y divide-surface-100 overflow-y-auto">

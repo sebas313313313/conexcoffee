@@ -2,6 +2,10 @@ import { axiosClient, getErrorMessage } from '../../lib/axios';
 import toast from 'react-hot-toast';
 
 export function createEmpresaPrecintosActions({ setPrecintos, setPrecintosMeta }) {
+  const despacharMuestraBroker = async (id,payload) => {
+    const {data}=await axiosClient.post(`/inventario-precintos-qr/${encodeURIComponent(id)}/despacho-broker`,payload,{strictResponse:true});
+    return data;
+  };
   const cargarPrecintos = async (page = 1) => {
     const { data, meta } = await axiosClient.get('/inventario-precintos-qr', {
       params: { page, limit: 100 }, strictResponse: true,
@@ -39,12 +43,12 @@ export function createEmpresaPrecintosActions({ setPrecintos, setPrecintosMeta }
   const generarQrPrecintos = async (precintos, signal) => {
     const items = precintos.map((precinto) => ({
       id: precinto.id,
-      label: precinto.codigo_suncho_precinto,
+      label: `${precinto.tipo_precinto === 'MUESTRA' ? 'MUESTRA' : 'SACO'} · ${precinto.codigo_suncho_precinto}`,
       data: `${window.location.origin}/trazabilidad/${encodeURIComponent(precinto.token_qr_externo)}`,
     }));
     const { data } = await axiosClient.post('/qr/batch', { items }, { signal, strictResponse: true });
     return data.items;
   };
 
-  return { cargarPrecintos, crearLotePrecintos, entregarPrecintos, anularPrecinto, generarQrPrecintos };
+  return { cargarPrecintos, crearLotePrecintos, entregarPrecintos, anularPrecinto, generarQrPrecintos, despacharMuestraBroker };
 }

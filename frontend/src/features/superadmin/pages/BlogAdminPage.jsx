@@ -13,16 +13,10 @@ import toast from 'react-hot-toast';
 import { useSuperAdmin } from '@/hooks/useSuperAdmin';
 import { getErrorMessage } from '@/lib/axios';
 import BlogModal from '@/features/landing/components/BlogModal';
+import BlogImagenField from '../components/BlogImagenField';
 
 const inputClass =
   'w-full rounded-xl border border-surface-300 px-3.5 py-2 bg-white text-sm text-surface-900 focus:outline-none focus:border-brand-terracota';
-
-const IMAGE_PRESETS = [
-  { label: 'Catación & Laboratorio', url: '/images/portadas/analisis-sensorial.jpg' },
-  { label: 'Sacos de Café', url: '/images/portadas/lote.jpg' },
-  { label: 'Finca Cafetera', url: '/images/portadas/finca.jpg' },
-  { label: 'Contenedor de Exportación', url: '/images/portadas/contenedor.jpg' },
-];
 
 function slugify(text = '') {
   return String(text)
@@ -41,7 +35,7 @@ function EditorPublicacion({ publicacion, productores, onClose, onSave }) {
     extracto: publicacion?.extracto || '',
     contenido_markdown: publicacion?.contenido_markdown || '',
     imagen_destacada_url:
-      publicacion?.imagen_destacada_url || '/images/portadas/analisis-sensorial.jpg',
+      publicacion?.imagen_destacada_url || '',
     url_video_youtube: publicacion?.url_video_youtube || '',
     url_evento: publicacion?.url_evento || publicacion?.urlEvento || '',
     caficultor_destacado_id: publicacion?.caficultor_destacado_id || '',
@@ -51,6 +45,7 @@ function EditorPublicacion({ publicacion, productores, onClose, onSave }) {
     ).toISOString(),
   }));
   const [busy, setBusy] = useState(false);
+  const [readingImage, setReadingImage] = useState(false);
   const lock = useRef(false);
 
   const cambiar = (e) => {
@@ -73,7 +68,8 @@ function EditorPublicacion({ publicacion, productores, onClose, onSave }) {
 
   const guardar = async (e) => {
     e.preventDefault();
-    if (lock.current) return;
+    if (lock.current || readingImage) return;
+    if (!form.imagen_destacada_url) { toast.error('Sube una imagen destacada para la publicación.'); return; }
     lock.current = true;
     setBusy(true);
 
@@ -84,7 +80,7 @@ function EditorPublicacion({ publicacion, productores, onClose, onSave }) {
         titulo: form.titulo.trim(),
         slug: finalSlug,
         imagen_destacada_url:
-          form.imagen_destacada_url.trim() || '/images/portadas/lote.jpg',
+          form.imagen_destacada_url,
         caficultor_destacado_id: form.caficultor_destacado_id || null,
         url_video_youtube: form.url_video_youtube.trim() || null,
         url_evento: form.url_evento.trim() || null,
@@ -112,7 +108,7 @@ function EditorPublicacion({ publicacion, productores, onClose, onSave }) {
           </h2>
           <button
             type="button"
-            disabled={busy}
+            disabled={busy || readingImage}
             onClick={onClose}
             aria-label="Cerrar"
             className="p-1.5 rounded-xl text-surface-500 hover:bg-surface-100 cursor-pointer"
@@ -122,7 +118,7 @@ function EditorPublicacion({ publicacion, productores, onClose, onSave }) {
         </div>
 
         <form onSubmit={guardar} className="space-y-4">
-          <fieldset disabled={busy} className="space-y-4">
+          <fieldset disabled={busy || readingImage} className="space-y-4">
             <div className="grid sm:grid-cols-2 gap-4">
               <label className="block text-sm font-semibold text-surface-700">
                 Título *
@@ -151,39 +147,8 @@ function EditorPublicacion({ publicacion, productores, onClose, onSave }) {
               </label>
             </div>
 
-            <div className="space-y-2">
-              <label className="block text-sm font-semibold text-surface-700">
-                URL o ruta de imagen destacada *
-                <input
-                  className={`${inputClass} mt-1`}
-                  name="imagen_destacada_url"
-                  value={form.imagen_destacada_url}
-                  onChange={cambiar}
-                  required
-                  placeholder="/images/portadas/analisis-sensorial.jpg o https://..."
-                />
-              </label>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs text-surface-500">Imágenes sugeridas:</span>
-                {IMAGE_PRESETS.map((preset) => (
-                  <button
-                    key={preset.url}
-                    type="button"
-                    onClick={() =>
-                      setForm((prev) => ({ ...prev, imagen_destacada_url: preset.url }))
-                    }
-                    className={`text-xs px-2.5 py-1 rounded-lg border transition cursor-pointer ${
-                      form.imagen_destacada_url === preset.url
-                        ? 'bg-brand-tint border-brand-terracota text-brand-terracota font-bold'
-                        : 'bg-surface-50 border-surface-200 text-surface-600 hover:bg-surface-100'
-                    }`}
-                  >
-                    {preset.label}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <BlogImagenField value={form.imagen_destacada_url} disabled={busy || readingImage}
+              onReadingChange={setReadingImage} onChange={value => setForm(prev => ({ ...prev, imagen_destacada_url: value }))} />
 
             <div className="grid sm:grid-cols-2 gap-4">
               <label className="block text-sm font-semibold text-surface-700">
@@ -302,7 +267,7 @@ function EditorPublicacion({ publicacion, productores, onClose, onSave }) {
           <div className="flex justify-end gap-3 pt-4 border-t border-surface-200">
             <button
               type="button"
-              disabled={busy}
+              disabled={busy || readingImage}
               onClick={onClose}
               className="px-4 py-2 border border-surface-300 rounded-xl text-sm font-semibold text-surface-700 hover:bg-surface-100 cursor-pointer"
             >
@@ -310,10 +275,10 @@ function EditorPublicacion({ publicacion, productores, onClose, onSave }) {
             </button>
             <button
               type="submit"
-              disabled={busy}
+              disabled={busy || readingImage}
               className="px-5 py-2 rounded-xl bg-brand-terracota hover:bg-brand-orange text-white text-sm font-bold cursor-pointer"
             >
-              {busy ? 'Guardando...' : 'Guardar publicación'}
+              {readingImage ? 'Leyendo imagen…' : busy ? 'Guardando...' : 'Guardar publicación'}
             </button>
           </div>
         </form>
