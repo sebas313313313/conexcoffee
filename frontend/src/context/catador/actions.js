@@ -12,12 +12,12 @@ export function createCatadorActions(state, setters) {
     }
     try {
       const response = payload.estado === 'Completada'
-        ? await axiosClient.post(`/sesiones-catacion/${id}/resultado`, {
+        ? await axiosClient.post(`/sesiones-catacion/${payload.sesion_id}/muestras/${id}/resultado`, {
           puntuacion_catador: payload.puntuacionTotal,
           conclusion_catador: payload.conclusion_catador,
           detalle_evaluacion: payload.detalle_evaluacion,
         }, { strictResponse: true })
-        : await axiosClient.put(`/sesiones-catacion/${id}`, payload, { strictResponse: true });
+        : await Promise.reject(new Error('La asignación del panel la gestiona el laboratorio.'));
       const { data } = response;
       setEvaluaciones((prev) =>
         prev.map((ev) =>

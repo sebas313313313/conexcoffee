@@ -53,14 +53,14 @@ class TrazabilidadEscaneoRepository extends BaseRepository {
        ) fisico ON true
        LEFT JOIN personas.laboratorios lab ON lab.id=fisico.laboratorio_id
        LEFT JOIN LATERAL (
-         SELECT sc.id FROM calidad.sesiones_catacion sc WHERE sc.evaluacion_fisica_id=fisico.id
+         SELECT sc.id,m.id AS muestra_id FROM calidad.muestras_sesion_catacion m JOIN calidad.sesiones_catacion sc ON sc.id=m.sesion_id WHERE m.evaluacion_fisica_id=fisico.id
          ORDER BY sc.fecha_sesion DESC,sc.id DESC LIMIT 1
        ) sesion ON true
        LEFT JOIN LATERAL (
          SELECT jsonb_agg(jsonb_build_object('puntaje_sca',h.puntuacion_catador_individual,
            'detalle_evaluacion',h.detalle_evaluacion) ORDER BY a.catador_id) AS hojas
          FROM calidad.asignaciones_sesiones_catacion a
-         LEFT JOIN calidad.hojas_catacion_cva h ON h.sesion_id=a.sesion_id AND h.catador_id=a.catador_id
+         LEFT JOIN calidad.hojas_catacion_cva h ON h.sesion_id=a.sesion_id AND h.muestra_sesion_id=sesion.muestra_id AND h.catador_id=a.catador_id
          WHERE a.sesion_id=sesion.id
        ) panel ON true
        WHERE q.token_qr_externo = :token AND q.estado IN ('VINCULADO_A_SACO','VINCULADO_A_MUESTRA')

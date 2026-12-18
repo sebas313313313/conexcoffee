@@ -1,31 +1,15 @@
-import { Router } from 'express';
-import HojaCatacionCvaController from '../controller/HojaCatacionCvaController.js';
+import {errorReunion} from '../../sesiones_catacion/reunionInput.js';
+import {Router} from 'express';
 import checkAuth from '../../../middleware/checkAuth.js';
-import checkRoles from '../../../middleware/checkRoles.js';
-import { sensitiveLimiter } from '../../../middleware/rateLimiter.js';
-
-const router = Router();
-const controller = new HojaCatacionCvaController();
-
-router.get('/', checkAuth, controller.getAll);
-router.get('/sesion/:sesionId', checkAuth, controller.getBySesionId);
-router.get('/:id', checkAuth, controller.getById);
-router.get('/:id/fases', checkAuth, controller.getWithAllPhases);
-
-// Endpoint especializado para exportar el JSON compilado exacto de las fases CVA
-router.get('/:id/exportar-json', checkAuth, controller.exportarJson);
-
-// Ingesta transaccional ACID desde JSON del frontend del catador
-router.post(
-  '/ingestar-json',
-  sensitiveLimiter,
-  checkAuth,
-  checkRoles('ADMINISTRADOR', 'CATADOR', 'LABORATORIO'),
-  controller.ingestarJson
-);
-
-router.post('/', checkAuth, checkRoles('ADMINISTRADOR', 'CATADOR', 'LABORATORIO'), controller.create);
-router.put('/:id', checkAuth, checkRoles('ADMINISTRADOR', 'CATADOR'), controller.update);
-router.delete('/:id', checkAuth, checkRoles('ADMINISTRADOR'), controller.delete);
-
+import BaseController from '../../baseController.js';
+import SesionCatacionService from '../../sesiones_catacion/services/SesionCatacionService.js';
+const router=Router(),controller=new BaseController(),service=new SesionCatacionService();
+router.use(checkAuth);
+router.get('/',(req,res)=>controller.execute(res,()=>service.getHojas(req.query,req.user)));
+router.get('/sesion/:sesionId',(req,res)=>controller.execute(res,()=>service.getHojas({sesion_id:req.params.sesionId},req.user)));
+router.get('/:id',(req,res)=>controller.execute(res,async()=>{
+ const {data}=await service.getHojas({id:req.params.id},req.user);
+ if(!data.length)throw errorReunion('Hoja no disponible',404);
+ return data[0];
+}));
 export default router;

@@ -2,16 +2,16 @@ import { DomainError } from '../../utils/DomainError.js';
 import { ERROR_CATALOG } from '../../utils/errorCatalog.js';
 
 const invalid = () => new DomainError(ERROR_CATALOG.VALIDATION_ERROR.code,
-  'Completa la evaluación conjunta de los 5 grupos de 5 tazas antes de enviar', null, 422);
+  'Completa todas las fases de la muestra de cinco tazas antes de enviar', null, 422);
 
-/** Los detalles históricos se conservan; el nuevo formato identifica grupos explícitos. */
+/** Una hoja corresponde a una muestra de la reunión: un grupo de cinco tazas. */
 export function validateGroupedDetail(detail) {
-  if (detail?.version !== 2) return;
-  if (detail.estructura !== '5_GRUPOS_DE_5_TAZAS' || detail.cantidad_grupos !== 5 || detail.tazas_por_grupo !== 5
-    || !Array.isArray(detail.grupos) || detail.grupos.length !== 5) throw invalid();
+  if (detail?.version !== 3) throw invalid();
+  if (detail.estructura !== 'MUESTRA_5_TAZAS' || detail.cantidad_grupos !== 1 || detail.tazas_por_grupo !== 5
+    || !Array.isArray(detail.grupos) || detail.grupos.length !== 1) throw invalid();
   const affective = ['afectivaFragancia', 'afectivaAroma', 'afectivoSabor', 'afectivoSaborResidual',
     'afectivoAcidez', 'afectivoDulzor', 'afectivoBoca', 'afectivoGlobal'];
-  for (let index = 0; index < 5; index++) {
+  for (let index = 0; index < 1; index++) {
     const group = detail.grupos[index];
     if (group?.numero !== index + 1 || group.cantidad_tazas !== 5 || !group.respuestas
       || !Array.isArray(group.confirmadas) || group.confirmadas.length !== 9

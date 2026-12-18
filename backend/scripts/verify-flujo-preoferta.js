@@ -1,3 +1,4 @@
+import ReunionService from '../modules/sesiones_catacion/services/SesionCatacionService.js';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { sequelize } from '../config/database.js';
@@ -42,6 +43,7 @@ try {
     return originalTransaction({ ...options, transaction });
   };
   const workflow = new Workflow({ current: async () => ({ tasa: 4000, fecha: '2026-12-09' }) });
+  const reuniones = new ReunionService();
   const service = new PreofertaService(new PreofertaRepository());
   const company = { userId: profile.empresa_usuario, userRole: 'EMPRESA_EXPORTADORA' };
   const laboratory = { userId: profile.laboratorio_usuario, userRole: 'LABORATORIO' };
@@ -90,25 +92,27 @@ try {
     assert.equal(reloaded.detalle_analisis_fisico.negro, 2.5);
     assert.equal(Number(reloaded.malla_18_porcentaje), 60);
     assert.match((await workflow.snapshots([pre.id], transaction))[0].estado_flujo, /Pendiente de catadores/);
-    await assert.rejects(workflow.asignarCatadores(pre.id, tasters.map((t) => t.id), laboratory, randomUUID()), (e) => e.statusCode === 422);
-    const session = await workflow.asignarCatadores(pre.id, tasters.map((t) => t.id), laboratory, analysis.id);
-    assert.deepEqual((await workflow.snapshots([pre.id], transaction))[0].catador_ids.sort(), tasters.map((t) => t.id).sort());
-    // Repetir la asignación no crea otra sesión ni duplica participantes.
-    assert.equal((await workflow.asignarCatadores(pre.id, tasters.map((t) => t.id), laboratory)).id, session.id);
+    const reunionInput = { titulo: 'Verificación de flujo', fecha_sesion: new Date().toISOString(),
+      muestras: [analysis.id], catador_ids: tasters.map(t => t.id) };
+    const labActor = { id: profile.laboratorio_usuario, rol_principal: 'LABORATORIO' };
+    await assert.rejects(reuniones.createForUser({ ...reunionInput, muestras: [randomUUID()] }, labActor), e => e.statusCode === 409);
+    const session = await reuniones.createForUser(reunionInput, labActor);
+    assert.deepEqual((await workflow.snapshots([pre.id], transaction))[0].catador_ids.sort(), tasters.map(t => t.id).sort());
+    await assert.rejects(reuniones.createForUser(reunionInput, labActor), e => e.statusCode === 409);
     for (let index = 0; index < tasters.length; index++) {
       const before = (await workflow.snapshots([pre.id], transaction))[0];
       assert.equal(before.puede_decidir, false);
       await assert.rejects(workflow.decidir(pre.id, { decision, precio_kg_cop: 48000, empaque_kg: 70 }, company), (e) => e.statusCode === 422);
       const detail = groupedDetail(createGroups().map((g) => ({ ...g, confirmadas: [0, 1, 2, 3, 4, 5, 6, 7, 8] })), 'Resultado de prueba');
-      await workflow.registrarCatacion(session.id, { puntuacion_catador: 77.78,
+      await reuniones.registrarResultado(session.id, session.muestras[0].id, { puntuacion_catador: 77.78,
         conclusion_catador: 'Resultado de prueba', detalle_evaluacion: detail },
-      { userRole: 'CATADOR', userId: tasters[index].usuario_id });
+      { rol_principal: 'CATADOR', id: tasters[index].usuario_id });
     }
     const completed = (await workflow.snapshots([pre.id], transaction))[0];
     assert.equal(completed.puede_decidir, true);
     assert.equal(completed.catadores_completados, tasters.length);
     const saved = await Hoja.findOne({ where: { sesion_id: session.id, catador_id: tasters[0].id }, transaction });
-    assert.equal(saved.detalle_evaluacion.grupos.length, 5);
+    assert.equal(saved.detalle_evaluacion.grupos.length, 1);
     assert.equal(saved.detalle_evaluacion.tazas_por_grupo, 5);
     assert.equal(saved.detalle_evaluacion.grupos[0].cantidad_tazas, 5);
     const result = await workflow.decidir(pre.id, { decision, precio_kg_cop: 48000, empaque_kg: 70, motivo: 'Prueba transaccional' }, company);

@@ -19,7 +19,6 @@ router.put('/:id', checkAuth, checkRoles('ADMINISTRADOR','EMPRESA_EXPORTADORA','
 router.patch('/:id/asignar-tecnico', checkAuth, checkRoles('EMPRESA_EXPORTADORA'), controller.asignarTecnico);
 router.patch('/:id/asignar-laboratorio', checkAuth, checkRoles('EMPRESA_EXPORTADORA'), controller.asignarLaboratorio);
 router.post('/:id/analisis-fisico', checkAuth, checkRoles('LABORATORIO'), controller.registrarAnalisis);
-router.post('/:id/asignar-catadores', checkAuth, checkRoles('LABORATORIO'), controller.asignarCatadores);
 router.post('/:id/decision', checkAuth, checkRoles('EMPRESA_EXPORTADORA'), controller.decidir);
 router.patch('/:id/estado', checkAuth, checkRoles('ADMINISTRADOR', 'EMPRESA_EXPORTADORA', 'ASISTENTE_TECNICO'), controller.cambiarEstado);
 router.delete('/:id', checkAuth, checkRoles('ADMINISTRADOR','EMPRESA_EXPORTADORA','CAFICULTOR'), controller.delete);

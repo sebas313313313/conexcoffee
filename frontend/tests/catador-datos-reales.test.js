@@ -8,8 +8,8 @@ test('catación solo muestra sesiones de la API y no conserva demos anteriores',
   const raw = Object.fromEntries(Object.keys(catadorData.endpoints).map(key => [key, []]));
   assert.deepEqual(catadorData.createInitialState().evaluaciones, []);
   assert.deepEqual(selectCatadorData(raw, { evaluaciones: [{ id: 'demo', esDePrueba: true }] }).evaluaciones, []);
-  const result = selectCatadorData({ ...raw, rawSesionesCatacion: [{ id: 'sesion-real', titulo: 'Catación asignada', mi_puntuacion: null }] });
-  assert.deepEqual(result.evaluaciones.map(ev => ev.id), ['sesion-real']);
+  const result = selectCatadorData({ ...raw, rawSesionesCatacion: [{id:'reunion-real',codigo_sesion:'RC-1',titulo:'Catación asignada',muestras:[{id:'muestra-real',numero_muestra:1,mi_puntuacion:null}]}] });
+  assert.deepEqual(result.evaluaciones.map(ev => ev.id), ['muestra-real']);
   assert.equal(selectCatadorSummary(result).avgSca, null);
 });
 

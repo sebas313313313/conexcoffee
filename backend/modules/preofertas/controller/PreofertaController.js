@@ -32,8 +32,6 @@ class PreofertaController extends BaseController {
     req.params.id, req.body.laboratorio_id, { userId: req.userId, userRole: req.userRole }));
   registrarAnalisis = (req, res) => this.execute(res, () => this.workflow.registrarAnalisis(
     req.params.id, req.body, { userId: req.userId, userRole: req.userRole }), 201);
-  asignarCatadores = (req, res) => this.execute(res, () => this.workflow.asignarCatadores(
-    req.params.id, req.body.catador_ids, { userId: req.userId, userRole: req.userRole }, req.body.evaluacion_fisica_id));
   decidir = (req, res) => this.execute(res, () => this.workflow.decidir(
     req.params.id, req.body, { userId: req.userId, userRole: req.userRole }));
   resultadosEmpresa = (req, res) => this.execute(res, () => this.workflow.resultadosEmpresa(

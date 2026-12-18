@@ -23,7 +23,7 @@ export function summarizeSensory(tasters = [], mode = 'valoracion') {
   const sheets = completed.map(taster => {
     const detail = taster.detalle_evaluacion;
     const byNumber = new Map();
-    if (detail?.version === 2 && Array.isArray(detail.grupos)) {
+    if (detail?.version === 3 && Array.isArray(detail.grupos)) {
       for(const group of detail.grupos) {
         if(Number.isInteger(group?.numero) && group.numero>=1 && group.numero<=5 && !byNumber.has(group.numero)) byNumber.set(group.numero,group);
       }
@@ -34,7 +34,7 @@ export function summarizeSensory(tasters = [], mode = 'valoracion') {
     const perTaster = sheets.map(sheet => mean(sheet.groups.map(group => numeric(group.respuestas?.[key],min,max)).filter(value=>value!==null))).filter(value=>value!==null);
     return { label, value:mean(perTaster), count:perTaster.length };
   });
-  const groups = Array.from({length:5},(_,index)=>{
+  const groups = Array.from({length:1},(_,index)=>{
     const scores = sheets.map(sheet=>numeric(sheet.groups.find(group=>group.numero===index+1)?.puntuacion,0,100)).filter(value=>value!==null);
     return { number:index+1, value:mean(scores), count:scores.length };
   });

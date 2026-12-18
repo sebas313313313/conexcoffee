@@ -1,6 +1,8 @@
+import {expandirMuestrasCatacion} from '../muestras/reuniones.js';
 import { mapFinca, mapLote, mapPreoferta } from '../mappers.js';
 
 export function selectCaficultorData({ rawCaficultores, rawFincas, rawVariedades, rawLotes, rawPreofertas, rawSesionesCatacion, rawEmpresaVinculada = [] }) {
+  rawSesionesCatacion=expandirMuestrasCatacion(rawSesionesCatacion);
   const mappedFincas = rawFincas.map((f) =>
     mapFinca(f, { caficultores: rawCaficultores, lotes: rawLotes })
   );

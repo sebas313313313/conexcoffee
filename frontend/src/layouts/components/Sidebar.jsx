@@ -106,7 +106,7 @@ const NAV_BY_ROLE = {
     { label: 'Dashboard',          path: '/laboratorio/dashboard',          icon: LayoutDashboard },
     { label: 'Catadores',          path: '/laboratorio/catadores',          icon: Award },
     { label: 'Análisis Físico',    path: '/laboratorio/analisis-fisico',    icon: FlaskConical },
-    { label: 'Análisis Sensorial', path: '/laboratorio/analisis-sensorial', icon: Coffee },
+    { label: 'Reuniones de catación', path: '/laboratorio/analisis-sensorial', icon: Coffee },
     { label: 'Hojas de Catación',  path: '/laboratorio/hojas-catacion',     icon: FileText },
     { label: 'Muestras',           path: '/laboratorio/muestras',           icon: Archive },
     { label: 'Resultados',         path: '/laboratorio/resultados',         icon: ClipboardCheck },

@@ -68,13 +68,9 @@ test('la decisión incompleta no escribe en la preoferta y una decisión válida
   } finally { sequelize.transaction = original; }
 });
 
-test('rechaza mediciones ausentes, catadores duplicados y puntajes inválidos', async () => {
+test('rechaza mediciones físicas ausentes', async () => {
   const workflow = new Workflow();
-  const cid = '22222222-2222-4222-8222-222222222222';
   await assert.rejects(workflow.registrarAnalisis('pre', {}, {}), (e) => e.statusCode === 422);
-  await assert.rejects(workflow.asignarCatadores('pre', [cid, cid], {}), (e) => e.statusCode === 422);
-  await assert.rejects(workflow.registrarCatacion('sesion', { puntuacion_catador: 101 }, { userRole: 'CATADOR' }), (e) => e.statusCode === 422);
-  await assert.rejects(workflow.registrarCatacion('sesion', { puntuacion_catador: 85 }, { userRole: 'LABORATORIO' }), (e) => e.statusCode === 403);
 });
 
 test('el catálogo de catadores del laboratorio respeta la sesión y permite paginar', async () => {
@@ -90,16 +86,4 @@ test('el catálogo de catadores del laboratorio respeta la sesión y permite pag
     const result = await service.getAll({ laboratorio_id: 'ajeno', page: 2, limit: 100 }, { userRole: 'LABORATORIO', userId: 'usuario' });
     assert.equal(result.meta.page, 2);
   } finally { sequelize.query = original; }
-});
-
-test('un análisis antiguo no recibe la asignación destinada al vigente', async () => {
-  const original = sequelize.transaction;
-  sequelize.transaction = async (callback) => callback({});
-  try {
-    const workflow = new Workflow();
-    workflow.deLaboratorio = async () => ({ lab: { id: 'lab' } });
-    workflow.snapshots = async () => [{ evaluacion_fisica_id: 'analisis-vigente' }];
-    await assert.rejects(workflow.asignarCatadores('pre', ['22222222-2222-4222-8222-222222222222'],
-      { userRole: 'LABORATORIO' }, 'analisis-anterior'), (e) => e.statusCode === 422 && e.message.includes('vigente'));
-  } finally { sequelize.transaction = original; }
 });

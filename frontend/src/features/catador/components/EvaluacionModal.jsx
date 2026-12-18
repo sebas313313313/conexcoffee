@@ -104,9 +104,9 @@ function leerBorrador(clave) {
   if (!clave) return null;
   try {
     const borrador = JSON.parse(sessionStorage.getItem(clave));
-    return borrador?.version === 2 && borrador?.grupos?.length === 5
+    return borrador?.version === 3 && borrador?.grupos?.length === 1
       && borrador.grupos.every((grupo) => grupo.respuestas && grupo.uniformidad && Array.isArray(grupo.confirmadas))
-      && Number.isInteger(borrador.indiceGrupo) && borrador.indiceGrupo >= 0 && borrador.indiceGrupo < 5
+      && Number.isInteger(borrador.indiceGrupo) && borrador.indiceGrupo >= 0 && borrador.indiceGrupo < 1
       && Number.isInteger(borrador.fase) && borrador.fase >= 0 && borrador.fase <= 9 ? borrador : null;
   } catch {
     return null;
@@ -115,7 +115,7 @@ function leerBorrador(clave) {
 
 export default function EvaluacionModal({ isOpen, onClose, evaluacion, onFinalizar }) {
   const usuarioId = useAuthStore((state) => state.user?.id);
-  const clave = usuarioId && evaluacion?.id ? `catacion:borrador:v2:${usuarioId}:${evaluacion.id}` : null;
+  const clave = usuarioId && evaluacion?.id ? `catacion:borrador:v3:${usuarioId}:${evaluacion.id}` : null;
   const [borrador] = useState(() => leerBorrador(clave));
   const [enviando, setEnviando] = useState(false);
   const [fase, setFase] = useState(borrador?.fase ?? 0);
@@ -151,7 +151,7 @@ export default function EvaluacionModal({ isOpen, onClose, evaluacion, onFinaliz
     if (!isOpen || !clave || evaluacion?.estado === 'Completada') return;
     try {
       sessionStorage.setItem(clave, JSON.stringify({
-        version: 2, fase, indiceGrupo, grupos, notaFinal,
+        version: 3, fase, indiceGrupo, grupos, notaFinal,
       }));
     } catch {
       // El formulario sigue disponible si el navegador bloquea el almacenamiento.
@@ -234,9 +234,9 @@ export default function EvaluacionModal({ isOpen, onClose, evaluacion, onFinaliz
           </div>
 
           <section className="rounded-xl border border-surface-200 bg-surface-50 p-3 sm:p-4">
-            <h3 className="text-sm font-semibold text-surface-900">5 grupos de 5 tazas</h3>
-            <p className="mt-1 text-xs text-surface-600">Evalúa las cinco tazas de cada grupo en conjunto. Completa sus fases y continúa con el siguiente grupo.</p>
-            <div role="group" aria-label="Seleccionar grupo de cinco tazas" className="mt-3 grid grid-cols-5 gap-1.5 sm:gap-2">
+            <h3 className="text-sm font-semibold text-surface-900">Una muestra de 5 tazas</h3>
+            <p className="mt-1 text-xs text-surface-600">Evalúa en conjunto las cinco tazas de esta muestra. Su resultado se guardará únicamente en la preoferta correspondiente.</p>
+            <div role="group" aria-label="Seleccionar grupo de cinco tazas" className="mt-3 grid grid-cols-1 gap-1.5 sm:gap-2">
               {grupos.map((item, indice) => {
                 const terminado = groupComplete(item);
                 const activo = fase < 9 && indice === indiceGrupo;
@@ -246,13 +246,13 @@ export default function EvaluacionModal({ isOpen, onClose, evaluacion, onFinaliz
                   className={cn('relative flex min-w-0 flex-col items-center gap-1 rounded-lg border px-1 py-2 text-xs font-semibold',
                     activo ? 'border-brand-terracota bg-brand-tint text-brand-terracota' : 'border-surface-200 bg-white text-surface-700')}>
                   <Coffee className="h-5 w-5" aria-hidden="true" />
-                  <span>Grupo {item.numero}</span><span className="text-[10px] font-normal">5 tazas</span>
+                  <span>Muestra {evaluacion?.numero_muestra ?? 1}</span><span className="text-[10px] font-normal">5 tazas</span>
                   {terminado && <Check className="absolute right-1 top-1 h-3 w-3 text-emerald-700" aria-hidden="true" />}
                 </button>;
               })}
             </div>
             <p className="mt-3 text-xs font-semibold text-surface-700" aria-live="polite">
-              {fase < 9 ? `Grupo ${indiceGrupo + 1} · ${grupo.confirmadas.length}/9 fases confirmadas` : `${grupos.filter(groupComplete).length}/5 grupos completados`}
+              {fase < 9 ? `Muestra ${evaluacion?.numero_muestra ?? 1} · ${grupo.confirmadas.length}/9 fases confirmadas` : 'Muestra completada'}
             </p>
           </section>
           <div role="group" aria-label="Ir a una fase">
@@ -521,7 +521,7 @@ export default function EvaluacionModal({ isOpen, onClose, evaluacion, onFinaliz
               RESULTADO FINAL
           ════════════════════════════════════════════════════ */}
           <div className="py-4 space-y-4" hidden={fase !== 9}>
-            {!completas && <p className="text-sm text-surface-600">Completa todas las fases de los cinco grupos antes de enviar la evaluación.</p>}
+            {!completas && <p className="text-sm text-surface-600">Completa todas las fases de esta muestra antes de enviar la evaluación.</p>}
             <div className="overflow-x-auto rounded-xl border border-surface-200">
               <table className="w-full text-left text-sm">
                 <thead className="bg-surface-50 text-surface-600"><tr><th className="p-3">Grupo</th><th className="p-3">Evaluación conjunta</th><th className="p-3">Puntuación</th><th className="p-3">Revisión</th></tr></thead>
@@ -538,7 +538,7 @@ export default function EvaluacionModal({ isOpen, onClose, evaluacion, onFinaliz
                 <Award className="w-6 h-6 text-primary-600 mb-0.5 flex-shrink-0" />
                 <div>
                   <span className="text-[10px] uppercase tracking-widest text-surface-400 font-bold block">
-                    Promedio de los cinco grupos
+                    Puntaje de la muestra de cinco tazas
                   </span>
                   <div className="flex items-baseline gap-1.5">
                     <span className="text-4xl font-extrabold text-surface-900 font-mono leading-none">
@@ -589,7 +589,7 @@ export default function EvaluacionModal({ isOpen, onClose, evaluacion, onFinaliz
             </Button>
           ) : (
             <Button type="submit" disabled={!completas} loading={enviando}>
-              <Send className="h-4 w-4" /> Enviar evaluación de los 5 grupos
+              <Send className="h-4 w-4" /> Enviar evaluación de los una muestra
             </Button>
           )}
         </div>

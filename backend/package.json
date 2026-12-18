@@ -41,7 +41,9 @@
     "db:migrate:entregas-pedidos-broker": "node scripts/migrate-entregas-pedidos-broker.js",
     "test:entregas-pedidos-broker": "node scripts/verify-entregas-pedidos-broker.js",
     "db:migrate:eventos-broker": "node scripts/migrate-eventos-broker.js",
-    "test:eventos-broker": "node scripts/verify-eventos-broker.js"
+    "test:eventos-broker": "node scripts/verify-eventos-broker.js",
+    "db:migrate:reuniones-catacion": "node scripts/migrate-reuniones-catacion.js",
+    "test:reuniones-catacion": "node scripts/verify-reuniones-catacion.js"
   },
   "keywords": [
     "nodejs",

@@ -1,6 +1,8 @@
+import {expandirMuestrasCatacion} from '../muestras/reuniones.js';
 import { mapUsuario, mapCaficultor, mapFinca, mapLote, mapPreoferta, mapEmpresa, mapTecnico, mapLaboratorio, mapCatador, mapBroker, mapComprador, mapMuestraYAnalisisFisico, mapContenedor, mapPedido } from '../mappers.js';
 
 export function selectSuperAdminData({ rawUsuarios, rawCaficultores, rawCatadores, rawEmpresas, rawTecnicos, rawLaboratorios, rawBrokers, rawCompradores, rawFincas, rawVariedades, rawLotes, rawPreofertas, rawEvaluacionesFisicas, rawSesionesCatacion, rawContenedores, rawPedidos, rawInspecciones, rawAlertas }) {
+  rawSesionesCatacion=expandirMuestrasCatacion(rawSesionesCatacion);
   const mappedUsuarios = rawUsuarios.map(mapUsuario);
   const mappedFincas = rawFincas.map((f) =>
     mapFinca(f, { caficultores: rawCaficultores, lotes: rawLotes })

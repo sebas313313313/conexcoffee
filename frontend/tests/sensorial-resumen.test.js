@@ -3,15 +3,15 @@ import assert from 'node:assert/strict';
 import { summarizeSensory, sensoryAxes } from '../src/context/empresa/sensorial.js';
 
 const responses = value => Object.fromEntries([...sensoryAxes.valoracion,...sensoryAxes.intensidad].map(([,key])=>[key,value]));
-const sheet = (id,value,count=5) => ({ catador_id:id,puntaje_sca:77.78,detalle_evaluacion:{version:2,
+const sheet = (id,value,count=1) => ({ catador_id:id,puntaje_sca:77.78,detalle_evaluacion:{version:3,
   grupos:Array.from({length:count},(_,i)=>({numero:i+1,puntuacion:70+i,respuestas:responses(value)}))} });
 
-test('cada catador pesa igual en el perfil aunque falten grupos en una hoja',()=>{
+test('el panel promedia las hojas de una muestra con el mismo peso por catador',()=>{
   const result=summarizeSensory([sheet('a',5),sheet('b',9,1)]);
   assert.equal(result.profile[0].value,7);
   assert.equal(result.max,9);assert.equal(result.canDraw,true);
   assert.equal(result.groups[0].value,70);assert.equal(result.groups[0].count,2);
-  assert.equal(result.groups[4].value,74);assert.equal(result.groups[4].count,1);
+  assert.equal(result.groups.length,1);
 });
 test('la intensidad mantiene la escala de 1 a 15 del formulario',()=>{
   const result=summarizeSensory([sheet('a',1),sheet('b',15)],'intensidad');
@@ -39,6 +39,6 @@ test('usa los puntajes guardados por grupo sin recalcular el resultado SCA de la
 test('los descriptores vienen de las respuestas guardadas y se deduplican',()=>{
   const source=sheet('a',7);
   source.detalle_evaluacion.grupos[0].respuestas.descriptoresFragancia=['Jazmín','Cacao'];
-  source.detalle_evaluacion.grupos[1].respuestas.descriptoresSabor=[' cacao ','Miel'];
+  source.detalle_evaluacion.grupos[0].respuestas.descriptoresSabor=[' cacao ','Miel'];
   assert.deepEqual(summarizeSensory([source]).descriptors.map(label=>label.toLocaleLowerCase('es')),['jazmín','cacao','miel']);
 });

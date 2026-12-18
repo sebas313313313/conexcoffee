@@ -1,4 +1,4 @@
-export const GROUP_COUNT = 5;
+export const GROUP_COUNT = 1;
 export const CUPS_PER_GROUP = 5;
 export const GROUP_PHASE_COUNT = 9;
 
@@ -58,7 +58,7 @@ export function groupScore(group) {
 }
 
 export function groupedDetail(groups, finalNote = '') {
-  return { version: 2, estructura: '5_GRUPOS_DE_5_TAZAS', cantidad_grupos: GROUP_COUNT,
+  return { version: 3, estructura: 'MUESTRA_5_TAZAS', cantidad_grupos: GROUP_COUNT,
     tazas_por_grupo: CUPS_PER_GROUP,
     grupos: groups.map((group) => ({ ...group, puntuacion: groupScore(group) })), notaFinal: finalNote };
 }

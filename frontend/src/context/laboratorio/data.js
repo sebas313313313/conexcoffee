@@ -1,7 +1,10 @@
+import {expandirMuestrasCatacion} from '../muestras/reuniones.js';
 import { mapCatador, mapMuestraYAnalisisFisico, mapSesionYAnalisisSensorial } from '../mappers.js';
 import { vincularFichaMuestra } from '../muestras/detalle.js';
 
 export function selectLaboratorioData({ rawCatadores, rawLaboratorios, rawCaficultores, rawFincas, rawLotes, rawVariedades, rawPreofertas, rawEvaluacionesFisicas, rawSesionesCatacion, rawInspeccionesMuestras = [],rawTrillasLab=[] }) {
+  const reunionesCatacion=rawSesionesCatacion;
+  rawSesionesCatacion=expandirMuestrasCatacion(rawSesionesCatacion);
   const mappedCatadores = rawCatadores.map((c) =>
     mapCatador(c, { laboratorios: rawLaboratorios })
   );
@@ -19,7 +22,7 @@ export function selectLaboratorioData({ rawCatadores, rawLaboratorios, rawCaficu
     }), catador_ids: pre?.evaluacion_fisica_id === ev.id ? (pre.catador_ids || []) : [],
     puedeAsignarCatadores: ['EN_INSPECCION_CAMPO', 'PENDIENTE_EVALUACION_LAB'].includes(pre?.estado)
       && pre.laboratorio_asignado_id === ev.laboratorio_id
-      && pre.evaluacion_fisica_id === ev.id };
+      && pre.evaluacion_fisica_id === ev.id && !pre.muestra_catacion_id };
   });
 
   const mappedSensoriales = rawSesionesCatacion.map((ses) =>
@@ -50,6 +53,7 @@ export function selectLaboratorioData({ rawCatadores, rawLaboratorios, rawCaficu
   }));
 
   return {
+    reunionesCatacion,
     trillasPendientes:rawTrillasLab.filter(t=>t.trilla_id&&!t.informe_id&&t.estado==='en_evaluacion'),
     laboratorios: rawLaboratorios,
     preofertas: rawPreofertas,
@@ -72,6 +76,7 @@ export function selectLaboratorioData({ rawCatadores, rawLaboratorios, rawCaficu
 
 export const laboratorioData = {
   createInitialState: () => ({
+    reunionesCatacion: [],
     catadores: [],
     analisisFisicos: [],
     analisisSensoriales: [],

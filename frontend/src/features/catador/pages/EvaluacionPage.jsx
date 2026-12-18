@@ -13,7 +13,6 @@ import {
   Sliders,
   ScanLine,
 } from 'lucide-react';
-import toast from 'react-hot-toast';
 import { QueryState } from '@/components/feedback';
 import { useEvaluaciones, useActualizarEvaluacion, useAsignarEvaluacionQr, usePrevisualizarEvaluacionQr } from '../hooks/useCatadorData';
 import { ConfirmarEvaluacionQrModal, EvaluacionModal, QrEvaluationScannerModal } from '../components';
@@ -59,20 +58,8 @@ export default function EvaluacionPage() {
     }
   };
 
-  // Al hacer clic en "Unirse"
-  const handleUnirse = (item) => {
-    if (item.estado === 'Completada') return;
-    // Si aún no está unido, lo unimos
-    if (!item.unido) {
-      actualizar.mutate({
-        ...item,
-        unido: true,
-        cantidadParticipantes: (item.cantidadParticipantes || 0) + 1,
-      });
-      toast.success(`Te has unido a "${item.nombre}". Se abrirá la hoja de evaluación.`);
-    }
-
-    // Despliega el modal de evaluación
+  // Al hacer clic en "Abrir muestra"
+  const handleAbrirMuestra = (item) => {
     setEvaluacionActiva(item);
     setIsModalOpen(true);
   };
@@ -80,20 +67,6 @@ export default function EvaluacionPage() {
   if (query.isLoading || query.isError) {
     return <QueryState query={query} />;
   }
-
-  // Cancelar la participación
-  const handleSalir = (e, id) => {
-    e.stopPropagation();
-    const item = evaluaciones.find((ev) => ev.id === id);
-    if (item) {
-      actualizar.mutate({
-        ...item,
-        unido: false,
-        cantidadParticipantes: Math.max(0, (item.cantidadParticipantes || 1) - 1),
-      });
-      toast('Has salido de la sesión de evaluación');
-    }
-  };
 
   // Al finalizar y enviar la evaluación desde el modal
   const handleFinalizarEvaluacion = async (resultado) => {
@@ -222,7 +195,7 @@ export default function EvaluacionPage() {
                     <div className="flex items-center gap-1.5 bg-surface-50 px-2.5 py-1 rounded-md border border-surface-200">
                       <Coffee className="w-3.5 h-3.5 text-primary-600" />
                       <span>
-                        <strong className="text-surface-700">Muestras:</strong> {item.cantidadMuestras} lotes
+                        <strong className="text-surface-700">Muestra {item.numero_muestra}:</strong> 5 tazas de una preoferta
                       </span>
                     </div>
 
@@ -237,7 +210,7 @@ export default function EvaluacionPage() {
                   </div>
                 </div>
 
-                {/* Botón de Unirse / Abrir Evaluación */}
+                {/* Botón de Abrir muestra / Abrir Evaluación */}
                 <div className="shrink-0 flex items-center gap-2 lg:self-center">
                   {item.estado === 'Completada' ? (
                     <Button
@@ -257,29 +230,23 @@ export default function EvaluacionPage() {
                       <Button
                         type="button"
                         variant="primary"
-                        onClick={() => handleUnirse(item)}
+                        onClick={() => handleAbrirMuestra(item)}
                         className="flex items-center gap-2 px-4 py-2 font-semibold text-sm shadow-sm"
                       >
                         <Sliders className="w-4 h-4" />
                         Continuar Evaluación
                       </Button>
-                      <button
-                        type="button"
-                        onClick={(e) => handleSalir(e, item.id)}
-                        className="text-xs text-surface-500 hover:text-red-600 font-medium underline px-1 cursor-pointer"
-                      >
-                        Salir
-                      </button>
+
                     </div>
                   ) : (
                     <Button
                       type="button"
                       variant="primary"
-                      onClick={() => handleUnirse(item)}
+                      onClick={() => handleAbrirMuestra(item)}
                       className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 font-semibold text-sm shadow-sm transition-transform active:scale-95"
                     >
                       <UserPlus className="w-4 h-4" />
-                      Unirse
+                      Abrir muestra
                     </Button>
                   )}
                 </div>

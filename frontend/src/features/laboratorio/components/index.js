@@ -5,7 +5,6 @@ export { default as VerCatadorModal } from './VerCatadorModal';
 export { default as ConsultarCatadorModal } from './ConsultarCatadorModal';
 export { default as ActualizarAnalisisModal } from './ActualizarAnalisisModal';
 export { default as VerAnalisisModal } from './VerAnalisisModal';
-export { default as AsignarCatadorModal } from './AsignarCatadorModal';
 export { default as ModificarSensorialModal } from './ModificarSensorialModal';
 export { default as VerSensorialModal } from './VerSensorialModal';
 export { default as GenerarReporteModal } from './GenerarReporteModal';

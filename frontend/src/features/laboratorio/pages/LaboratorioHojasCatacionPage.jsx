@@ -1,25 +1,14 @@
 import { useState } from 'react';
 import { Card } from '@/components/ui';
-import { FileText, Check } from 'lucide-react';
+import { FileText } from 'lucide-react';
 import { QueryState } from '@/components/feedback';
-import { useHojasCatacion, useActualizarHojaCatacion } from '../hooks/useLaboratorioData';
+import { useHojasCatacion } from '../hooks/useLaboratorioData';
 import { GenerarReporteModal } from '../components';
 
 export default function LaboratorioHojasCatacionPage() {
   const query = useHojasCatacion();
-  const actualizarHoja = useActualizarHojaCatacion();
   const hojas = query.data ?? [];
   const [hojaReporte, setHojaReporte] = useState(null);
-
-  const handleTerminarHoja = (id) => {
-    const item = hojas.find((h) => h.id === id);
-    if (item) {
-      actualizarHoja.mutate({
-        ...item,
-        estado: 'Completada',
-      });
-    }
-  };
 
   if (query.isLoading || query.isError) {
     return <QueryState query={query} />;
@@ -74,7 +63,7 @@ export default function LaboratorioHojasCatacionPage() {
                       {/* Botón 1: Generar un reporte */}
                       <button
                         type="button"
-                        onClick={() => setHojaReporte(item)}
+                        disabled={item.puntuacion_sca_global==null} onClick={() => setHojaReporte(item)}
                         title="Generar un reporte"
                         aria-label="Generar un reporte"
                         className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-surface-200 bg-white text-surface-600 hover:text-primary-600 hover:border-primary-400 hover:bg-primary-50/50 transition-colors shadow-2xs cursor-pointer"
@@ -83,20 +72,7 @@ export default function LaboratorioHojasCatacionPage() {
                       </button>
 
                       {/* Botón 2: Terminar hojas de catación */}
-                      <button
-                        type="button"
-                        disabled={item.estado === 'Completada'}
-                        onClick={() => handleTerminarHoja(item.id, item.codigoLote)}
-                        title={item.estado === 'Completada' ? 'Hoja de catación terminada' : 'Terminar hoja de catación'}
-                        aria-label="Terminar hoja de catación"
-                        className={`inline-flex items-center justify-center w-9 h-9 rounded-lg border transition-colors shadow-2xs ${
-                          item.estado === 'Completada'
-                            ? 'opacity-40 cursor-not-allowed bg-surface-100 border-surface-200 text-surface-400'
-                            : 'bg-white border-surface-200 text-emerald-600 hover:text-emerald-700 hover:border-emerald-400 hover:bg-emerald-50/50 cursor-pointer'
-                        }`}
-                      >
-                        <Check className="w-5 h-5" />
-                      </button>
+
                     </div>
                   </td>
                 </tr>

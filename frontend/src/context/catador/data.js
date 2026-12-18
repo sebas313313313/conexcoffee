@@ -1,6 +1,8 @@
+import {expandirMuestrasCatacion} from '../muestras/reuniones.js';
 import { mapSesionYAnalisisSensorial } from '../mappers.js';
 
 export function selectCatadorData({ rawPreofertas, rawCaficultores, rawFincas, rawLotes, rawVariedades, rawCatadores, rawEvaluacionesFisicas, rawSesionesCatacion }) {
+  rawSesionesCatacion=expandirMuestrasCatacion(rawSesionesCatacion);
   const mapped = rawSesionesCatacion.map((ses) =>
     mapSesionYAnalisisSensorial(ses, {
       preofertas: rawPreofertas,

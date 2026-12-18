@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { Card } from '@/components/ui';
 import { useLaboratorio } from '@/hooks/useLaboratorio';
 import { getErrorMessage } from '@/lib/axios';
@@ -8,30 +8,26 @@ import { QueryState } from '@/components/feedback';
 import {
   useAnalisisFisicos,
   useActualizarAnalisisFisico,
-  useCatadores,
 } from '../hooks/useLaboratorioData';
 import {
   ActualizarAnalisisModal,
   VerAnalisisModal,
-  AsignarCatadorModal,
 } from '../components';
 
 export default function LaboratorioAnalisisFisicoPage() {
   const [searchParams] = useSearchParams();
+  const navigate=useNavigate();
   const tokenQr = searchParams.get('token');
   const { cargarFlujoPrecinto, registrarAnalisisQr, preofertasAsignadas = [],
-    registrarAnalisisPreoferta, asignarCatadoresPreoferta,trillasPendientes=[],registrarEvaluacionTrilla } = useLaboratorio();
+    registrarAnalisisPreoferta,trillasPendientes=[],registrarEvaluacionTrilla } = useLaboratorio();
   const [preofertaNueva, setPreofertaNueva] = useState(null);
   const [trillaNueva,setTrillaNueva]=useState(null);
   const query = useAnalisisFisicos();
   const analisisList = query.data ?? [];
   const actualizar = useActualizarAnalisisFisico();
-  const catadoresQuery = useCatadores();
-  const catadores = catadoresQuery.data ?? [];
 
   const [analisisEditar, setAnalisisEditar] = useState(null);
   const [analisisVer, setAnalisisVer] = useState(null);
-  const [analisisAsignar, setAnalisisAsignar] = useState(null);
   const [flujoQr, setFlujoQr] = useState(null);
   const [modalNuevo, setModalNuevo] = useState(false);
   const [errorQr, setErrorQr] = useState('');
@@ -67,7 +63,6 @@ export default function LaboratorioAnalisisFisicoPage() {
 
   const handleUpdate = (actualizado) => actualizar.mutateAsync(actualizado);
 
-  const handleAsignar = (item, catadorIds) => asignarCatadoresPreoferta(item.preoferta_id, catadorIds, item.id);
 
   if (query.isLoading || query.isError) return <QueryState query={query} />;
 
@@ -187,9 +182,9 @@ export default function LaboratorioAnalisisFisicoPage() {
                       {/* Botón 3: Asignar un catador */}
                       <button
                         type="button"
-                        onClick={() => setAnalisisAsignar(item)}
+                        onClick={() => navigate('/laboratorio/analisis-sensorial?muestra='+encodeURIComponent(item.id))}
                         disabled={!item.puedeAsignarCatadores}
-                        title={item.puedeAsignarCatadores ? 'Asignar catadores' : 'Este análisis no está disponible para asignar catadores en el flujo actual'}
+                        title={item.puedeAsignarCatadores ? 'Crear reunión de catación' : 'Este análisis no está disponible para asignar catadores en el flujo actual'}
                         aria-label="Asignar un catador"
                         className="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-primary-200 bg-primary-50 text-primary-700 hover:bg-primary-100 hover:border-primary-400 transition-colors shadow-2xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                       >
@@ -219,14 +214,7 @@ export default function LaboratorioAnalisisFisicoPage() {
         analisis={analisisVer}
       />
 
-      <AsignarCatadorModal
-        key={analisisAsignar?.id || 'sin-analisis'}
-        isOpen={!!analisisAsignar}
-        onClose={() => setAnalisisAsignar(null)}
-        analisis={analisisAsignar}
-        catadores={catadores.filter((c) => c.activo && c.laboratorio_id === analisisAsignar?.laboratorio_id)}
-        onAsignar={handleAsignar}
-      />
+
       <ActualizarAnalisisModal
         isOpen={modalNuevo}
         nuevo

@@ -1,3 +1,4 @@
+import MuestraSesionCatacion from './sesiones_catacion/MuestraSesionCatacion.js';
 import CatalogoError from './catalogo_errores/CatalogoError.js';
 import UsuarioSistema from './usuarios_sistema/UsuarioSistema.js';
 import Caficultor from './caficultores/Caficultor.js';
@@ -102,8 +103,10 @@ Preoferta.hasMany(EvaluacionFisica, { foreignKey: 'preoferta_id', as: 'evaluacio
 EvaluacionFisica.belongsTo(Preoferta, { foreignKey: 'preoferta_id', as: 'preoferta' });
 
 // Evaluación Física <-> Sesión de Catación
-EvaluacionFisica.hasOne(SesionCatacion, { foreignKey: 'evaluacion_fisica_id', as: 'sesion_catacion' });
-SesionCatacion.belongsTo(EvaluacionFisica, { foreignKey: 'evaluacion_fisica_id', as: 'evaluacion_fisica' });
+EvaluacionFisica.hasOne(MuestraSesionCatacion,{foreignKey:'evaluacion_fisica_id',as:'muestra_catacion'});
+SesionCatacion.hasMany(MuestraSesionCatacion,{foreignKey:'sesion_id',as:'muestras'});
+MuestraSesionCatacion.belongsTo(EvaluacionFisica,{foreignKey:'evaluacion_fisica_id',as:'evaluacion_fisica'});
+MuestraSesionCatacion.belongsTo(SesionCatacion,{foreignKey:'sesion_id',as:'reunion'});
 EmpresaExportadora.hasMany(SesionCatacion, { foreignKey: 'empresa_creadora_id', as: 'sesiones_catacion_creadas' });
 SesionCatacion.belongsTo(EmpresaExportadora, { foreignKey: 'empresa_creadora_id', as: 'empresa_creadora' });
 

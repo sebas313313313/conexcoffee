@@ -166,7 +166,7 @@ export function mapPreoferta(
     ? evalFisicas.find((ef) => ef.id === raw.evaluacion_fisica_id)
     : evalFisicas.find((ef) => ef.preoferta_id === raw.id && ef.etapa === 'FASE_1_FINCA_MUESTRA');
   const sesionMatch = raw.sesion_catacion_id
-    ? sesiones.find((s) => s.id === raw.sesion_catacion_id)
+    ? sesiones.find((s) => s.sesion_id === raw.sesion_catacion_id && s.evaluacion_fisica_id === efMatch?.id)
     : efMatch ? sesiones.find((s) => s.evaluacion_fisica_id === efMatch.id) : null;
   const granulometria = efMatch ? resumirGranulometria(efMatch) : resumirGranulometria(raw);
   const malla = raw.malla ?? raw.malla_ofertada ?? raw.malla_seleccionada ?? granulometria?.malla ?? 16;
@@ -677,7 +677,7 @@ export function mapSesionSensorial(
   const finca = fincas.find((f) => f.id === pre.finca_id) || {};
   const caf = caficultores.find((c) => c.id === pre.caficultor_id) || {};
   const variedadObj = variedades.find((v) => Number(v.id) === Number(pre.variedad_id));
-  const misHojas = hojas.filter((h) => h.sesion_id === raw.id);
+  const misHojas = hojas.filter((h) => h.muestra_sesion_id === raw.id);
   const catadorObj =
     catadores.find((c) => c.id === misHojas[0]?.catador_id) || {};
 
@@ -738,9 +738,9 @@ export function mapSesionSensorial(
     unido: raw.unido ?? true,
     laboratorio: raw.laboratorio || 'Sin registrar',
     categoria: puntaje == null ? 'Pendiente' : puntaje >= 85 ? 'Especial Excelente' : puntaje >= 80 ? 'Especial Muy Bueno' : 'Estándar',
-    estado: raw.mi_puntuacion != null ? 'Completada' : raw.estado || (raw.aprobado_para_exportacion ? 'Certificado SCA' : 'En Proceso'),
-    estadoHoja: raw.aprobado_para_exportacion ? 'Completada' : 'En Proceso',
-    estadoEvaluacion: misHojas.length > 0 ? 'Completada' : 'Pendiente',
+    estado: raw.mi_puntuacion != null ? 'Completada' : raw.estado || 'En Proceso',
+    estadoHoja: puntaje != null ? 'Completada' : 'En Proceso',
+    estadoEvaluacion: puntaje != null ? 'Completada' : 'Pendiente',
   };
 }
 

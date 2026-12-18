@@ -165,3 +165,16 @@ Con `NODE_ENV=development`, los limitadores generales, de operaciones sensibles 
 ráfagas no bloquean las pruebas. En producción siguen aplicando sus límites.
 
 El proxy usa `http://127.0.0.1:3001` por defecto. Si el backend escucha en otro puerto, ajusta `API_PROXY_TARGET` en `frontend/.env`. Comparte el túnel de Vite y mantén PostgreSQL (`5432`) en local. Para un despliegue que sirva archivos estáticos, configura `VITE_API_BASE_URL` con la URL de su API o configura el proxy `/api` en el servidor de ese despliegue.
+
+## Reuniones de catación
+
+El laboratorio crea una reunión desde `/laboratorio/analisis-sensorial`, selecciona los análisis físicos vigentes de sus preofertas asignadas y un panel común de catadores. Cada muestra corresponde a una preoferta distinta y se evalúa como un grupo de cinco tazas. Cada catador envía una hoja por muestra; una hoja enviada es inmutable. El SCA y el perfil sensorial se consolidan por muestra cuando termina todo el panel, y alimentan la decisión de la empresa y la trazabilidad pública.
+
+- `POST /api/sesiones-catacion`: `titulo, objetivo, fecha_sesion, muestras (IDs de análisis físicos), catador_ids`. Empresa, laboratorio y autor se resuelven desde la cuenta autenticada.
+- `GET /api/sesiones-catacion/muestras-disponibles`: muestras elegibles del laboratorio.
+- `POST /api/sesiones-catacion/:id/muestras/:muestraId/resultado`: envío único del catador asignado con `puntuacion_catador, conclusion_catador, detalle_evaluacion`. El detalle versión 3 contiene una muestra de cinco tazas.
+- Las consultas de reuniones y hojas respetan los permisos del laboratorio, empresa, catador y productor. Las hojas no se crean ni editan mediante CRUD genérico.
+
+Migración: `npm run db:migrate:reuniones-catacion`. En la primera ejecución elimina las cataciones del modelo anterior y sus asignaciones; conserva análisis físicos, inspecciones y fotografías. Las ofertas publicadas que dependían de esas cataciones vuelven a evaluación para recibir resultados nuevos. La migración se puede repetir sin borrar reuniones del modelo nuevo. No se requieren archivos SQL manuales.
+
+Verificación: `npm run test:reuniones-catacion` comprueba dos preofertas con panel común, resultados independientes, envío único, permisos y SCA público. `npm run test:flujo-preoferta` verifica el flujo hasta publicación. Ambas pruebas revierten sus datos.

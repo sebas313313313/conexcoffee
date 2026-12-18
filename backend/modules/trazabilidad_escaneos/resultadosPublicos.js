@@ -19,7 +19,7 @@ export function resultadosPublicos(analisisFisico,hojas=[]) {
     catacion.puntaje_sca=mean(completas.map(hoja=>Number(hoja.puntaje_sca)));
     const grupos=completas.map(hoja=>{
       const groups=new Map();
-      if(hoja.detalle_evaluacion?.version===2 && Array.isArray(hoja.detalle_evaluacion.grupos)) {
+      if(hoja.detalle_evaluacion?.version===3 && Array.isArray(hoja.detalle_evaluacion.grupos)) {
         for(const grupo of hoja.detalle_evaluacion.grupos)if(Number.isInteger(grupo?.numero) && grupo.numero>=1 && grupo.numero<=5 && !groups.has(grupo.numero))groups.set(grupo.numero,grupo);
       }
       return [...groups.values()];

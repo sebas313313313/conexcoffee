@@ -19,6 +19,7 @@ HojaCatacionCva.init(
       type: DataTypes.UUID,
       allowNull: false
     },
+    muestra_sesion_id: { type:DataTypes.UUID,allowNull:false },
     numero_muestra: {
       type: DataTypes.INTEGER,
       defaultValue: 1

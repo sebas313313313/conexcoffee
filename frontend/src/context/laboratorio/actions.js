@@ -1,10 +1,10 @@
 import toast from 'react-hot-toast';
 import { axiosClient, getErrorMessage } from '../../lib/axios';
-import { mapCatador, mapMuestraYAnalisisFisico, mapSesionYAnalisisSensorial } from '../mappers';
+import { mapCatador, mapMuestraYAnalisisFisico } from '../mappers';
 
 export function createLaboratorioActions(state, setters, refetch) {
-  const { catadores, laboratorios, preofertas, caficultores, fincas, lotes, variedades } = state;
-  const { setCatadores, setAnalisisFisicos, setAnalisisSensoriales, setHojasCatacion, setMuestras, setResultados } = setters;
+  const { laboratorios, preofertas, caficultores, fincas, lotes, variedades } = state;
+  const { setCatadores, setAnalisisFisicos, setMuestras, setResultados } = setters;
 
   // ── CATADORES CRUD ─────────────────────────────────────────────────────────
   const createCatador = async (payload) => {
@@ -89,68 +89,12 @@ export function createLaboratorioActions(state, setters, refetch) {
     setResultados((prev) => prev.map((r) => (r.id === id ? { ...r, ...payload } : r)));
   };
 
-  // ── ANALISIS SENSORIALES & HOJAS CATACION ──────────────────────────────────
-  const createAnalisisSensorial = async (payload) => {
-    try {
-      const { data } = await axiosClient.post('/sesiones-catacion', payload);
-      const mapped = mapSesionYAnalisisSensorial(
-        { ...payload, ...data },
-        { preofertas, caficultores, fincas, lotes, variedades, catadores }
-      );
-      setAnalisisSensoriales((prev) => [mapped, ...prev]);
-      setHojasCatacion((prev) => [mapped, ...prev]);
-      toast.success('Análisis sensorial registrado correctamente');
-      return mapped;
-    } catch (err) {
-      toast.error(getErrorMessage(err));
-      throw err;
-    }
-  };
-
-  const updateAnalisisSensorial = async (id, payload) => {
-    try {
-      const { data } = await axiosClient.put(`/sesiones-catacion/${id}`, payload);
-      setAnalisisSensoriales((prev) =>
-        prev.map((s) =>
-          s.id === id
-            ? {
-                ...mapSesionYAnalisisSensorial(
-                  { ...s, ...payload, ...data },
-                  { preofertas, caficultores, fincas, lotes, variedades, catadores }
-                ),
-                ...payload,
-              }
-            : s
-        )
-      );
-      setHojasCatacion((prev) =>
-        prev.map((h) => (h.id === id ? { ...h, ...payload } : h))
-      );
-      toast.success('Evaluación sensorial actualizada correctamente');
-    } catch (err) {
-      toast.error(getErrorMessage(err));
-      throw err;
-    }
-  };
-
-  const createHojaCatacion = async (payload) => createAnalisisSensorial(payload);
-  const updateHojaCatacion = async (id, payload) => updateAnalisisSensorial(id, payload);
-
   const registrarAnalisisPreoferta = async (id, payload) => {
     try {
       const { data } = await axiosClient.post(`/preofertas/${id}/analisis-fisico`, payload, { strictResponse: true });
       await refetch?.();
-      toast.success('Análisis físico registrado. Ya puedes asignar los catadores');
+      toast.success('Análisis físico registrado. Ya puedes incluir la muestra en una reunión de catación');
       return data;
-    } catch (err) { toast.error(getErrorMessage(err)); throw err; }
-  };
-  const asignarCatadoresPreoferta = async (id, catadorIds, evaluacionId) => {
-    try {
-      await axiosClient.post(`/preofertas/${id}/asignar-catadores`, {
-        catador_ids: catadorIds, evaluacion_fisica_id: evaluacionId,
-      }, { strictResponse: true });
-      await refetch?.();
-      toast.success('Sesión de catación asignada a los catadores seleccionados');
     } catch (err) { toast.error(getErrorMessage(err)); throw err; }
   };
   const registrarEvaluacionTrilla=async(id,payload)=>{
@@ -160,5 +104,5 @@ export function createLaboratorioActions(state, setters, refetch) {
     }catch(err){toast.error(getErrorMessage(err));throw err;}
   };
 
-  return { registrarEvaluacionTrilla,registrarAnalisisPreoferta, asignarCatadoresPreoferta, createCatador, updateCatador, createAnalisisFisico, updateAnalisisFisico, createMuestra, updateMuestra, updateResultado, createAnalisisSensorial, updateAnalisisSensorial, createHojaCatacion, updateHojaCatacion };
+  return { registrarEvaluacionTrilla,registrarAnalisisPreoferta, createCatador, updateCatador, createAnalisisFisico, updateAnalisisFisico, createMuestra, updateMuestra, updateResultado };
 }

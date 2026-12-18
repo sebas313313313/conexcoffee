@@ -1,8 +1,10 @@
+import {expandirMuestrasCatacion} from '../muestras/reuniones.js';
 import { mapCaficultor, mapFinca, mapLote, mapPreoferta, mapTecnico, mapLaboratorio, mapBroker, mapMuestraYAnalisisFisico, mapContenedor } from '../mappers.js';
 
 import { crearDetalleSensorial, vincularFichaMuestra } from '../muestras/detalle.js';
 
 export function selectEmpresaData({ rawCaficultores, rawEmpresas, rawTecnicos, rawLaboratorios, rawBrokers, rawFincas, rawVariedades, rawLotes, rawPreofertas, rawEvaluacionesFisicas, rawSesionesCatacion, rawContenedores, rawInspecciones, rawHojasMuestras = [],rawTrillas=[],rawComprasOfertas=[] }) {
+  rawSesionesCatacion=expandirMuestrasCatacion(rawSesionesCatacion);
   const mappedFincas = rawFincas.map((f) =>
     mapFinca(f, { caficultores: rawCaficultores, lotes: rawLotes })
   );

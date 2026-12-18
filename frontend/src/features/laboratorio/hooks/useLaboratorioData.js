@@ -39,22 +39,10 @@ export const useAnalisisSensoriales = () => {
   const { analisisSensoriales, loading, error, refetch } = useLaboratorio();
   return toQueryResult(analisisSensoriales, loading, error, refetch);
 };
-export const useCrearAnalisisSensorial = () => {
-  const { createAnalisisSensorial } = useLaboratorio();
-  return toCreateMutation(createAnalisisSensorial);
-};
-export const useActualizarAnalisisSensorial = () => {
-  const { updateAnalisisSensorial } = useLaboratorio();
-  return toUpdateMutation(updateAnalisisSensorial);
-};
 
 export const useHojasCatacion = () => {
   const { hojasCatacion, loading, error, refetch } = useLaboratorio();
   return toQueryResult(hojasCatacion, loading, error, refetch);
-};
-export const useActualizarHojaCatacion = () => {
-  const { updateHojaCatacion } = useLaboratorio();
-  return toUpdateMutation(updateHojaCatacion);
 };
 
 export const useMuestras = () => {

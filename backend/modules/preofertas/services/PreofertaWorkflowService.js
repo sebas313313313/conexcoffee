@@ -1,16 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { Op } from 'sequelize';
 import { sequelize } from '../../../config/database.js';
 import { DomainError } from '../../../utils/DomainError.js';
 import { ERROR_CATALOG } from '../../../utils/errorCatalog.js';
 import Preoferta from '../Preoferta.js';
 import EvaluacionFisica from '../../evaluaciones_fisicas/EvaluacionFisica.js';
-import SesionCatacion from '../../sesiones_catacion/SesionCatacion.js';
-import AsignacionSesionCatacion from '../../sesiones_catacion/AsignacionSesionCatacion.js';
-import HojaCatacionCva from '../../hojas_catacion_cva/HojaCatacionCva.js';
 import { physicalDetails } from '../../evaluaciones_fisicas/physicalDetails.js';
-import { validateGroupedDetail } from '../../hojas_catacion_cva/groupedDetail.js';
-import { assertHojaEditable } from '../../hojas_catacion_cva/finalization.js';
 import trmService from '../../../services/TrmService.js';
 import { validateCommercialInput, commercialConfiguration, commercialWeight } from './commercialConfiguration.js';
 import webPushService from '../../../services/WebPushService.js';
@@ -50,7 +44,7 @@ export default class PreofertaWorkflowService {
       SELECT p.id, p.estado, p.asistente_tecnico_id, p.laboratorio_asignado_id,
         (SELECT i.id FROM cosechas.inspecciones_finca i WHERE i.preoferta_id=p.id ORDER BY i.fecha_creacion DESC,i.id DESC LIMIT 1) AS inspeccion_finca_id,
         l.nombre_laboratorio AS laboratorio_asignado, ef.id AS evaluacion_fisica_id,
-        ef.es_conforme AS analisis_fisico_conforme, s.id AS sesion_catacion_id, o.precio_kg_usd,
+        ef.es_conforme AS analisis_fisico_conforme, s.id AS sesion_catacion_id,s.muestra_id AS muestra_catacion_id, o.precio_kg_usd,
         o.precio_kg_cop,o.trm_cop,o.fecha_trm,o.empaque_kg AS empaque_publicado_kg,o.instrucciones_empaque,
         p.cantidad_kg AS peso_pergamino_kg, ef.factor_rendimiento,
         t.estado AS estado_trilla, t.excelso_kg AS excelso_trilla_kg,
@@ -72,13 +66,13 @@ export default class PreofertaWorkflowService {
         ORDER BY e.fecha_creacion DESC, e.id DESC LIMIT 1
       ) ef ON true
       LEFT JOIN LATERAL (
-        SELECT sc.id FROM calidad.sesiones_catacion sc WHERE sc.evaluacion_fisica_id = ef.id
+        SELECT sc.id,m.id AS muestra_id FROM calidad.muestras_sesion_catacion m JOIN calidad.sesiones_catacion sc ON sc.id=m.sesion_id WHERE m.evaluacion_fisica_id = ef.id
         ORDER BY sc.fecha_sesion DESC, sc.id DESC LIMIT 1
       ) s ON true
       LEFT JOIN calidad.asignaciones_sesiones_catacion a ON a.sesion_id = s.id
-      LEFT JOIN calidad.hojas_catacion_cva h ON h.sesion_id = s.id AND h.catador_id = a.catador_id
+      LEFT JOIN calidad.hojas_catacion_cva h ON h.sesion_id = s.id AND h.muestra_sesion_id=s.muestra_id AND h.catador_id = a.catador_id
       WHERE p.id IN (:ids)
-      GROUP BY p.id, l.nombre_laboratorio, ef.id, ef.es_conforme, ef.factor_rendimiento, s.id, o.preoferta_id,t.id`,
+      GROUP BY p.id, l.nombre_laboratorio, ef.id, ef.es_conforme, ef.factor_rendimiento, s.id,s.muestra_id, o.preoferta_id,t.id`,
     { replacements: { ids }, transaction });
     return rows.map(row => describeFlow({ ...row, ...commercialWeight(row) }));
   }
@@ -167,80 +161,6 @@ export default class PreofertaWorkflowService {
     });
   }
 
-  async asignarCatadores(id, catadorIds, actor, evaluacionId = null) {
-    if (!Array.isArray(catadorIds) || !catadorIds.length || catadorIds.length > 20 ||
-      new Set(catadorIds).size !== catadorIds.length || catadorIds.some((cid) => !UUID.test(String(cid)))) {
-      throw invalid('Selecciona entre 1 y 20 catadores distintos');
-    }
-    return sequelize.transaction(async (transaction) => {
-      const { lab } = await this.deLaboratorio(id, actor, transaction);
-      const [flow] = await this.snapshots([id], transaction);
-      if (!flow.evaluacion_fisica_id) throw invalid('Registra primero el análisis físico');
-      if (evaluacionId && evaluacionId !== flow.evaluacion_fisica_id) {
-        throw invalid('El análisis seleccionado ya no es el vigente de esta preoferta. Actualiza el listado');
-      }
-      const [catadores] = await sequelize.query(
-        'SELECT id FROM personas.catadores WHERE id IN (:ids) AND laboratorio_id = :labId AND activo = true',
-        { replacements: { ids: catadorIds, labId: lab.id }, transaction });
-      if (catadores.length !== catadorIds.length) throw invalid('Los catadores deben estar activos y pertenecer al laboratorio');
-      let sesion = flow.sesion_catacion_id ? await SesionCatacion.findByPk(flow.sesion_catacion_id, { transaction }) : null;
-      if (!sesion) sesion = await SesionCatacion.create({
-        codigo_sesion: `CVA-${randomUUID().replace(/-/g, '').slice(0, 24)}`,
-        titulo: 'Catación de muestra de preoferta', objetivo: 'Evaluación sensorial para publicación de oferta',
-        evaluacion_fisica_id: flow.evaluacion_fisica_id, empresa_creadora_id: lab.empresa_id,
-      }, { transaction });
-      for (const catador_id of catadorIds) {
-        const [,created]=await AsignacionSesionCatacion.findOrCreate({ where: { sesion_id: sesion.id, catador_id }, transaction });
-        if(created)await webPushService.enqueue('CATADOR',id,{transaction,targetIds:[catador_id],eventKey:`catador:${sesion.id}:${catador_id}`});
-      }
-      return sesion;
-    });
-  }
-
-  async registrarCatacion(sesionId, input, actor) {
-    if (actor?.userRole !== 'CATADOR') throw forbidden();
-    validateGroupedDetail(input?.detalle_evaluacion);
-    const score = Number(input?.puntuacion_catador);
-    if (input?.puntuacion_catador == null || input.puntuacion_catador === '' || !Number.isFinite(score) || score < 0 || score > 100) throw invalid('Indica un puntaje SCA entre 0 y 100');
-    return sequelize.transaction(async (transaction) => {
-      // Mismo orden de bloqueo que la asignación y la decisión: preoferta antes de sesión.
-      const reference = await SesionCatacion.findByPk(sesionId, { transaction });
-      if (!reference) throw invalid('La sesión no existe');
-      const physical = await EvaluacionFisica.findByPk(reference.evaluacion_fisica_id, { transaction });
-      const pre = physical && await Preoferta.findByPk(physical.preoferta_id, { transaction, lock: transaction.LOCK.UPDATE });
-      if (!pre || !OPEN.includes(pre.estado)) throw invalid('La preoferta ya no está en evaluación');
-      const sesion = await SesionCatacion.findByPk(sesionId, { transaction, lock: transaction.LOCK.UPDATE });
-      const [catadores] = await sequelize.query(
-        'SELECT id FROM personas.catadores WHERE usuario_id = :uid AND activo = true LIMIT 1',
-        { replacements: { uid: actor.userId }, transaction });
-      const catadorId = catadores[0]?.id;
-      const asignacion = catadorId && await AsignacionSesionCatacion.findOne({
-        where: { sesion_id: sesionId, catador_id: catadorId }, transaction });
-      if (!asignacion) throw forbidden();
-      const [hoja] = await HojaCatacionCva.findOrCreate({ where: { sesion_id: sesionId, catador_id: catadorId }, transaction });
-      assertHojaEditable(hoja, asignacion);
-      await hoja.update({ puntuacion_catador_individual: score,
-        conclusion_catador: String(input.conclusion_catador || '').trim(),
-        detalle_evaluacion: input.detalle_evaluacion || null, fecha_catacion: new Date() }, { transaction });
-      // Confirmar la persistencia antes de marcar la asignación como terminada.
-      const saved = await HojaCatacionCva.findByPk(hoja.id, { transaction });
-      if (!saved || saved.puntuacion_catador_individual == null || Number(saved.puntuacion_catador_individual) !== score) {
-        throw invalid('No se pudo confirmar el guardado de la hoja. La catación sigue pendiente; vuelve a enviar el resultado');
-      }
-      await asignacion.update({ estado: 'COMPLETADA' }, { transaction });
-      const hojas = await HojaCatacionCva.findAll({ where: { sesion_id: sesionId,
-        puntuacion_catador_individual: { [Op.ne]: null } }, transaction });
-      const promedio = hojas.reduce((sum, h) => sum + Number(h.puntuacion_catador_individual), 0) / hojas.length;
-      await sesion.update({ puntuacion_sca_global: promedio }, { transaction });
-      await webPushService.enqueue('CATACION',pre.id,{transaction,eventKey:`hoja:${hoja.id}`});
-      const assigned=await AsignacionSesionCatacion.count({where:{sesion_id:sesionId},transaction});
-      if(assigned>0 && hojas.length===assigned)await webPushService.enqueue('COMPLETA',pre.id,{transaction,eventKey:`completa:${sesionId}`});
-      return { ...sesion.toJSON(), estado: 'Completada', unido: true,
-        mi_puntuacion: score, mi_hoja_id: hoja.id, detalle_evaluacion: hoja.detalle_evaluacion,
-        conclusion_catador: hoja.conclusion_catador, fecha_catacion: hoja.fecha_catacion };
-    });
-  }
-
   async decidir(id, input, actor) {
     if (!['PUBLICAR', 'NO_PUBLICAR'].includes(input?.decision)) throw invalid('Selecciona publicar como oferta o no publicar');
     if(input.decision==='PUBLICAR')validateCommercialInput(input);
@@ -287,9 +207,9 @@ export default class PreofertaWorkflowService {
           h.conclusion_catador, h.fecha_catacion, h.detalle_evaluacion
         FROM calidad.asignaciones_sesiones_catacion a
         JOIN personas.catadores c ON c.id = a.catador_id
-        LEFT JOIN calidad.hojas_catacion_cva h ON h.sesion_id = a.sesion_id AND h.catador_id = a.catador_id
+        LEFT JOIN calidad.hojas_catacion_cva h ON h.sesion_id = a.sesion_id AND h.muestra_sesion_id=:muestraId AND h.catador_id = a.catador_id
         WHERE a.sesion_id = :sesionId ORDER BY c.nombres, c.apellidos, a.catador_id`,
-      { replacements: { sesionId: flow.sesion_catacion_id }, transaction }) : [[]];
+      { replacements: { sesionId: flow.sesion_catacion_id,muestraId:flow.muestra_catacion_id }, transaction }) : [[]];
       return { preoferta_id: pre.id, codigo: pre.codigo_preoferta, ...flow,
         analisis_fisico: physical?.toJSON() ?? null, catadores, inspeccion:await this.inspeccionCampo(id,transaction) };
   }

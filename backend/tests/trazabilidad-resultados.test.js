@@ -4,7 +4,7 @@ import { resultadosPublicos } from '../modules/trazabilidad_escaneos/resultadosP
 
 const answers=value=>Object.fromEntries(['afectivaFragancia','afectivaAroma','afectivoSabor','afectivoSaborResidual','afectivoAcidez','afectivoDulzor',
   'afectivoBoca','afectivoGlobal','intensidadFragancia','intensidadAroma','intensidadSabor','intensidadSaborResidual','intensidadAcidez','intensidadDulzor','intensidadBoca'].map(key=>[key,value]));
-const sheet=(score,value=5,count=5)=>({puntaje_sca:score,catador_id:'ID-PRIVADO',nombre:'Nombre privado',detalle_evaluacion:{version:2,notaFinal:'Nota privada',
+const sheet=(score,value=5,count=1)=>({puntaje_sca:score,catador_id:'ID-PRIVADO',nombre:'Nombre privado',detalle_evaluacion:{version:3,notaFinal:'Nota privada',
   grupos:Array.from({length:count},(_,index)=>({numero:index+1,respuestas:answers(value)}))}});
 
 test('sin laboratorio ni catadores se conserva la ficha y no se inventa puntaje o perfil',()=>{
@@ -36,7 +36,7 @@ test('excluye puntuaciones inválidas, respeta escalas y deduplica descriptores 
   for(const value of [null,'',true,101,-1,'no-numérico'])assert.equal(resultadosPublicos(null,[sheet(value)]).catacion.puntaje_sca,null);
   const hoja=sheet(85,15);
   hoja.detalle_evaluacion.grupos[0].respuestas.descriptoresFragancia=['Jazmín',' Cacao '];
-  hoja.detalle_evaluacion.grupos[1].respuestas.descriptoresSabor=['cacao','Miel'];
+  hoja.detalle_evaluacion.grupos[0].respuestas.descriptoresSabor=['cacao','Miel'];
   const result=resultadosPublicos(null,[hoja]);
   assert.equal(result.catacion.perfil_sensorial.valoracion[0].value,null);
   assert.equal(result.catacion.perfil_sensorial.intensidad[0].value,15);

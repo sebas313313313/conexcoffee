@@ -39,13 +39,13 @@ export default function SensorialCafeResumen({ catadores = [], promedio, complet
       </figure>
       <div className="space-y-4">
         <figure className="rounded-xl border border-surface-200 bg-white p-3">
-          <figcaption className="text-sm font-semibold text-surface-900">Puntaje por grupo</figcaption>
-          <p className="mt-1 text-xs text-surface-500">{selected ? 'Puntaje registrado' : 'Promedio de las hojas'} · Escala 0–100 · 5 tazas evaluadas en conjunto por grupo</p>
-          {summary.hasGroups ? <div className="mt-4 grid grid-cols-5 gap-2" role="img" aria-label={`Puntajes por grupo: ${summary.groups.map(group=>`grupo ${group.number}, ${score(group.value)}${group.value===null?'':' puntos'}`).join('; ')}`}>
+          <figcaption className="text-sm font-semibold text-surface-900">Puntaje de la muestra</figcaption>
+          <p className="mt-1 text-xs text-surface-500">{selected ? 'Puntaje registrado' : 'Promedio de las hojas'} · Escala 0–100 · 5 tazas evaluadas en conjunto</p>
+          {summary.hasGroups ? <div className="mt-4 grid grid-cols-1 gap-2" role="img" aria-label={`Puntajes por grupo: ${summary.groups.map(group=>`grupo ${group.number}, ${score(group.value)}${group.value===null?'':' puntos'}`).join('; ')}`}>
             {summary.groups.map(group=><div key={group.number} className="min-w-0 text-center">
               <p className="text-[11px] font-semibold tabular-nums text-surface-700">{score(group.value)}</p>
               <div className="relative mt-1 h-28 overflow-hidden rounded-md bg-surface-100"><div className="absolute inset-x-0 bottom-0 rounded-md bg-brand-terracota" style={{height:`${group.value ?? 0}%`}} /></div>
-              <p className="mt-1 text-xs font-semibold text-surface-600">G{group.number}</p>
+              <p className="mt-1 text-xs font-semibold text-surface-600">Muestra</p>
               <p className="text-[10px] text-surface-400">{group.count} {group.count===1?'hoja':'hojas'}</p>
             </div>)}
           </div> : <p className="py-8 text-center text-sm text-surface-500">Sin puntajes por grupo registrados.</p>}
