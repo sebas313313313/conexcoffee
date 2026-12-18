@@ -19,15 +19,24 @@ export const submission = Joi.object({
   nombres: text(100), apellidos: text(100),
   correo_electronico: text(150).lowercase().email({ tlds: { allow: false } }),
   telefono_movil: text(20).pattern(/^\+?[0-9 ()-]{7,20}$/),
+  numero_documento: Joi.string().trim().max(25).pattern(/^\d+$/).when('condiciones_version', {
+    is: '2026-12-16', then: Joi.required(), otherwise: Joi.forbidden(),
+  }),
   departamento: text(50), municipio: text(50), variedad: text(100),
   proceso: Joi.string().valid('LAVADO', 'NATURAL', 'HONEY', 'ANAEROBICO', 'DOBLE_FERMENTACION', 'OTRO').required(),
   cantidad_sacos: Joi.number().integer().min(1).max(2147483647).required(),
   peso_total_kg: Joi.number().precision(2).min(0.01).max(99999999.99).required(),
   precio_kg_cop: Joi.number().precision(2).min(0.01).max(999999999999.99).required(),
-  condiciones_version: Joi.string().valid('2026-11-11').required(),
+  precio_carga_cop: Joi.number().precision(2).min(1.25).max(999999999999.99),
+  condiciones_version: Joi.string().valid('2026-11-11', '2026-12-16').required(),
   acepta_condiciones: Joi.boolean().valid(true).required(), captcha,
   imagenes_almacenamiento: Joi.array().length(3).items(Joi.string().max(7 * 1024 * 1024)
     .pattern(/^data:image\/(jpeg|png|webp|avif);base64,/i).required()).required(),
+}).custom((value, helpers) => {
+  if (value.precio_carga_cop !== undefined && Math.round(value.precio_carga_cop * 100 / 125) / 100 !== value.precio_kg_cop) {
+    return helpers.error('any.invalid', { precioInconsistente: true });
+  }
+  return value;
 });
 const acceptance = Joi.object({
   token, captcha,
@@ -37,9 +46,6 @@ const acceptance = Joi.object({
   contrasena: Joi.string().min(12).max(72, 'utf8').required(),
 });
 const directAcceptance = Joi.object({
-  tipo_documento: Joi.string().valid('CC', 'CE', 'NIT', 'PASAPORTE').default('CC'),
-  numero_documento: text(25).uppercase().pattern(/^[A-Z0-9-]+$/),
-  genero: Joi.string().valid('Masculino', 'Femenino', 'Otro', 'Prefiero no responder').default('Prefiero no responder'),
   contrasena: Joi.string().min(8).max(72, 'utf8').required(),
 });
 
@@ -47,7 +53,8 @@ function validate(schema, input) {
   const { error, value } = schema.validate(input, { stripUnknown: true });
   if (error) {
     const field = error.details[0].path[0];
-    const message = field === 'imagenes_almacenamiento' ? 'Adjunta las 3 imágenes obligatorias del almacenamiento del café (máximo 5 MB por imagen).'
+    const message = error.details[0].context?.precioInconsistente ? 'El precio por carga debe coincidir con su equivalente por kilogramo.'
+      : field === 'imagenes_almacenamiento' ? 'Adjunta las 3 imágenes obligatorias del almacenamiento del café (máximo 5 MB por imagen).'
       : field === 'contrasena' ? 'Usa una contraseña de al menos 8 caracteres y máximo 72 bytes.'
       : field === 'acepta_condiciones' || field === 'condiciones_version' ? 'Acepta las condiciones vigentes para publicar.'
         : `Revisa el campo ${field?.replaceAll('_', ' ') || 'solicitado'}.`;
@@ -131,9 +138,15 @@ router.post('/:id/invitar', ...companyOnly, handle(async (req, res) => {
   const { id } = validate(Joi.object({ id: Joi.string().uuid().required() }), req.params);
   reply(res, await ofertasExternasService.invite(req.userId, id), 201);
 }));
+router.post('/:id/preparar-aceptacion', ...companyOnly, handle(async (req, res) => {
+  const { id } = validate(Joi.object({ id: Joi.string().uuid().required() }), req.params);
+  res.set('Cache-Control', 'no-store');
+  reply(res, await ofertasExternasService.prepareDirectAcceptance(req.userId, id));
+}));
 router.post('/:id/aceptar', ...companyOnly, handle(async (req, res) => {
   const { id } = validate(Joi.object({ id: Joi.string().uuid().required() }), req.params);
   const body = validate(directAcceptance, req.body);
+  res.set('Cache-Control', 'no-store');
   reply(res, await ofertasExternasService.acceptDirect(req.userId, id, body), 201);
 }));
 

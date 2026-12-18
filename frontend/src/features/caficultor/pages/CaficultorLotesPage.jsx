@@ -6,6 +6,8 @@ import {
   Pencil,
 } from 'lucide-react';
 import { QueryState } from '@/components/feedback';
+import { MANEJOS_LOTE } from '@/lib/constants';
+import { useCaficultor } from '@/hooks/useCaficultor';
 import {
   useLotes,
   useCrearLote,
@@ -19,6 +21,7 @@ import {
 } from '../components';
 
 export default function CaficultorLotesPage() {
+  const { variedades } = useCaficultor();
   const lotesQuery = useLotes();
   const lotes = lotesQuery.data ?? [];
   const fincasQuery = useFincas();
@@ -44,11 +47,11 @@ export default function CaficultorLotesPage() {
   });
 
   const handleGuardarNuevoLote = (nuevoLote) => {
-    crearLote.mutate(nuevoLote);
+    return crearLote.mutateAsync(nuevoLote);
   };
 
   const handleGuardarEdicionLote = (loteActualizado) => {
-    actualizarLote.mutate(loteActualizado);
+    return actualizarLote.mutateAsync(loteActualizado);
   };
 
   const abrirEdicionLote = (l) => {
@@ -71,10 +74,10 @@ export default function CaficultorLotesPage() {
       <div className="bg-white rounded-2xl p-6 border border-stone-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold text-stone-900 tracking-tight">
-            Mis lotes de café
+            Mis lotes y variedades cultivadas
           </h1>
           <p className="text-xs sm:text-sm text-stone-500 mt-0.5">
-            Gestión de parcelas y lotes agronómicos, variedades cultivadas y densidad de siembra.
+            Consulta las variedades, el manejo agronómico y los detalles de tus lotes.
           </p>
         </div>
 
@@ -108,7 +111,6 @@ export default function CaficultorLotesPage() {
       </div>
 
       {/* Tabla Oficial de Lotes */}
-      {/* Columnas: N° del lote, Lote, Variedad de café (en color negro), Número de árboles, Distancia de árboles, Finca, Acciones (Editar y Ver) */}
       <div className="bg-white rounded-2xl border border-stone-200 shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs text-stone-600">
@@ -118,7 +120,7 @@ export default function CaficultorLotesPage() {
                 <th className="py-3.5 px-4">Lote</th>
                 <th className="py-3.5 px-4">Variedad de Café</th>
                 <th className="py-3.5 px-4 text-center">Número de Árboles</th>
-                <th className="py-3.5 px-4 text-center">Distancia de Árboles</th>
+                <th className="py-3.5 px-4">Manejo agronómico</th>
                 <th className="py-3.5 px-4">Finca</th>
                 <th className="py-3.5 px-4 text-right">Acciones</th>
               </tr>
@@ -144,10 +146,10 @@ export default function CaficultorLotesPage() {
                       {l.variedad} ({l.especie})
                     </td>
                     <td className="py-4 px-4 text-center font-mono font-bold text-stone-800">
-                      {l.numeroArboles ? l.numeroArboles.toLocaleString('es-CO') : '—'}
+                      {l.numeroArboles?.toLocaleString('es-CO') ?? '—'}
                     </td>
-                    <td className="py-4 px-4 text-center font-mono text-stone-700">
-                      {l.distanciaArboles ? `${l.distanciaArboles} m` : '—'}
+                    <td className="py-4 px-4 text-stone-700">
+                      {MANEJOS_LOTE[l.tipo_manejo] ?? 'Por registrar'}
                     </td>
                     <td className="py-4 px-4 font-medium text-stone-800">
                       {l.fincaNombre}
@@ -181,12 +183,13 @@ export default function CaficultorLotesPage() {
       </div>
 
       {/* Componentes Modales Modulares */}
-      <RegistrarLoteModal
+      {modalRegistroLote && <RegistrarLoteModal
         isOpen={modalRegistroLote}
         onClose={() => setModalRegistroLote(false)}
         fincas={fincas}
+        variedades={variedades}
         onGuardar={handleGuardarNuevoLote}
-      />
+      />}
 
       {modalEditarLote && loteEdicion && (
         <EditarLoteModal
@@ -194,6 +197,7 @@ export default function CaficultorLotesPage() {
           isOpen={modalEditarLote}
           onClose={() => setModalEditarLote(false)}
           lote={loteEdicion}
+          variedades={variedades}
           onGuardar={handleGuardarEdicionLote}
         />
       )}

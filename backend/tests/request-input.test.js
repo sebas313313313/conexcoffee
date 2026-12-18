@@ -88,6 +88,28 @@ test('exige contrato para nuevas operaciones y preserva el webhook firmado', asy
   assert.deepEqual((await request(app).post('/api/web-push/subscription').send({ subscription, usuario_id: 'ajeno' }).expect(200)).body, { subscription });
 });
 
+test('la empresa solo puede enviar la contraseña al vincular una oferta externa', async () => {
+  const prefix = '/api/ofertas-productores-externos/example';
+  const fields = { numero_documento: '123456789', tipo_documento: 'CE', empresa_id: 'otra', contrasena: 'Prueba12345' };
+  assert.deepEqual((await request(app).post(`${prefix}/preparar-aceptacion`).send(fields).expect(200)).body, {});
+  assert.deepEqual((await request(app).post(`${prefix}/aceptar`).send(fields).expect(200)).body, { contrasena: fields.contrasena });
+});
+
+test('el registro de una finca admite el documento adjunto y descarta las columnas internas', async () => {
+  const certificacion_pdf = { nombre: 'Certificado.pdf', base64: 'YWJj' };
+  const result = await request(app).post('/api/fincas')
+    .send({ certificacion_pdf, certificacion_pdf_nombre: 'Otro.pdf', certificacion_pdf_bytes: 'otro', historia_familiar: 'Una finca familiar' }).expect(200);
+  assert.deepEqual(result.body, { certificacion_pdf, historia_familiar: 'Una finca familiar' });
+});
+
+test('el registro de preofertas admite adjuntos y descripción junto al precio editable', async () => {
+  const datos = { analisis_adjuntos: { fisico: { nombre: 'Analisis.pdf', base64: 'YWJj' } },
+    descripcion_proceso: 'Proceso lavado.', precio_esperado_cop: 2450000 };
+  const result = await request(app).post('/api/preofertas')
+    .send({ ...datos, contenido: 'ignorado', propietario_id: 'ajeno' }).expect(200);
+  assert.deepEqual(result.body, datos);
+});
+
 test('normalizadores de servicio tampoco copian campos internos inesperados', () => {
   const finca = new FincaService({}).normalize({ nombre_finca: 'La finca', id: 'ajeno', fecha_creacion: 'inventada', saldo: 100 });
   assert.equal(finca.nombre_finca, 'La finca');

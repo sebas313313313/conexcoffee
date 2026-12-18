@@ -170,12 +170,12 @@ export default function CaficultorFincasPage() {
       </div>
 
       {/* Componentes Modales Modulares */}
-      <RegistrarFincaModal
+      {modalRegistroFinca && <RegistrarFincaModal
         empresaVinculada={empresaVinculada}
         isOpen={modalRegistroFinca}
         onClose={() => setModalRegistroFinca(false)}
         onGuardar={handleGuardarNuevaFinca}
-      />
+      />}
 
       {modalEditarFinca && fincaEdicion && (
         <EditarFincaModal

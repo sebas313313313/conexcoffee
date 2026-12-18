@@ -58,17 +58,25 @@ try {
   const input = { preoferta_id: pre.id, token_qr_muestra_lab: lab.token_qr_externo,
     token_qr_muestra_comercial: comercial.token_qr_externo, fecha_visita: new Date(),
     estibas_madera_presentes: false, lugar_limpio_ventilado: true, empaque_bolsa_hermetica: true,
-    humedad_pergamino_porcentaje: 10.5, fotos_evidencia: [], observaciones_tecnicas: 'Instalar estibas',
+    humedad_pergamino_porcentaje: 11, humedad_relativa_ambiente: 65.5,
+    fotos_evidencia: ['finca', 'productor', 'almacenamiento', 'cultivo', 'beneficiadero', 'secado', 'oferta', 'muestras'].map((tipo) => ({
+      tipo, nombre: `${tipo}.webp`, url: `/api/imagenes/inspecciones-prueba-${tipo}.webp`,
+    })), observaciones_tecnicas: 'Instalar estibas',
     // Estos valores no deben poder sustituir la identidad ni los seriales reales.
     asistente_tecnico_id: randomUUID(), codigo_precinto_muestra_comercial: 'FALSO' };
   await assert.rejects(muestrasService.preparar(actor, { ...input, token_qr_muestra_lab: saco.token_qr_externo }, transaction), /para sacos/);
   await assert.rejects(muestrasService.preparar({ id: randomUUID(), rol_principal: 'ASISTENTE_TECNICO' }, input, transaction), /no está asignada/);
   const service = new InspeccionService(new InspeccionRepository());
+  await assert.rejects(service.create({ ...input, humedad_pergamino_porcentaje: 11.01 }, { transaction, muestrasActor: actor }), { statusCode: 422 });
+  await assert.rejects(service.create({ ...input, fotos_evidencia: input.fotos_evidencia.slice(0, -1) }, { transaction, muestrasActor: actor }), { statusCode: 422 });
   const inspection = await service.create(input, { transaction, muestrasActor: actor });
   assert.equal(inspection.asistente_tecnico_id, profile.tecnico_id);
   assert.equal(inspection.codigo_precinto_muestra_lab, lab.codigo_suncho_precinto);
   assert.equal(inspection.codigo_precinto_muestra_comercial, comercial.codigo_suncho_precinto);
   assert.equal(inspection.resultado_inspeccion, 'SUBSANABLE');
+  assert.equal(Number(inspection.humedad_pergamino_porcentaje), 11);
+  assert.equal(Number(inspection.humedad_relativa_ambiente), 65.5);
+  assert.deepEqual(inspection.fotos_evidencia, input.fotos_evidencia);
   for (const [precinto,destino] of [[lab,'LABORATORIO'],[comercial,'COMERCIAL']]) {
     await precinto.reload({ transaction });
     assert.equal(precinto.estado, 'VINCULADO_A_MUESTRA');
@@ -86,6 +94,7 @@ try {
     assert.equal(publicSample.tipo_precinto, 'MUESTRA');
     assert.equal(publicSample.muestra_destino, 'LABORATORIO');
     assert.equal(Number(publicSample.peso_neto_kg), 1);
+    assert.deepEqual(publicSample.imagenes_cafe.map(({ tipo }) => tipo), ['finca', 'almacenamiento', 'cultivo', 'beneficiadero', 'secado', 'oferta', 'muestras']);
   } finally { sequelize.query = oldQuery; }
   // Savepoint: una escritura rechazada por PostgreSQL no aborta la prueba exterior.
   await sequelize.query('SAVEPOINT tipo_saco', { transaction });

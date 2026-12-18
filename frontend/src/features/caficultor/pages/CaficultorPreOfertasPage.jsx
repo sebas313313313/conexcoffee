@@ -193,12 +193,12 @@ export default function CaficultorPreOfertasPage() {
       </div>
 
       {/* Componentes Modales Modulares */}
-      <RegistrarPreOfertaModal
+      {modalRegistro && <RegistrarPreOfertaModal
         isOpen={modalRegistro}
         onClose={() => setModalRegistro(false)}
         lotes={lotes}
         onGuardar={handleGuardarNuevaPreOferta}
-      />
+      />}
 
       {modalEditar && preofertaEdicion && (
         <EditarPreOfertaModal

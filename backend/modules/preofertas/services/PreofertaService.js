@@ -2,6 +2,7 @@ import { Op } from 'sequelize';
 import BaseService from '../../baseService.js';
 import { pickInput } from '../../../middleware/requestInput.js';
 import { resourceFields } from '../../../middleware/requestContracts.js';
+import { parseAnalisisAdjuntos, tiposAnalisis } from '../analisisAdjuntos.js';
 import { sequelize } from '../../../config/database.js';
 import { DomainError } from '../../../utils/DomainError.js';
 import { ERROR_CATALOG } from '../../../utils/errorCatalog.js';
@@ -26,6 +27,10 @@ const MAP_SECADO = {
   SOL_PATIO: 'SOL_PATIO',
   SILO_MECANICO: 'SILO_MECANICO',
   'SECADO MECÁNICO': 'SILO_MECANICO',
+  MECANICO_DINAMICO: 'SILO_MECANICO',
+  MECANICO_ESTATICO: 'SILO_MECANICO',
+  MECANICO_DESHUMIDIFICACION: 'SILO_MECANICO',
+  SOLAR: 'SOL_MARQUESINA',
   CAMA_AFRICANA: 'CAMA_AFRICANA',
   'CAMAS AFRICANAS': 'CAMA_AFRICANA',
 };
@@ -217,6 +222,13 @@ class PreofertaService extends BaseService {
     // El código/estado también pueden provenir de operaciones internas; el DTO
     // HTTP impide editar estos campos por el endpoint genérico.
     const payload = pickInput(data, [...resourceFields.preofertas, 'codigo_preoferta', 'estado']);
+    if (data.descripcion_proceso !== undefined && data.descripcion_proceso !== null) {
+      if (typeof data.descripcion_proceso !== 'string' || data.descripcion_proceso.length > 500) {
+        throw new DomainError(ERROR_CATALOG.VALIDATION_ERROR.code,
+          'La descripción del proceso debe tener hasta 500 caracteres.', 'descripcion_proceso', 422);
+      }
+      payload.descripcion_proceso = data.descripcion_proceso.trim() || null;
+    }
     if (proceso) payload.proceso = proceso;
     if (secado) payload.secado = secado;
     if (estado) payload.estado = estado;
@@ -248,19 +260,80 @@ class PreofertaService extends BaseService {
       data.codigo ||
       `PRE-${year}-${String(count + 1 + Math.floor(Math.random() * 900)).padStart(4, '0')}`;
 
-    const ids = await this.resolveIds(data);
-    const payload = this.normalize({ ...data, ...ids, codigo_preoferta }, true);
+    let origen = data;
+    if (options.userRole === 'CAFICULTOR') {
+      const { loteId } = data;
+      if (!loteId || !IS_UUID.test(String(loteId))) {
+        throw new DomainError(ERROR_CATALOG.VALIDATION_ERROR.code, 'Selecciona un lote de café de tu finca.', 'loteId', 422);
+      }
+      const secado = MAP_SECADO[String(data.secado ?? data.tipoSecado ?? '').trim().toUpperCase()];
+      if (!secado) throw new DomainError(ERROR_CATALOG.VALIDATION_ERROR.code,
+        'Selecciona el tipo de secado en la preoferta.', 'secado', 422);
+      const precioIngresado = data.precio_esperado_cop ?? data.precioEstimadoCop ?? data.precio_estimado_cop;
+      const precio = typeof precioIngresado === 'number' || typeof precioIngresado === 'string' ? Number(precioIngresado) : NaN;
+      if (!(precio >= 0.01 && precio <= 999999999999.99)) throw new DomainError(ERROR_CATALOG.VALIDATION_ERROR.code,
+        'Ingresa un precio estimado por carga válido.', 'precio_esperado_cop', 422);
+
+      const [rows] = await sequelize.query(`SELECT l.finca_id, f.caficultor_id, l.variedad_id
+        FROM agronomia.lotes_cultivo l JOIN agronomia.fincas f ON f.id = l.finca_id
+        JOIN personas.caficultores c ON c.id = f.caficultor_id
+        WHERE l.id = :loteId AND c.usuario_id = :uid`, {
+        replacements: { loteId, uid: options.userId }, transaction: options.transaction,
+      });
+      const lote = rows[0];
+      if (!lote) throw new DomainError(ERROR_CATALOG.NOT_FOUND.code, 'No se encontró el lote en tus fincas.', 'loteId', 404);
+      const { finca_id, caficultor_id, variedad_id } = lote;
+      origen = { ...data, finca_id, caficultor_id, variedad_id, secado, precio_esperado_cop: precio };
+    }
+    const ids = await this.resolveIds(origen);
+    const payload = this.normalize({ ...origen, ...ids, codigo_preoferta }, true);
     payload.estado=initialState;
     delete payload.asistente_tecnico_id;
     delete payload.laboratorio_asignado_id;
     delete payload.motivo_decision;
     delete payload.fecha_decision;
 
-    return await super.create(payload, options);
+    const files = options.userRole === 'CAFICULTOR' ? parseAnalisisAdjuntos(data.analisis_adjuntos) : [];
+    if (!files.length) return super.create(payload, options);
+
+    const save = async (transaction) => {
+      const offer = await super.create(payload, { ...options, transaction, logging: false });
+      await this.repository.saveAnalysisFiles(offer.id, files, transaction);
+      return offer;
+    };
+    return options.transaction ? save(options.transaction) : sequelize.transaction(save);
+  }
+
+  landingPrice(userId, transaction) {
+    return this.repository.findLandingPrice(userId, transaction);
+  }
+
+  analysisFiles(id, userId, transaction) {
+    if (!IS_UUID.test(id)) return [];
+    return this.repository.findAnalysisFiles(id, userId, null, transaction);
+  }
+
+  async analysisFile(id, userId, tipo, transaction) {
+    const [file] = IS_UUID.test(id) && tiposAnalisis.includes(tipo)
+      ? await this.repository.findAnalysisFiles(id, userId, tipo, transaction) : [];
+    if (!file) throw new DomainError(ERROR_CATALOG.NOT_FOUND.code, 'No se encontró el análisis adjunto.', null, 404);
+    return file;
   }
 
   async update(id, data, options = {}) {
     const payload = this.normalize(data, false);
+    if (options.userRole === 'CAFICULTOR') {
+      const [rows] = await sequelize.query(`SELECT 1 FROM cosechas.preofertas p
+        JOIN personas.caficultores c ON c.id = p.caficultor_id
+        WHERE p.id = :id AND c.usuario_id = :uid`, {
+        replacements: { id, uid: options.userId }, transaction: options.transaction,
+      });
+      if (!rows.length) throw new DomainError(ERROR_CATALOG.NOT_FOUND.code, 'No se encontró la preoferta en tu cuenta.', null, 404);
+      delete payload.finca_id;
+      delete payload.caficultor_id;
+      delete payload.variedad_id;
+      delete payload.secado;
+    }
     // La asignación solo se modifica mediante la operación autorizada.
     delete payload.asistente_tecnico_id;
     delete payload.laboratorio_asignado_id;

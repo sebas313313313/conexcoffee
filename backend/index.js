@@ -118,7 +118,9 @@ app.options('*', cors(corsOptions));
 app.use(generalLimiter);
 app.use(ddosShield);
 const imageJson = express.json({ limit: '32mb' });
+const preofferJson = express.json({ limit: '9mb' });
 const normalJson = express.json();
+app.post(/^\/api\/preofertas\/?$/, preofferJson);
 app.use((req, res, next) => /^\/api\/(imagenes|fincas|inspecciones-campo|publicaciones-blog|ofertas-productores-externos)(\/|$)/.test(req.path)
   ? imageJson(req, res, error => next(error?.type === 'entity.too.large' ? Object.assign(error, { statusCode: 413, message: 'Las imágenes exceden el tamaño máximo de la solicitud' }) : error)) : normalJson(req, res, next));
 app.use(express.urlencoded({ extended: true }));

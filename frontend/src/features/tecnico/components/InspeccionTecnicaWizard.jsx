@@ -17,7 +17,7 @@ import toast from 'react-hot-toast';
 import { getErrorMessage } from '@/lib/axios';
 import { useTecnico } from '@/hooks/useTecnico';
 import { inspectionConditions,inspectionAssessment } from '../lib/condicionesInspeccion';
-import { prepararFotoInspeccion, fotosInspeccionPayload } from '../lib/fotosInspeccion';
+import { prepararFotoInspeccion, fotosInspeccionPayload, fotosRequeridas, maximoTotalFotos } from '../lib/fotosInspeccion';
 import PrecintoCamera from './PrecintoCamera';
 import LectorContinuoSacos from './LectorContinuoSacos';
 import { pesoSacoValido } from '../lib/colaSacos';
@@ -27,6 +27,8 @@ const EMPAQUES_HERMETICOS = [
   { id: 'Greco', label: 'Bolsa Hermética Greco' },
   { id: 'OTRO', label: 'Otra bolsa hermética de barrera' },
 ];
+const HUMEDAD_CAFE_MIN = 10;
+const HUMEDAD_CAFE_MAX = 11;
 
 function InspeccionTecnicaForm({
   isOpen,
@@ -48,19 +50,14 @@ function InspeccionTecnicaForm({
     lugar_limpio_ventilado: null,
     empaque_bolsa_hermetica: null,
     tipo_empaque_hermetico: 'GrainPro',
-    temperatura_ambiente_c: 21.5,
     observaciones_tecnicas: '',
     resultado_inspeccion: '',
   });
 
   // Paso 2: Humedad y Fotos
   const [humedad, setHumedad] = useState('');
-  const [fotos, setFotos] = useState({
-    almacenamiento: null,
-    finca: null,
-    humedad_evidencia: null,
-    sacos: null,
-  });
+  const [humedadAmbiente, setHumedadAmbiente] = useState('');
+  const [fotos, setFotos] = useState({});
   const [leyendoFotos,setLeyendoFotos] = useState({});
   const lecturasFoto = useRef({});
   useEffect(()=>()=>{lecturasFoto.current={};},[]);
@@ -94,10 +91,14 @@ function InspeccionTecnicaForm({
   const assessment=inspectionAssessment(condiciones);
   const leyendoFoto=Object.values(leyendoFotos).some(Boolean);
 
-  // Validación de Humedad: 10.0% a 11.0% (Límite crítico 12.5%)
-  const numHumedad = parseFloat(humedad);
-  const humedadValida = !isNaN(numHumedad) && numHumedad >= 10.0 && numHumedad <= 11.0;
-  const excedeExportable = !isNaN(numHumedad) && numHumedad > 12.5;
+  const numHumedad = Number(humedad);
+  const humedadValida = numHumedad >= HUMEDAD_CAFE_MIN && numHumedad <= HUMEDAD_CAFE_MAX;
+  const numHumedadAmbiente = humedadAmbiente === '' ? null : Number(humedadAmbiente);
+  const humedadAmbienteValida = numHumedadAmbiente === null || (numHumedadAmbiente >= 0 && numHumedadAmbiente <= 100);
+  const fotosCargadas = fotosRequeridas.filter(([tipo]) => fotos[tipo]).length;
+  const totalFotos = Object.values(fotos).reduce((total, foto) => total + (foto?.bytes ?? 0), 0);
+  const fotosValidas = fotosCargadas === fotosRequeridas.length && totalFotos <= maximoTotalFotos;
+  const puedeAvanzarPaso2 = humedadValida && humedadAmbienteValida && fotosValidas && !leyendoFoto;
 
   const handleFotoChange = async (e, tipo) => {
     const file = e.target.files?.[0];
@@ -135,25 +136,7 @@ function InspeccionTecnicaForm({
   };
 
   const avanzarPaso2 = () => {
-    if(leyendoFoto){toast.error('Espera a que termine de cargarse la foto.');return;}
-    if (isNaN(numHumedad)) {
-      toast.error('Ingresa la medición de humedad del hidrómetro.');
-      return;
-    }
-
-    if (!humedadValida) {
-      toast.error(
-        `BLOQUEO DE CALIDAD: La humedad (${numHumedad}%) debe estar entre 10.0% y 11.0% para garantizar máximo 12.5% en trilla verde.`
-      );
-      return;
-    }
-
-    if (!fotos.almacenamiento) {
-      toast.error('Adjunta al menos la foto de evidencia de almacenamiento.');
-      return;
-    }
-
-    setPaso(3);
+    if (puedeAvanzarPaso2) setPaso(3);
   };
 
   const validarMuestra = async (destino, codigo) => {
@@ -212,7 +195,11 @@ function InspeccionTecnicaForm({
   const handleFinalizar = async (e) => {
     e.preventDefault();
     if(loading || leyendoFoto || scanTarget==='SACO')return;
-    if(!fotos.almacenamiento || !humedadValida){setPaso(2);toast.error('Revisa la humedad y adjunta la foto de almacenamiento.');return;}
+    if (!puedeAvanzarPaso2) {
+      setPaso(2);
+      toast.error(`Revisa las mediciones de humedad y las ${fotosRequeridas.length} fotos de la inspección.`);
+      return;
+    }
     if(!preofertaActivaId){toast.error('Selecciona la preoferta asignada antes de registrar la visita.');return;}
     if(!assessment.complete || (assessment.requiresNotes && !condiciones.observaciones_tecnicas.trim())){setPaso(1);toast.error('Completa las condiciones y las observaciones de incumplimiento.');return;}
     if (!muestras.LABORATORIO.precinto || !muestras.COMERCIAL.precinto) {
@@ -233,7 +220,7 @@ function InspeccionTecnicaForm({
         empaque_bolsa_hermetica: condiciones.empaque_bolsa_hermetica,
         tipo_empaque_hermetico: condiciones.empaque_bolsa_hermetica?condiciones.tipo_empaque_hermetico:null,
         humedad_pergamino_porcentaje: numHumedad,
-        temperatura_ambiente_c: condiciones.temperatura_ambiente_c,
+        humedad_relativa_ambiente: numHumedadAmbiente,
         muestra_lab_extraida_gramos: 1000,
         muestra_comercial_sellada_kg: 5.0,
         token_qr_muestra_lab: muestras.LABORATORIO.precinto.token_qr_externo,
@@ -374,182 +361,85 @@ function InspeccionTecnicaForm({
             </div>
           )}
 
-          {/* PASO 2: MEDICIÓN DE HUMEDAD Y FOTOS (AZURE CLOUD) */}
           {paso === 2 && (
-            <div className="space-y-4 animate-in fade-in duration-200">
-              <div className="p-4 rounded-2xl border border-surface-200 bg-surface-50 space-y-3">
-                <div className="flex items-center justify-between">
-                  <label className="font-bold text-surface-900 text-xs uppercase tracking-wider">
-                    Medición con Hidrómetro Digital *
-                  </label>
-                  <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-surface-200 text-surface-700">
-                    Rango óptimo: 10.0% – 11.0%
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <div className="relative flex-1">
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="5"
-                      max="25"
-                      required
-                      placeholder="Ej. 10.45"
-                      value={humedad}
-                      onChange={(e) => setHumedad(e.target.value)}
-                      className="w-full px-4 py-2.5 text-lg font-bold rounded-xl border border-surface-300 bg-white text-surface-900"
-                    />
-                    <span className="absolute right-4 top-3 font-bold text-surface-400">
-                      %
-                    </span>
+            <div className="space-y-4">
+              <section aria-label="Mediciones de humedad" className="space-y-3 rounded-2xl border border-surface-200 bg-surface-50 p-4">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="inspeccion-humedad-cafe" className="block text-xs font-semibold text-surface-900">
+                      Humedad del café en almacenamiento *
+                    </label>
+                    <div className="relative mt-1.5">
+                      <input id="inspeccion-humedad-cafe" type="number" step="0.01" min={HUMEDAD_CAFE_MIN} max={HUMEDAD_CAFE_MAX}
+                        required placeholder="Ej. 10,45" value={humedad} onChange={(e) => setHumedad(e.target.value)}
+                        aria-describedby="inspeccion-rango-cafe" aria-invalid={humedad !== '' && !humedadValida}
+                        className="w-full rounded-xl border border-surface-300 bg-white px-3 py-2 pr-8 text-sm text-surface-900" />
+                      <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-surface-500" aria-hidden="true">%</span>
+                    </div>
+                    <p id="inspeccion-rango-cafe" className="mt-1 text-xs text-surface-600">
+                      Rango permitido: {HUMEDAD_CAFE_MIN} % a {HUMEDAD_CAFE_MAX} %.
+                    </p>
                   </div>
-                  <div className="w-36">
-                    <input
-                      type="number"
-                      step="0.1"
-                      placeholder="Temp °C"
-                      value={condiciones.temperatura_ambiente_c}
-                      onChange={(e) =>
-                        setCondiciones({
-                          ...condiciones,
-                          temperatura_ambiente_c: parseFloat(e.target.value) || '',
-                        })
-                      }
-                      className="w-full px-3 py-2.5 text-sm rounded-xl border border-surface-200 bg-white"
-                    />
-                    <span className="text-[10px] text-surface-500 block text-center mt-0.5">
-                      Temp. Ambiente
-                    </span>
+                  <div>
+                    <label htmlFor="inspeccion-humedad-ambiente" className="block text-xs font-semibold text-surface-900">Humedad ambiente</label>
+                    <div className="relative mt-1.5">
+                      <input id="inspeccion-humedad-ambiente" type="number" step="0.1" min="0" max="100"
+                        placeholder="Ej. 68,5" value={humedadAmbiente} onChange={(e) => setHumedadAmbiente(e.target.value)}
+                        aria-describedby="inspeccion-rango-ambiente" aria-invalid={!humedadAmbienteValida}
+                        className="w-full rounded-xl border border-surface-300 bg-white px-3 py-2 pr-8 text-sm text-surface-900" />
+                      <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-surface-500" aria-hidden="true">%</span>
+                    </div>
+                    <p id="inspeccion-rango-ambiente" className={`mt-1 text-xs ${humedadAmbienteValida ? 'text-surface-600' : 'text-danger-700'}`}>
+                      Opcional. Entre 0 % y 100 %.
+                    </p>
                   </div>
                 </div>
-
-                {/* Semáforo Bloqueante */}
                 {humedad !== '' && (
-                  <div
-                    className={`p-3 rounded-xl border text-xs flex items-start gap-2.5 ${
-                      humedadValida
-                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                        : 'bg-red-50 border-red-200 text-red-800'
-                    }`}
-                  >
-                    {humedadValida ? (
-                      <>
-                        <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
-                        <div>
-                          <span className="font-bold block">
-                            Humedad en Rango Conforme ({numHumedad}%)
-                          </span>
-                          <span>
-                            Cumple el protocolo de café especial en pergamino seco. Protegido
-                            contra el umbral crítico de 12.5% al trillar a verde.
-                          </span>
-                        </div>
-                      </>
-                    ) : (
-                      <>
-                        <ShieldAlert className="h-5 w-5 text-red-600 shrink-0 mt-0.5" />
-                        <div>
-                          <span className="font-bold block">
-                            ¡ALERTA BLOQUEANTE! ({numHumedad}%)
-                          </span>
-                          <span>
-                            {excedeExportable
-                              ? `Humedad crítica superior al límite exportable (12.5%). No es apto para precintar ni exportar.`
-                              : numHumedad < 10.0
-                              ? `Grano sobresecado (< 10.0%). Peligro de daño físico y pérdida de taza.`
-                              : `Humedad entre 11.01% y 12.5%. Requiere acondicionamiento y mayor secado en finca antes de precintar.`}
-                          </span>
-                        </div>
-                      </>
-                    )}
-                  </div>
+                  <p className={`flex items-center gap-2 rounded-xl border p-3 text-xs font-semibold ${humedadValida
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-danger-200 bg-danger-50 text-danger-700'}`} aria-live="polite">
+                    {humedadValida ? <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" /> : <ShieldAlert className="size-4 shrink-0" aria-hidden="true" />}
+                    {humedadValida ? 'Humedad del café dentro del rango.'
+                      : numHumedad < HUMEDAD_CAFE_MIN ? 'La humedad del café está por debajo del mínimo para continuar.'
+                        : 'La humedad del café supera el máximo del 11 %. Revisa la medición antes de continuar.'}
+                  </p>
                 )}
-              </div>
+              </section>
 
-              {/* Evidencias preparadas al seleccionar para conservarlas durante la inspección. */}
-              <div className="p-4 rounded-2xl border border-surface-200 bg-surface-50 space-y-3">
-                <div className="flex items-center justify-between">
-                  <h4 className="font-bold text-surface-800 text-xs uppercase tracking-wider flex items-center gap-1.5">
-                    <Camera className="h-4 w-4 text-brand-terracota" />
-                    Fotos de evidencia de la inspección
+              <section aria-label="Fotos de evidencia" className="space-y-3 rounded-2xl border border-surface-200 bg-surface-50 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className="flex items-center gap-1.5 text-xs font-bold text-surface-900">
+                    <Camera className="size-4 text-brand-terracota" aria-hidden="true" /> Fotos de evidencia de la inspección
                   </h4>
-                  <span className="text-[11px] text-surface-500">
-                    JPG, PNG, WebP o AVIF (máx. 5 MB)
-                  </span>
+                  <span aria-live="polite" className="text-xs font-medium text-surface-700">{fotosCargadas} de {fotosRequeridas.length} fotos obligatorias</span>
                 </div>
-
-                {leyendoFoto && <p role="status" className="text-sm text-surface-600">Leyendo foto… Espera antes de continuar.</p>}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="p-3 bg-white rounded-xl border border-surface-200 space-y-2">
-                    <span className="text-xs font-semibold text-surface-700 block">
-                      1. Almacenamiento / Estibas *
-                    </span>
-                    {fotos.almacenamiento ? (
-                      <div className="relative h-28 rounded-lg overflow-hidden border border-surface-200">
-                        <img
-                          src={fotos.almacenamiento.url}
-                          alt="Almacenamiento"
-                          className="w-full h-full object-cover"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => quitarFoto('almacenamiento')}
-                          className="absolute top-1 right-1 bg-black/60 text-white p-1 rounded-full hover:bg-black"
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </div>
-                    ) : (
-                      <label className="flex flex-col items-center justify-center h-28 border-2 border-dashed border-surface-200 rounded-lg hover:bg-surface-50 cursor-pointer">
-                        <Upload className="h-5 w-5 text-surface-400 mb-1" />
-                        <span className="text-xs text-surface-500">Subir foto</span>
-                        <input
-                          type="file"
-                          accept="image/jpeg,image/png,image/webp,image/avif"
-                          disabled={leyendoFoto}
-                          className="hidden"
-                          onChange={(e) => handleFotoChange(e, 'almacenamiento')}
-                        />
-                      </label>
-                    )}
-                  </div>
-
-                  <div className="p-3 bg-white rounded-xl border border-surface-200 space-y-2">
-                    <span className="text-xs font-semibold text-surface-700 block">
-                      2. Finca / Beneficiadero
-                    </span>
-                    {fotos.finca ? (
-                      <div className="relative h-28 rounded-lg overflow-hidden border border-surface-200">
-                        <img
-                          src={fotos.finca.url}
-                          alt="Finca"
-                          className="w-full h-full object-cover"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => quitarFoto('finca')}
-                          className="absolute top-1 right-1 bg-black/60 text-white p-1 rounded-full hover:bg-black"
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </div>
-                    ) : (
-                      <label className="flex flex-col items-center justify-center h-28 border-2 border-dashed border-surface-200 rounded-lg hover:bg-surface-50 cursor-pointer">
-                        <Upload className="h-5 w-5 text-surface-400 mb-1" />
-                        <span className="text-xs text-surface-500">Subir foto</span>
-                        <input
-                          type="file"
-                          accept="image/jpeg,image/png,image/webp,image/avif"
-                          disabled={leyendoFoto}
-                          className="hidden"
-                          onChange={(e) => handleFotoChange(e, 'finca')}
-                        />
-                      </label>
-                    )}
-                  </div>
+                <p className="text-xs text-surface-600">JPG, PNG, WebP o AVIF. Hasta 5 MB por foto y 20 MB en total.</p>
+                {leyendoFoto && <p role="status" className="text-xs text-surface-600">Leyendo foto…</p>}
+                {totalFotos > maximoTotalFotos && <p role="alert" className="text-xs text-danger-700">Las fotos superan 20 MB en total. Reemplaza alguna por un archivo más liviano.</p>}
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {fotosRequeridas.map(([tipo, label]) => (
+                    <div key={tipo} className="min-w-0 space-y-2 rounded-xl border border-surface-200 bg-white p-2.5">
+                      <p className="text-xs font-semibold text-surface-700">{label} *</p>
+                      {fotos[tipo] ? (
+                        <div className="relative h-24 overflow-hidden rounded-lg border border-surface-200">
+                          <img src={fotos[tipo].url} alt={label} className="h-full w-full object-cover" />
+                          <button type="button" onClick={() => quitarFoto(tipo)}
+                            aria-label={`Quitar foto de ${label.toLowerCase()}`}
+                            className="absolute top-1 right-1 cursor-pointer rounded-full bg-black/60 p-1 text-white hover:bg-black">
+                            <X className="size-4" aria-hidden="true" />
+                          </button>
+                        </div>
+                      ) : (
+                        <label className="flex h-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-surface-200 text-surface-600 hover:bg-surface-50 focus-within:outline-brand-terracota">
+                          <Upload className="size-5" aria-hidden="true" />
+                          <span className="text-xs">{leyendoFotos[tipo] ? 'Leyendo…' : 'Subir foto'}</span>
+                          <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" disabled={leyendoFotos[tipo]}
+                            aria-label={`Subir foto de ${label.toLowerCase()}`} className="sr-only" onChange={(e) => handleFotoChange(e, tipo)} />
+                        </label>
+                      )}
+                    </div>
+                  ))}
                 </div>
-              </div>
+              </section>
             </div>
           )}
 
@@ -768,9 +658,9 @@ function InspeccionTecnicaForm({
               <button
                 type="button"
                 onClick={avanzarPaso2}
-                disabled={!humedadValida || leyendoFoto}
+                disabled={!puedeAvanzarPaso2}
                 className={`px-5 py-2 rounded-xl font-semibold text-xs flex items-center gap-1.5 shadow-md cursor-pointer ${
-                  humedadValida
+                  puedeAvanzarPaso2
                     ? 'bg-brand-terracota hover:bg-brand-terracota-dark text-white'
                     : 'bg-surface-200 text-surface-400 cursor-not-allowed'
                 }`}

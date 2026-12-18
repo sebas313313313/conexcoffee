@@ -8,6 +8,20 @@ import { ERROR_CATALOG } from '../../../utils/errorCatalog.js';
 import { normalizeFincaGallery } from '../galeria.js';
 
 const IS_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MAX_CERTIFICATE_BYTES = 3 * 1024 * 1024;
+
+function parseCertificate(file) {
+  const invalid = () => new DomainError(ERROR_CATALOG.VALIDATION_ERROR.code, 'Adjunta una certificación PDF válida de hasta 3 MB.', 'certificacion_pdf', 422);
+  const { nombre, base64 } = pickInput(file, ['nombre', 'base64']);
+  if (typeof nombre !== 'string' || nombre.length > 200 || !/^[^/\\\x00-\x1f\x7f]+\.pdf$/i.test(nombre)
+    || typeof base64 !== 'string' || base64.length > Math.ceil(MAX_CERTIFICATE_BYTES / 3) * 4
+    || base64.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) throw invalid();
+
+  const bytes = Buffer.from(base64, 'base64');
+  if (bytes.length > MAX_CERTIFICATE_BYTES || !bytes.subarray(0, 5).equals(Buffer.from('%PDF-'))
+    || !bytes.subarray(-1024).includes(Buffer.from('%%EOF'))) throw invalid();
+  return { certificacion_pdf_nombre: nombre, certificacion_pdf_bytes: bytes };
+}
 
 class FincaService extends BaseService {
   /**
@@ -151,8 +165,20 @@ class FincaService extends BaseService {
     const payload = this.normalize({ ...data, caficultor_id }, true);
     Object.assign(payload,normalizeFincaGallery(payload));
     this.validateEdition(payload);
-    const saved = await super.create(payload, options);
-    return (await this.conEmpresa([saved]))[0];
+    if (data.certificacion_pdf != null) Object.assign(payload, parseCertificate(data.certificacion_pdf));
+    const saved = await super.create(payload, { ...options, logging: false });
+    const { certificacion_pdf_bytes: _certificacion, ...record } = saved.toJSON();
+    return (await this.conEmpresa([record]))[0];
+  }
+
+  async certificate(id, actor) {
+    if (actor.userRole !== 'CAFICULTOR') throw new DomainError(ERROR_CATALOG.ROLE_UNAUTHORIZED.code,
+      'La certificación está disponible para el titular de la finca.', null, 403);
+    const caficultorId = await this.resolveCaficultorId({}, actor);
+    const finca = IS_UUID.test(id) && await this.repository.findCertificate(id, caficultorId);
+    if (!finca?.certificacion_pdf_bytes) throw new DomainError(ERROR_CATALOG.NOT_FOUND.code,
+      'No se encontró la certificación de esta finca.', null, 404);
+    return { nombre: finca.certificacion_pdf_nombre, bytes: finca.certificacion_pdf_bytes };
   }
 
   async update(id, data, options = {}) {

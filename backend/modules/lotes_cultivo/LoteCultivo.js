@@ -31,6 +31,13 @@ LoteCultivo.init(
       type: DataTypes.DECIMAL(3, 1),
       allowNull: true
     },
+    tipo_manejo: {
+      type: DataTypes.STRING(25), allowNull: true, validate: { isIn: [['ORGANICO', 'CONVENCIONAL']] },
+    },
+    tipo_secado: {
+      type: DataTypes.STRING(35), allowNull: true,
+      validate: { isIn: [['MECANICO_DINAMICO', 'MECANICO_ESTATICO', 'MECANICO_DESHUMIDIFICACION', 'SOLAR']] },
+    },
     tipo_sombra: {
       type: DataTypes.STRING(30),
       allowNull: true,

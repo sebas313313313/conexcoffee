@@ -68,6 +68,7 @@ Preoferta.init(
       type: DataTypes.DECIMAL(14, 2),
       allowNull: false
     },
+    descripcion_proceso: { type: DataTypes.STRING(500), allowNull: true },
     tipo_modalidad: {
       type: DataTypes.STRING(20),
       defaultValue: 'DIRECTA'

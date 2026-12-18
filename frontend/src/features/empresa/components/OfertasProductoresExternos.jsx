@@ -1,30 +1,51 @@
 import { useEffect, useState } from 'react';
-import { Button } from '@/components/ui';
+import { ModalBase } from '@/components/modals';
+import { Button, Input } from '@/components/ui';
 import { useEmpresa } from '@/hooks/useEmpresa';
 import { getErrorMessage } from '@/lib/axios';
+import DetalleOfertaLibreModal, { DatosOferta } from './DetalleOfertaLibreModal';
 
 const number = new Intl.NumberFormat('es-CO');
 const currency = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP' });
 const date = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeZone: 'America/Bogota' });
+const time = new Intl.DateTimeFormat('es-CO', { timeStyle: 'short', timeZone: 'America/Bogota' });
 const processes = { LAVADO: 'Lavado', NATURAL: 'Natural', HONEY: 'Honey', ANAEROBICO: 'Anaeróbico', DOBLE_FERMENTACION: 'Doble fermentación', OTRO: 'Otro' };
+const photoLabels = ['Cultivo', 'Finca', 'Almacenamiento'];
+
+function offerStatus(offer) {
+  if (offer.estado === 'VINCULADA') return 'Productor vinculado';
+  if (offer.estado === 'INVITADA') return 'Invitación pendiente';
+  return 'Disponible';
+}
+
+function offerFields(offer) {
+  return [
+    ['Variedad', offer.variedad],
+    ['Proceso', processes[offer.proceso] ?? offer.proceso],
+    ['Estado', offerStatus(offer)],
+    ['Departamento', offer.departamento],
+    ['Municipio', offer.municipio],
+    ['Número de sacos', number.format(offer.cantidad_sacos)],
+    ['Peso total', `${number.format(offer.peso_total_kg)} kg`],
+    ['Precio por kilogramo', currency.format(offer.precio_kg_cop)],
+    ['Publicada el', offer.publicada_en && date.format(new Date(offer.publicada_en))],
+    ['Vence el', offer.vence_en && date.format(new Date(offer.vence_en))],
+  ];
+}
 
 export default function OfertasProductoresExternos() {
-  const { listarOfertasExternas, invitarProductorExterno, aceptarOfertaExterna } = useEmpresa();
+  const { listarOfertasExternas, invitarProductorExterno, prepararAceptacionOfertaExterna, aceptarOfertaExterna } = useEmpresa();
   const [page, setPage] = useState(1);
   const [refresh, setRefresh] = useState(0);
   const [result, setResult] = useState({ ofertas: [], hayMas: false });
   const [listError, setListError] = useState('');
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState(null);
-  const [acceptingOffer, setAcceptingOffer] = useState(null);
-  const [accountForm, setAccountForm] = useState({
-    tipo_documento: 'CC',
-    numero_documento: '',
-    genero: 'Prefiero no responder',
-    contrasena: '',
-  });
+  const [contact, setContact] = useState(null);
+  const [confirmInvite, setConfirmInvite] = useState(false);
   const [sending, setSending] = useState(false);
-  const [notice, setNotice] = useState(null);
+  const [dialogError, setDialogError] = useState('');
+  const [notice, setNotice] = useState('');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -50,54 +71,78 @@ export default function OfertasProductoresExternos() {
 
   function changePage(next) {
     setLoading(true);
-    setSelected(null);
     setPage(next);
+  }
+
+  function closeDialog() {
+    setSelected(null);
+    setContact(null);
+    setConfirmInvite(false);
+    setDialogError('');
+  }
+
+  function openDetail(offer, invite = false) {
+    setNotice('');
+    setSelected(offer);
+    setConfirmInvite(invite);
   }
 
   async function invite() {
     setSending(true);
-    setNotice(null);
+    setDialogError('');
     try {
-      await invitarProductorExterno(selected);
-      setNotice({ text: 'Invitación enviada. La oferta queda reservada mientras el productor decide.' });
-    } catch (error) {
-      setNotice({ text: getErrorMessage(error), error: true });
-    } finally {
-      setSelected(null);
-      setSending(false);
+      await invitarProductorExterno(selected.id);
+      setNotice('Invitación enviada. La oferta queda reservada mientras el productor decide.');
+      closeDialog();
       reload();
+    } catch (error) {
+      setDialogError(getErrorMessage(error));
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function prepareAccount(offer) {
+    setSending(true);
+    setDialogError('');
+    try {
+      setContact(await prepararAceptacionOfertaExterna(offer.id));
+    } catch (error) {
+      setDialogError(getErrorMessage(error));
+    } finally {
+      setSending(false);
     }
   }
 
   async function acceptDirect(event) {
     event.preventDefault();
+    const contrasena = new FormData(event.currentTarget).get('contrasena');
     setSending(true);
-    setNotice(null);
+    setDialogError('');
     try {
-      const created = await aceptarOfertaExterna(acceptingOffer.id, accountForm);
-      setNotice({
-        text: `Cuenta creada para ${created.productor_nombre} (${created.correo_electronico}) y vinculada a ${created.empresa}. ${created.correo_enviado ? 'Se envió correo con su acceso.' : 'Comparte la contraseña asignada con el productor para que pueda iniciar sesión.'}`,
-      });
-      setAcceptingOffer(null);
-      setAccountForm({ tipo_documento: 'CC', numero_documento: '', genero: 'Prefiero no responder', contrasena: '' });
+      const created = await aceptarOfertaExterna(selected.id, contrasena);
+      setNotice(`Cuenta creada para ${created.productor_nombre} y vinculada a ${created.empresa}. ${created.correo_enviado ? 'Se le notificó por correo.' : ''} Comparte la contraseña con el productor por un canal seguro.`);
+      closeDialog();
       reload();
     } catch (error) {
-      setNotice({ text: getErrorMessage(error), error: true });
+      setDialogError(getErrorMessage(error));
     } finally {
       setSending(false);
     }
   }
+
+  const closeWhenIdle = () => { if (!sending) closeDialog(); };
 
   return (
     <section aria-labelledby="ofertas-externas" className="space-y-4 rounded-2xl border border-surface-200 bg-white p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id="ofertas-externas" className="text-lg font-bold text-surface-900">Ofertas de productores sin cuenta</h2>
-          <p className="mt-1 text-sm text-surface-600">Invita a un productor para iniciar su vinculación. La reserva dura hasta tres días, según la vigencia de la oferta.</p>
+          <p className="mt-1 text-sm text-surface-600">Consulta el café publicado y elige cómo vincular al productor con tu empresa.</p>
         </div>
         <Button size="sm" variant="outline" onClick={reload} disabled={loading || sending}>Actualizar</Button>
       </div>
-      {notice && <p role={notice.error ? 'alert' : 'status'} className={`text-sm ${notice.error ? 'text-danger-700' : 'text-surface-700'}`}>{notice.text}</p>}
+      {notice && <p role="status" className="text-sm text-surface-700">{notice}</p>}
       {loading ? <p role="status" className="text-sm">Cargando ofertas…</p> : listError ? <p role="alert" className="text-sm text-danger-700">{listError}</p> : (
         <>
           {!result.ofertas.length && <p className="text-sm text-surface-600">Por ahora no hay ofertas en esta página.</p>}
@@ -105,87 +150,23 @@ export default function OfertasProductoresExternos() {
             {result.ofertas.map((offer) => (
               <li key={offer.id} className="flex flex-col gap-3 rounded-xl border border-surface-200 p-4">
                 <div>
-                  <h3 className="font-bold text-surface-900">{offer.variedad} · {processes[offer.proceso]}</h3>
+                  <h3 className="font-bold text-surface-900">
+                    <button type="button" onClick={() => openDetail(offer)} className="cursor-pointer text-left hover:text-brand-terracota hover:underline">
+                      {offer.variedad} · {processes[offer.proceso] ?? offer.proceso}
+                    </button>
+                  </h3>
                   <p className="text-sm text-surface-600">{offer.municipio}, {offer.departamento}</p>
                 </div>
                 <p className="text-sm">{number.format(offer.cantidad_sacos)} sacos · {number.format(offer.peso_total_kg)} kg<br />{currency.format(offer.precio_kg_cop)} por kg</p>
-                {offer.imagenes_almacenamiento?.length > 0 && <div>
-                  <p className="mb-2 text-xs font-semibold text-surface-700">Almacenamiento del café</p>
-                  <div className="grid grid-cols-3 gap-2">{offer.imagenes_almacenamiento.map((url, index) => <a key={url} href={url} target="_blank" rel="noopener noreferrer" aria-label={`Ampliar foto de almacenamiento ${index + 1}`}>
-                    <img src={url} alt={`Almacenamiento del café, foto ${index + 1}`} loading="lazy" className="h-24 w-full rounded-lg object-cover" />
-                  </a>)}</div>
-                </div>}
-                {offer.estado === 'VINCULADA' ? <p className="text-sm font-semibold text-surface-700">{offer.productor_vinculado} · Productor vinculado</p>
-                  : offer.estado === 'INVITADA' ? <p className="text-sm font-semibold text-surface-700">Invitación pendiente</p> : (
-                    <>
-                      <p className="text-xs text-surface-600">Vence el {date.format(new Date(offer.vence_en))}</p>
-                      {acceptingOffer?.id === offer.id ? (
-                        <form onSubmit={acceptDirect} className="space-y-2.5 rounded-lg bg-surface-50 p-3">
-                          <p className="text-xs font-semibold text-surface-800">Crear cuenta de caficultor y vincular a tu empresa</p>
-                          <div className="grid grid-cols-2 gap-2">
-                            <select
-                              value={accountForm.tipo_documento}
-                              onChange={(e) => setAccountForm((prev) => ({ ...prev, tipo_documento: e.target.value }))}
-                              className="rounded-lg border border-surface-200 bg-white px-2 py-1.5 text-xs"
-                            >
-                              <option value="CC">CC</option>
-                              <option value="CE">CE</option>
-                              <option value="NIT">NIT</option>
-                              <option value="PASAPORTE">PASAPORTE</option>
-                            </select>
-                            <input
-                              type="text"
-                              required
-                              placeholder="N° documento"
-                              value={accountForm.numero_documento}
-                              onChange={(e) => setAccountForm((prev) => ({ ...prev, numero_documento: e.target.value }))}
-                              className="rounded-lg border border-surface-200 bg-white px-2 py-1.5 text-xs"
-                            />
-                          </div>
-                          <select
-                            value={accountForm.genero}
-                            onChange={(e) => setAccountForm((prev) => ({ ...prev, genero: e.target.value }))}
-                            className="w-full rounded-lg border border-surface-200 bg-white px-2 py-1.5 text-xs"
-                          >
-                            <option value="Prefiero no responder">Género: Prefiero no responder</option>
-                            <option value="Masculino">Masculino</option>
-                            <option value="Femenino">Femenino</option>
-                            <option value="Otro">Otro</option>
-                          </select>
-                          <input
-                            type="password"
-                            required
-                            minLength={8}
-                            placeholder="Contraseña para el productor (mín. 8 caracteres)"
-                            value={accountForm.contrasena}
-                            onChange={(e) => setAccountForm((prev) => ({ ...prev, contrasena: e.target.value }))}
-                            className="w-full rounded-lg border border-surface-200 bg-white px-2 py-1.5 text-xs"
-                          />
-                          <div className="flex flex-wrap gap-2">
-                            <Button size="sm" type="submit" loading={sending}>Aceptar y crear cuenta</Button>
-                            <Button size="sm" type="button" variant="ghost" disabled={sending} onClick={() => setAcceptingOffer(null)}>Cancelar</Button>
-                          </div>
-                        </form>
-                      ) : selected === offer.id ? (
-                        <div className="space-y-2">
-                          <p className="text-sm">Le enviaremos una invitación en nombre de tu empresa.</p>
-                          <div className="flex flex-wrap gap-2">
-                            <Button size="sm" loading={sending} onClick={invite}>Enviar invitación</Button>
-                            <Button size="sm" variant="ghost" disabled={sending} onClick={() => setSelected(null)}>Cancelar</Button>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="flex flex-wrap gap-2">
-                          <Button size="sm" disabled={sending} onClick={() => { setSelected(null); setAcceptingOffer(offer); }}>
-                            Aceptar y crear cuenta
-                          </Button>
-                          <Button size="sm" variant="outline" disabled={sending} onClick={() => setSelected(offer.id)}>
-                            Invitar
-                          </Button>
-                        </div>
-                      )}
-                    </>
-                  )}
+                <p className="text-xs text-surface-600">
+                  {offer.estado === 'DISPONIBLE' ? `Vence el ${date.format(new Date(offer.vence_en))}` : offerStatus(offer)}
+                </p>
+                <div className="mt-auto flex flex-wrap gap-2">
+                  <Button size="sm" variant="outline" onClick={() => openDetail(offer)}>Ver detalle</Button>
+                  {offer.estado === 'DISPONIBLE' && (offer.permite_vinculacion_directa ? (
+                    <Button size="sm" onClick={() => { openDetail(offer); void prepareAccount(offer); }}>Aceptar y crear cuenta</Button>
+                  ) : <Button size="sm" onClick={() => openDetail(offer, true)}>Invitar</Button>)}
+                </div>
               </li>
             ))}
           </ul>
@@ -195,6 +176,45 @@ export default function OfertasProductoresExternos() {
             <Button size="sm" variant="outline" disabled={!result.hayMas || sending} onClick={() => changePage(page + 1)}>Siguiente</Button>
           </div>}
         </>
+      )}
+      {selected && !contact && (
+        <DetalleOfertaLibreModal
+          isOpen onClose={closeWhenIdle} subtitle={selected.variedad} fields={offerFields(selected)}
+          photos={selected.imagenes_almacenamiento} photoLabels={selected.fotos_clasificadas ? photoLabels : undefined}
+        >
+          {dialogError && <p role="alert" className="w-full text-sm text-danger-700">{dialogError}</p>}
+          {confirmInvite && <p className="w-full text-sm text-surface-700">Enviaremos una invitación por correo en nombre de tu empresa. La reserva dura hasta tres días.</p>}
+          {selected.estado === 'DISPONIBLE' && !selected.permite_vinculacion_directa && !confirmInvite && (
+            <p className="w-full text-sm text-surface-700">Esta oferta se publicó sin cédula. El productor podrá registrarla al aceptar la invitación.</p>
+          )}
+          <Button size="sm" variant="ghost" disabled={sending} onClick={closeDialog}>Cerrar</Button>
+          {selected.estado === 'DISPONIBLE' && (confirmInvite ? <Button size="sm" loading={sending} onClick={invite}>Enviar invitación</Button> : (
+            <>
+              <Button size="sm" variant="outline" disabled={sending} onClick={() => { setConfirmInvite(true); setDialogError(''); }}>Invitar al productor</Button>
+              {selected.permite_vinculacion_directa && <Button size="sm" loading={sending} onClick={() => prepareAccount(selected)}>Aceptar y crear cuenta</Button>}
+            </>
+          ))}
+        </DetalleOfertaLibreModal>
+      )}
+      {selected && contact && (
+        <ModalBase isOpen onClose={closeWhenIdle} size="lg" title="Aceptar oferta y crear cuenta">
+          <form onSubmit={acceptDirect} className="space-y-4">
+            <DatosOferta fields={[
+              ['Productor', `${contact.nombres} ${contact.apellidos}`],
+              ['Cédula de ciudadanía', contact.numero_documento],
+              ['Teléfono', contact.telefono_movil],
+              ['Correo electrónico', contact.correo_electronico],
+            ]} />
+            <p className="text-sm text-surface-600">Tu empresa tiene reservada la oferta hasta las {time.format(new Date(contact.reserva_vence_en))} mientras creas la cuenta.</p>
+            <Input id="contrasena-productor-externo" name="contrasena" label="Crear contraseña" type="password" autoComplete="new-password" minLength={8} maxLength={72} aria-describedby="contrasena-productor-ayuda" disabled={sending} required />
+            <p id="contrasena-productor-ayuda" className="text-xs text-surface-600">Mínimo 8 caracteres.</p>
+            {dialogError && <p role="alert" className="text-sm text-danger-700">{dialogError}</p>}
+            <div className="flex flex-wrap justify-end gap-2 border-t border-surface-200 pt-4">
+              <Button size="sm" variant="ghost" disabled={sending} onClick={closeDialog}>Cancelar</Button>
+              <Button size="sm" type="submit" loading={sending}>Aceptar y crear cuenta</Button>
+            </div>
+          </form>
+        </ModalBase>
       )}
     </section>
   );

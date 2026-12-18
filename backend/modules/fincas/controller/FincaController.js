@@ -14,6 +14,15 @@ class FincaController extends BaseController {
 
   empresaVinculada = (req, res) => this.execute(res, () => this.service.empresaVinculada({ userId: req.userId, userRole: req.userRole }));
 
+  certificate = async (req, res) => {
+    try {
+      const { nombre, bytes } = await this.service.certificate(req.params.id, { userId: req.userId, userRole: req.userRole });
+      return res.set('Cache-Control', 'no-store').attachment(nombre).type('application/pdf').send(bytes);
+    } catch (error) {
+      return this.sendError(res, error);
+    }
+  };
+
   update = (req, res) => this.execute(res, () => this.service.update(req.params.id, req.body, { userId: req.userId, userRole: req.userRole }));
 
   create = (req, res) =>

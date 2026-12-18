@@ -63,6 +63,11 @@ InspeccionFinca.init(
       type: DataTypes.DECIMAL(4, 1),
       allowNull: true
     },
+    humedad_relativa_ambiente: {
+      type: DataTypes.DECIMAL(4, 1),
+      allowNull: true,
+      validate: { min: 0, max: 100 },
+    },
     muestra_lab_extraida_gramos: {
       type: DataTypes.INTEGER,
       defaultValue: 1000

@@ -77,4 +77,10 @@ test('la ruta pública rechaza una oferta sin las tres imágenes sin llegar a gu
   assert.equal(invalid.status,422); assert.equal(called,false);
   const valid = await request(app).post('/api/ofertas-productores-externos').send({ ...payload, imagenes_almacenamiento: photos });
   assert.equal(valid.status,201); assert.equal(called,true);
+  const updated = { ...payload, condiciones_version: '2026-12-16', imagenes_almacenamiento: photos };
+  await request(app).post('/api/ofertas-productores-externos').send(updated).expect(422);
+  await request(app).post('/api/ofertas-productores-externos').send({ ...updated, numero_documento: '0123456789' }).expect(201);
+  const price = { ...updated, numero_documento: '0123456789', precio_carga_cop: updated.precio_kg_cop * 125 + 0.23 };
+  await request(app).post('/api/ofertas-productores-externos').send(price).expect(201);
+  await request(app).post('/api/ofertas-productores-externos').send({ ...price, precio_kg_cop: price.precio_kg_cop + 1 }).expect(422);
 });

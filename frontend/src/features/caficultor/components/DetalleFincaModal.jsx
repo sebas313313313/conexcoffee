@@ -1,7 +1,30 @@
-import { X } from 'lucide-react';
+import { useState } from 'react';
+import { Download, X } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { useCaficultor } from '@/hooks/useCaficultor';
+import { Button } from '@/components/ui';
 
 export default function DetalleFincaModal({ isOpen, onClose, finca }) {
+  const { obtenerCertificacionFinca } = useCaficultor();
+  const [downloading, setDownloading] = useState(false);
   if (!isOpen || !finca) return null;
+
+  async function downloadCertificate() {
+    setDownloading(true);
+    try {
+      const certificate = await obtenerCertificacionFinca(finca.id);
+      const url = URL.createObjectURL(certificate);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = finca.certificacion_pdf_nombre;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      toast.error('No se pudo descargar la certificación. Intenta de nuevo.');
+    } finally {
+      setDownloading(false);
+    }
+  }
 
   return (
     <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
@@ -41,7 +64,7 @@ export default function DetalleFincaModal({ isOpen, onClose, finca }) {
             <span className="font-semibold text-stone-800">{finca.areaOtrosCultivos || 0} ha</span>
           </div>
           <div className="flex justify-between">
-            <span className="text-stone-500">Conservación:</span>
+            <span className="text-stone-500">Área de conservación ambiental</span>
             <span className="font-semibold text-stone-800">{finca.areaConservacion || 0} ha</span>
           </div>
           <div className="flex justify-between">
@@ -50,6 +73,17 @@ export default function DetalleFincaModal({ isOpen, onClose, finca }) {
           </div>
         </div>
 
+        {finca.historia_familiar && <section className="space-y-1">
+          <h4 className="text-sm font-semibold text-surface-900">Historia breve de la finca</h4>
+          <p className="whitespace-pre-wrap wrap-break-word text-sm text-surface-700">{finca.historia_familiar}</p>
+        </section>}
+        {finca.certificacion_pdf_nombre && <section className="space-y-2">
+          <h4 className="text-sm font-semibold text-surface-900">Certificación de la finca</h4>
+          <Button size="sm" variant="outline" loading={downloading} onClick={downloadCertificate}>
+            <Download className="size-4 shrink-0" aria-hidden="true" /> Descargar PDF
+          </Button>
+          <p className="wrap-break-word text-xs text-surface-600">{finca.certificacion_pdf_nombre}</p>
+        </section>}
         {(finca.imagenes?.length>0 || finca.foto_portada_url) && <section className="space-y-2">
           <h4 className="text-sm font-semibold text-surface-900">Imágenes de la finca</h4>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{(finca.imagenes?.length?finca.imagenes:[finca.foto_portada_url]).map((url,index)=><figure key={url}>

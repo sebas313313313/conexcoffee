@@ -69,6 +69,8 @@ Finca.init(
       type: DataTypes.JSONB,
       allowNull: true
     },
+    certificacion_pdf_nombre: { type: DataTypes.STRING(200), allowNull: true },
+    certificacion_pdf_bytes: { type: DataTypes.BLOB, allowNull: true },
     historia_familiar: {
       type: DataTypes.TEXT,
       allowNull: true
@@ -88,6 +90,7 @@ Finca.init(
     modelName: 'Finca',
     tableName: 'fincas',
     schema: 'agronomia',
+    defaultScope: { attributes: { exclude: ['certificacion_pdf_bytes'] } },
     timestamps: false
   }
 );

@@ -85,7 +85,7 @@ class LoteCultivoService extends BaseService {
       data.nombre_identificador || data.nombreLote || data.nombre || (isCreate ? 'Lote Principal' : undefined);
     const rawArboles = data.numero_arboles ?? data.numeroArboles;
     const numero_arboles =
-      rawArboles !== undefined ? parseInt(rawArboles, 10) || 2500 : isCreate ? 2500 : undefined;
+      rawArboles !== undefined ? parseInt(rawArboles, 10) : isCreate ? 2500 : undefined;
     const validSombras = ['TOTAL', 'PARCIAL', 'A_LIBRE_EXPOSICION'];
     const tipo_sombra = validSombras.includes(data.tipo_sombra)
       ? data.tipo_sombra

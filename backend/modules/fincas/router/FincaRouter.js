@@ -8,6 +8,7 @@ const controller = new FincaController();
 // Rutas de consulta (filtradas por sesión para caficultor/empresa)
 router.get('/', checkAuth, controller.getAll);
 router.get('/empresa-vinculada', checkAuth, controller.empresaVinculada);
+router.get('/:id/certificacion', checkAuth, controller.certificate);
 router.get('/:id', controller.getById);
 router.get('/caficultor/:caficultorId', controller.getByCaficultor);
 
