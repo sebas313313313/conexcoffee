@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { ArrowRight, FlaskConical, PackageCheck } from 'lucide-react';
 import useAuth from '@/hooks/useAuth';
 import useTrazabilidad from '@/hooks/useTrazabilidad';
-import { getErrorMessage } from '@/lib/axios';
+import { getErrorMessage } from '@/lib/httpErrors.js';
 import FichaPublica from '../components/FichaPublica';
 import { esTokenTrazabilidad } from '@/context/trazabilidad/consulta';
 

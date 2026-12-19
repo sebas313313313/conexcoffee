@@ -1,5 +1,6 @@
 import { createContext, useCallback, useEffect } from 'react';
-import api, { getErrorMessage } from '@/lib/axios';
+import api from '@/config/clienteAxios.js';
+import { getErrorMessage } from '@/lib/httpErrors.js';
 import useAuthStore from '@/store/useAuthStore';
 import { ROLE_DASHBOARD_ROUTES } from '@/lib/constants';
 import { createPushActions } from './auth/push';

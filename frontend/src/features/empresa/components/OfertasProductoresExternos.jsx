@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ModalBase } from '@/components/modals';
 import { Button, Input } from '@/components/ui';
 import { useEmpresa } from '@/hooks/useEmpresa';
-import { getErrorMessage } from '@/lib/axios';
+import { getErrorMessage } from '@/lib/httpErrors.js';
 import DetalleOfertaLibreModal, { DatosOferta } from './DetalleOfertaLibreModal';
 
 const number = new Intl.NumberFormat('es-CO');

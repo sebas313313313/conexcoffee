@@ -1,5 +1,6 @@
 import toast from 'react-hot-toast';
-import { axiosClient, getErrorMessage } from '../../lib/axios';
+import axiosClient from '../../config/clienteAxios.js';
+import { getErrorMessage } from '../../lib/httpErrors.js';
 import { mapCatador, mapMuestraYAnalisisFisico } from '../mappers';
 
 export function createLaboratorioActions(state, setters, refetch) {

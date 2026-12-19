@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import { ModalBase } from '@/components/modals';
 import { useBroker } from '@/hooks/useBroker';
-import { getErrorMessage } from '@/lib/axios';
+import { getErrorMessage } from '@/lib/httpErrors.js';
 import { InformeLaboratorioContenido } from '@/features/empresa/components/InformeLaboratorioPreoferta';
 import InspeccionCampoResumen from '@/features/empresa/components/InspeccionCampoResumen';
 import { cop, usd, number, date, stateLabel } from '../lib/format';

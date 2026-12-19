@@ -144,6 +144,8 @@ node scripts/test-api.js
 
 En `backend`, ejecuta `npm run db:migrate:ofertas-externas` sobre la base configurada antes de usar el formulario `/agregar-producto` y el listado `/empresa/ofertas-libres`. La migración agrega `personas.productores_externos` y `cosechas.ofertas_productores_externos`.
 
+Para el formulario vigente aplica también `npm run db:migrate:imagenes-ofertas-externas` y `npm run db:migrate:datos-preoferta`. Esta última agrega `precio_carga_cop`, `descripcion_proceso` y la tabla de adjuntos de análisis. Son migraciones repetibles que conservan los registros existentes. Si PostgreSQL devuelve `42703` al crear una oferta, revisa que estas migraciones estén aplicadas en la base configurada para ese backend.
+
 Los enlaces de confirmación y de invitación se envían por Resend. Configura `RESEND`, `EMAIL_FROM` (remitente verificado) y `FRONTEND_URL` (origen del frontend). En producción configura `TURNSTILE_SECRET_KEY` en el backend y `VITE_TURNSTILE_SITE_KEY` en el frontend.
 
 El productor dispone de 24 horas para confirmar su publicación. Las ofertas confirmadas duran 15 días. Una empresa puede reservar al productor mediante una invitación de hasta tres días, limitada por la vigencia de la oferta. Al aceptar, se crean la cuenta y el perfil dentro de la misma transacción. Las demás ofertas de ese productor quedan registradas y salen del listado para nuevas vinculaciones. El backend revisa cada diez minutos las ofertas vencidas para avisar por correo.

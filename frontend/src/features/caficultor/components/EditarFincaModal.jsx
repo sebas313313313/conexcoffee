@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ModalBase } from '@/components/modals';
 import { useCaficultor } from '@/hooks/useCaficultor';
-import { getErrorMessage } from '@/lib/axios';
+import { getErrorMessage } from '@/lib/httpErrors.js';
 import FincaGaleriaFields from './FincaGaleriaFields';
 import { initialFincaEdition, fincaEditionPayload } from '../lib/fincaEdicion';
 

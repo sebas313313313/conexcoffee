@@ -14,7 +14,7 @@ Bajo ninguna circunstancia se deben instalar librerías redundantes o modificar 
 - **Enrutamiento**: React Router DOM v7 (`react-router-dom` ^7.18) con `createBrowserRouter`.
 - **Estado de Servidor y Datos por Dominio**: **React Context API + Providers** (`src/context/` y `src/hooks/`).
 - **Estado de Cliente / Sesión**: Zustand v5 (`zustand` ^5.0) en memoria volátil sincronizado con `AuthContext`.
-- **Cliente HTTP**: Axios v1.20 (`axios` ^1.20) en `src/lib/axios.js`.
+- **Cliente HTTP**: Axios v1.20 (`axios` ^1.20) en `src/config/clienteAxios.js`.
 - **Iconografía**: Lucide React (`lucide-react` ^1.41). PROHIBIDO EL USO DE EMOJIS O OTRAS LIBRERÍAS DE ICONOS.
 - **Seguridad / Antibot**: Cloudflare Turnstile (`@marsidev/react-turnstile` ^1.6).
 - **Sanitización HTML (Anti-XSS)**: DOMPurify (`dompurify` ^3.4).
@@ -33,14 +33,14 @@ Bajo ninguna circunstancia se deben instalar librerías redundantes o modificar 
 ### Arquitectura de datos por capas (Page → Hook → Context Provider → Axios)
 
 ```
-pages/ y components/   →   src/hooks/use<Rol>.js   →   src/context/<Rol>Context.jsx   →   src/lib/axios.js
+pages/ y components/   →   src/hooks/use<Rol>.js   →   src/context/<Rol>Context.jsx   →   src/config/clienteAxios.js
 ```
 
 - **`src/context/`**: Providers que concentran todas las peticiones HTTP, mapeo de datos entre PostgreSQL y la UI, estados de carga y notificaciones toast.
 - **`src/hooks/`**: Hooks consumidores (`useContext`) que exponen el contexto a las vistas.
 - **`pages/`**: componen hooks y componentes. PROHIBIDO importar `axios` o hacer peticiones en las vistas.
 - **`components/`**: presentacionales, reciben datos y callbacks por props.
-- Errores: `getErrorMessage(error)` de `src/lib/axios.js`.
+- Errores: `getErrorMessage(error)` de `src/lib/httpErrors.js`.
 
 ### Integración con Backend Real (Cero Mocks)
 
@@ -56,9 +56,9 @@ pages/ y components/   →   src/hooks/use<Rol>.js   →   src/context/<Rol>Cont
    - La sesión se gestiona con cookies seguras `HttpOnly` emitidas por el backend.
    - El estado de autenticación del frontend se guarda ÚNICAMENTE en memoria volátil de JavaScript (`src/store/useAuthStore.js` y `src/context/AuthContext.jsx`).
 2. **AXIOS CENTRALIZADO E INVERSIÓN DE DEPENDENCIAS**:
-   - TODAS las peticiones HTTP deben realizarse a través de la instancia central en `src/lib/axios.js`.
+   - TODAS las peticiones HTTP deben realizarse a través de la instancia central en `src/config/clienteAxios.js`.
    - La instancia tiene forzado `withCredentials: true` para enviar y recibir cookies automáticamente.
-   - **Desacoplamiento de infraestructura**: `src/lib/axios.js` NUNCA debe importar stores de Zustand (`useAuthStore`) ni capas de UI. La captura de 401 y expulsión de sesión se gestiona por inversión de dependencias mediante `setUnauthorizedHandler(fn)` registrado en `src/app/AppProviders.jsx`.
+   - **Desacoplamiento de infraestructura**: `src/config/clienteAxios.js` NUNCA debe importar stores de Zustand (`useAuthStore`) ni capas de UI. La captura de 401 y expulsión de sesión se gestiona por inversión de dependencias mediante `setUnauthorizedHandler(fn)` registrado en `src/app/AppProviders.jsx`.
 3. **PROTECCIÓN CONTRA XSS**:
    - Todo HTML proveniente del servidor o de inputs debe sanitizarse usando `sanitizeHTML()` o el componente `<SafeHTML />` de `src/lib/sanitize.jsx`.
 4. **VERIFICACIÓN ANTIBOT**:

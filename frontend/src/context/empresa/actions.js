@@ -1,5 +1,6 @@
 import toast from 'react-hot-toast';
-import { axiosClient, getErrorMessage } from '../../lib/axios';
+import axiosClient from '../../config/clienteAxios.js';
+import { getErrorMessage } from '../../lib/httpErrors.js';
 import { mapCaficultor, mapPreoferta, mapTecnico, mapLaboratorio, mapBroker, mapMuestraYAnalisisFisico, mapContenedor } from '../mappers';
 import { crearDetalleSensorial, vincularFichaMuestra } from '../muestras/detalle.js';
 

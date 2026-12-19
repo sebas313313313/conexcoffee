@@ -153,9 +153,9 @@ A fin de cumplir con las directrices de seguridad de la plataforma, se implement
    - Los tokens JWT emitidos por el backend residen exclusivamente en cookies marcadas con las directivas `HttpOnly`, `Secure` y `SameSite=Lax` (o `Strict`).
    - El código JavaScript ejecutado en el cliente no posee lectura directa de la credencial, anulando vectores de ataque de extracción por inyección de scripts.
 2. **Configuración de Axios**:
-   - Se establece `withCredentials: true` en la instancia global (`src/lib/axios.js`), garantizando que cada petición a la API viaje acompañada de la cookie de sesión correspondiente.
+   - Se establece `withCredentials: true` en la instancia global (`src/config/clienteAxios.js`), garantizando que cada petición a la API viaje acompañada de la cookie de sesión correspondiente.
 3. **Manejo Desacoplado de Expiración (Inversión de Dependencias en 401)**:
-   - Para no acoplar la infraestructura de red (`src/lib/axios.js`) al almacén de estado (`src/store/useAuthStore`), Axios expone `setUnauthorizedHandler(callback)`.
+   - Para no acoplar la infraestructura de red (`src/config/clienteAxios.js`) al almacén de estado (`src/store/useAuthStore`), Axios expone `setUnauthorizedHandler(callback)`.
    - La raíz de la aplicación (`src/app/AppProviders.jsx`) inyecta el manejador al inicializar el árbol de React. Al recibir un 401 no esperado, Axios ejecuta dicho callback notificando al store de sesión para limpiar el estado y limpiar la caché de TanStack Query mediante `clearAuth()`.
 4. **Verificación Antibot (Cloudflare Turnstile)**:
    - Se implementa el componente `Captcha.jsx` para generar un token criptográfico previo al envío de formularios sensibles (inicio de sesión y creación de cuentas).

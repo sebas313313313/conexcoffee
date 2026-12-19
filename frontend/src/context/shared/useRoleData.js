@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { useLocation } from 'react-router-dom';
-import api from '../../lib/axios';
+import api from '../../config/clienteAxios.js';
 import { createRoleDataController } from './roleDataController';
 import { readRoleCollection } from './readRoleCollection';
 

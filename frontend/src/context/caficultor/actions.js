@@ -1,5 +1,6 @@
 import toast from 'react-hot-toast';
-import { axiosClient, getErrorMessage } from '../../lib/axios';
+import axiosClient from '../../config/clienteAxios.js';
+import { getErrorMessage } from '../../lib/httpErrors.js';
 import { mapFinca, mapLote, mapPreoferta } from '../mappers';
 
 export function createCaficultorActions(state, setters) {

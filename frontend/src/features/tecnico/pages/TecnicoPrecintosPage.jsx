@@ -5,7 +5,7 @@ import { useSearchParams } from 'react-router-dom';
 import { ModalBase } from '@/components/modals';
 import { useTecnico } from '@/hooks/useTecnico';
 import useAuth from '@/hooks/useAuth';
-import { getErrorMessage } from '@/lib/axios';
+import { getErrorMessage } from '@/lib/httpErrors.js';
 import { InspeccionTecnicaWizard } from '../components';
 import LectorContinuoSacos from '../components/LectorContinuoSacos';
 

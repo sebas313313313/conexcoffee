@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Button, Captcha, Input } from '@/components/ui';
 import { useOfertasExternas } from '@/hooks/useOfertasExternas';
-import { getErrorMessage } from '@/lib/axios';
+import { getErrorMessage } from '@/lib/httpErrors.js';
 
 export default function ReenviarConfirmacionOferta() {
   const { reenviarConfirmacion } = useOfertasExternas();

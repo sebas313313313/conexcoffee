@@ -14,7 +14,7 @@ import {
   Plus,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { getErrorMessage } from '@/lib/axios';
+import { getErrorMessage } from '@/lib/httpErrors.js';
 import { useTecnico } from '@/hooks/useTecnico';
 import { inspectionConditions,inspectionAssessment } from '../lib/condicionesInspeccion';
 import { prepararFotoInspeccion, fotosInspeccionPayload, fotosRequeridas, maximoTotalFotos } from '../lib/fotosInspeccion';

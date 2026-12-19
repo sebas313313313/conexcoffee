@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, FlaskConical, Grid3X3, ScanSearch } from 'lucide-react';
 import ModalBase from '@/components/modals/ModalBase';
 import { Button, Input } from '@/components/ui';
-import { getErrorMessage } from '@/lib/axios';
+import { getErrorMessage } from '@/lib/httpErrors.js';
 import { calcularGranulometria, mallasFisicas } from '../lib/granulometria';
 
 const fases = [

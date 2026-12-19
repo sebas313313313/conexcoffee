@@ -22,7 +22,7 @@ import InformeLaboratorioPreoferta from '../components/InformeLaboratorioPreofer
 import DetallePreofertaEmpresaModal from '../components/DetallePreofertaEmpresaModal';
 import { QueryState } from '@/components/feedback';
 import { useEmpresa } from '@/hooks/useEmpresa';
-import { getErrorMessage } from '@/lib/axios';
+import { getErrorMessage } from '@/lib/httpErrors.js';
 import {
   useEmpresaPreofertas,
   useEmpresaOfertas,

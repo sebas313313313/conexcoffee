@@ -1,5 +1,6 @@
 import { createContext, useCallback, useEffect, useMemo, useState } from 'react';
-import api, { getErrorMessage } from '@/lib/axios';
+import api from '@/config/clienteAxios.js';
+import { getErrorMessage } from '@/lib/httpErrors.js';
 import useAuthStore from '@/store/useAuthStore';
 import { ROLES } from '@/lib/constants';
 import toast from 'react-hot-toast';

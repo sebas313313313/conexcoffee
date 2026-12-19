@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Button, Captcha, Input } from '@/components/ui';
 import { useOfertasExternas } from '@/hooks/useOfertasExternas';
-import { getErrorMessage } from '@/lib/axios';
+import { getErrorMessage } from '@/lib/httpErrors.js';
 import { imageFileDataUrl } from '@/lib/imageFile';
 import ReenviarConfirmacionOferta from '../components/ReenviarConfirmacionOferta';
 import UbicacionOfertaFields from '../components/UbicacionOfertaFields';

@@ -2,7 +2,7 @@ import {useEffect,useState} from 'react';
 import {ModalBase} from '@/components/modals';
 import {Button} from '@/components/ui';
 import {useLaboratorio} from '@/hooks/useLaboratorio';
-import {getErrorMessage} from '@/lib/axios';
+import { getErrorMessage } from '@/lib/httpErrors.js';
 import toast from 'react-hot-toast';
 
 export default function CrearReunionCatacionModal({onClose,muestraInicial}) {

@@ -56,6 +56,10 @@ src/
 │   ├── AppProviders.jsx          # Contextos, inicialización de sesión y toast
 │   └── router.jsx                # Definición centralizada de rutas públicas y privadas
 │
+├── config/                       # Conexión HTTP compartida
+│   ├── clienteAxios.js           # Instancia única, consumida por los Context
+│   └── createClienteAxios.js     # Configuración de Axios e interceptores
+│
 ├── components/                   # Componentes UI reutilizables sin lógica de negocio
 │   ├── ui/                       # Button, Input, Card, Badge, Spinner, Captcha
 │   ├── modals/                   # ModalBase, ConfirmModal, FormModal
@@ -89,7 +93,7 @@ src/
 │   └── components/               # Header.jsx, Sidebar.jsx (adaptable según el rol)
 │
 ├── lib/                          # Configuraciones base e infraestructura
-│   ├── axios.js                  # Instancia global de Axios (withCredentials, interceptor 401)
+│   ├── httpErrors.js             # Mensajes de error compartidos con la UI
 │   ├── sanitize.jsx              # Funciones y componentes de sanitización DOMPurify
 │   └── constants.js              # Roles, enrutamiento base, metadatos y llaves
 │
@@ -159,7 +163,7 @@ Para incorporar una nueva funcionalidad a cualquier rol (por ejemplo, el módulo
    ```
    src/features/empresa/inventory/
    ├── api/
-   │   └── inventoryApi.js       # Peticiones HTTP específicas mediante @/lib/axios
+   │   └── inventoryApi.js       # Peticiones HTTP específicas mediante @/config/clienteAxios
    ├── components/               # Tablas, tarjetas o formularios propios del módulo
    ├── pages/
    │   └── InventoryPage.jsx     # Página contenedora principal
@@ -190,3 +194,27 @@ Para incorporar una nueva funcionalidad a cualquier rol (por ejemplo, el módulo
 
 Para consultar el informe de arquitectura detallado con diagramas de flujo, mapas de navegación, modelos de seguridad y topología de componentes, remítase al documento:
 - [ARCHITECTURE.md](./ARCHITECTURE.md)
+
+## Conexión del frontend al backend
+
+La organización sigue el patrón de FRONTEND_PADRE: las vistas consumen hooks, los hooks usan Context y los Context llaman a la instancia compartida de `src/config/clienteAxios.js`. Las funciones de cada rol permanecen en `src/context/<rol>/`; allí se mantienen sus rutas, payloads y transformación de datos. Los componentes solo importan `getErrorMessage` desde `src/lib/httpErrors.js` cuando necesitan presentar un error.
+
+`config/createClienteAxios.js` configura el transporte y sus interceptores. Se conservan cookies HttpOnly (`withCredentials: true`), timeout de 15 segundos, desempaquetado de respuestas en `response.data`, metadatos en `response.meta`, cancelación con `AbortSignal` y el manejo existente de `strictResponse` y `skipAuthRedirect`. El cierre de sesión continúa inyectado desde `AppProviders`; el cliente HTTP no depende de React ni de Zustand.
+
+La URL se resuelve en `src/lib/env.js`: `VITE_API_BASE_URL`, luego `VITE_API_URL` y finalmente `/api`. El valor relativo mantiene el proxy de Vite y los túneles de VS Code. No hace falta cambiar el backend, sus endpoints ni las variables actuales.
+
+Ejemplo dentro de un Context:
+
+```js
+import clienteAxios from '@/config/clienteAxios.js';
+
+const { data, meta } = await clienteAxios.get('/preofertas', {
+  params: { page: 1, limit: 100 },
+  signal,
+  strictResponse: true,
+});
+```
+
+La tolerancia previa a errores se conserva por compatibilidad: las solicitudes con `strictResponse: true` propagan el error; algunas solicitudes sin esa opción todavía reciben el respaldo local anterior. Esta reestructuración no cambia esa política ni convierte respuestas de respaldo en persistencia real.
+
+Pruebas del contrato HTTP: `node --test tests/cliente-axios.test.js`. Las pruebas de Providers y de los flujos siguen verificando paginación, selección de catálogos y cancelación al navegar.

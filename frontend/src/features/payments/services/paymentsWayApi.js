@@ -1,4 +1,4 @@
-import api from '@/lib/axios';
+import api from '@/config/clienteAxios.js';
 
 export const PAYMENTSWAY_OFFICIAL_URL = 'https://www.paymentsway.co/';
 const DEFAULT_TRM_COP = 4150;

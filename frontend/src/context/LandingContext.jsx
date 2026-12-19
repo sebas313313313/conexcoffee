@@ -1,5 +1,5 @@
 import { createContext, useState, useEffect, useCallback } from 'react';
-import axiosClient from '../lib/axios';
+import axiosClient from '../config/clienteAxios.js';
 import { getStoredBlogPosts, mergeApiAndLocalPosts } from '@/features/landing/data/blogData';
 
 const LandingContext = createContext();

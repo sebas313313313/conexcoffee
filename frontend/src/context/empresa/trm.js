@@ -1,4 +1,4 @@
-import api from '@/lib/axios';
+import api from '@/config/clienteAxios.js';
 
 export async function cargarTrmVigente(signal) {
   const { data } = await api.get('/preofertas/trm-vigente', { signal, strictResponse: true });

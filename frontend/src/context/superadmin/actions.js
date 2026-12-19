@@ -1,5 +1,6 @@
 import toast from 'react-hot-toast';
-import { axiosClient, getErrorMessage } from '../../lib/axios';
+import axiosClient from '../../config/clienteAxios.js';
+import { getErrorMessage } from '../../lib/httpErrors.js';
 import { mapUsuario, mapCaficultor, mapFinca, mapLote, mapEmpresa, mapTecnico, mapLaboratorio, mapCatador, mapBroker, mapComprador, mapMuestraYAnalisisFisico, mapContenedor } from '../mappers';
 
 export function createSuperAdminActions(state, setters) {

@@ -1,4 +1,4 @@
-import api from '@/lib/axios';
+import api from '@/config/clienteAxios.js';
 
 const resource = '/ofertas-productores-externos';
 

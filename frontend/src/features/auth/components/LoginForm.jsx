@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import useAuth from '../hooks/useAuth';
-import { getErrorMessage } from '@/lib/axios';
+import { getErrorMessage } from '@/lib/httpErrors.js';
 import { ROLE_DASHBOARD_ROUTES } from '@/lib/constants';
 import { Input, Button, Captcha } from '@/components/ui';
 import { LogIn, UserPlus } from 'lucide-react';

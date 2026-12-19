@@ -2,7 +2,7 @@ import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { Button } from '@/components/ui';
 import { ModalBase } from '@/components/modals';
-import { getErrorMessage } from '@/lib/axios';
+import { getErrorMessage } from '@/lib/httpErrors.js';
 import { useBroker } from '@/hooks/useBroker';
 import { eventoPayload, TIPOS_EVENTO } from '../lib/eventos';
 

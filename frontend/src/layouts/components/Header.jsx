@@ -6,7 +6,7 @@ import useUIStore from '@/store/useUIStore';
 import { ROLES } from '@/lib/constants';
 import { Menu, LogOut, User, Bell } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { getErrorMessage } from '@/lib/axios';
+import { getErrorMessage } from '@/lib/httpErrors.js';
 import PanelNotificaciones from '@/components/data-display/PanelNotificaciones';
 import NotificacionesEmpresa from '@/features/empresa/components/NotificacionesEmpresa';
 

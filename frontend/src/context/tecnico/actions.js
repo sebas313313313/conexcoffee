@@ -1,5 +1,6 @@
 import toast from 'react-hot-toast';
-import { axiosClient, getErrorMessage } from '../../lib/axios';
+import axiosClient from '../../config/clienteAxios.js';
+import { getErrorMessage } from '../../lib/httpErrors.js';
 import { mapInspeccion } from '../mappers';
 
 export function createTecnicoActions(state, setters) {

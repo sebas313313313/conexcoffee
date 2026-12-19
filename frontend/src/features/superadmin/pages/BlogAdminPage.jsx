@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useSuperAdmin } from '@/hooks/useSuperAdmin';
-import { getErrorMessage } from '@/lib/axios';
+import { getErrorMessage } from '@/lib/httpErrors.js';
 import BlogModal from '@/features/landing/components/BlogModal';
 import BlogImagenField from '../components/BlogImagenField';
 

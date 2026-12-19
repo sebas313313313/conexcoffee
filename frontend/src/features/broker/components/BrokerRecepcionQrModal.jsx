@@ -2,7 +2,7 @@ import { useRef,useState } from 'react';
 import toast from 'react-hot-toast';
 import { ModalBase } from '@/components/modals';
 import { useBroker } from '@/hooks/useBroker';
-import { getErrorMessage } from '@/lib/axios';
+import { getErrorMessage } from '@/lib/httpErrors.js';
 import PrecintoCamera from '@/features/tecnico/components/PrecintoCamera';
 import { number } from '../lib/format';
 import { receiptPayload } from '../lib/muestras';

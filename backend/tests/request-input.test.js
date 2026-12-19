@@ -61,7 +61,7 @@ test('conserva false, cero, null, galería y detalles anidados reales', async ()
   assert.deepEqual((await request(app).put('/api/fincas/id').send(finca).expect(200)).body, finca);
   const result = { puntuacion_catador: 0, conclusion_catador: null,
     detalle_evaluacion: { grupos: [{ numero: 1, fases: { intensidad: 5 } }] } };
-  assert.deepEqual((await request(app).post('/api/sesiones-catacion/id/resultado').send(result).expect(200)).body, result);
+  assert.deepEqual((await request(app).post('/api/sesiones-catacion/id/muestras/muestra/resultado').send(result).expect(200)).body, result);
   const inspection = { empaque_bolsa_hermetica: false, humedad_pergamino_porcentaje: 10.5 };
   assert.deepEqual((await request(app).post('/api/inspecciones-campo').send(inspection).expect(200)).body, inspection);
 });

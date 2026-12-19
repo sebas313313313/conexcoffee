@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import useAuth from '@/hooks/useAuth';
-import { getErrorMessage } from '@/lib/axios';
+import { getErrorMessage } from '@/lib/httpErrors.js';
 import { Input, Button, Captcha } from '@/components/ui';
 import { UserPlus, Camera, XCircle, Save } from 'lucide-react';
 import toast from 'react-hot-toast';

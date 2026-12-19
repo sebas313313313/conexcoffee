@@ -3,7 +3,7 @@ import { Coffee, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { COLOMBIA_GEOGRAFIA } from '../../../lib/constants';
 import FincaGaleriaFields from './FincaGaleriaFields';
-import { getErrorMessage } from '@/lib/axios';
+import { getErrorMessage } from '@/lib/httpErrors.js';
 
 function readCertificate(file) {
   if (!/\.pdf$/i.test(file.name) || file.name.length > 200 || file.size > 3 * 1024 * 1024) {

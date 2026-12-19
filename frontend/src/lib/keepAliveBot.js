@@ -9,7 +9,7 @@
 // externo (UptimeRobot / GitHub Actions) para no generar carga por cada visitante.
 // ============================================
 
-import api from './axios';
+import api from '../config/clienteAxios.js';
 import { HAS_API, IS_DEMO_MODE, KEEPALIVE_ENABLED } from './env';
 
 let keepAliveInterval = null;

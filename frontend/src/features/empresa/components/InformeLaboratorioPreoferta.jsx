@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ModalBase } from '@/components/modals';
 import { useEmpresa } from '@/hooks/useEmpresa';
-import { getErrorMessage } from '@/lib/axios';
+import { getErrorMessage } from '@/lib/httpErrors.js';
 import SensorialCafeResumen from './SensorialCafeResumen';
 import InspeccionCampoResumen from './InspeccionCampoResumen';
 

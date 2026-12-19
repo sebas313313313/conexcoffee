@@ -1,5 +1,5 @@
 import { createContext } from 'react';
-import api from '@/lib/axios';
+import api from '@/config/clienteAxios.js';
 
 const resource = '/ofertas-productores-externos';
 const strictResponse = { strictResponse: true };

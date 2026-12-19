@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import { ModalBase } from '@/components/modals';
 import { Button } from '@/components/ui';
 import { useEmpresa } from '@/hooks/useEmpresa';
-import { getErrorMessage } from '@/lib/axios';
+import { getErrorMessage } from '@/lib/httpErrors.js';
 import GaleriaPreoferta from './GaleriaPreoferta';
 import InspeccionCampoResumen from './InspeccionCampoResumen';
 

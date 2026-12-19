@@ -3,7 +3,7 @@ import toast from 'react-hot-toast';
 import { Button } from '@/components/ui';
 import { ModalBase } from '@/components/modals';
 import { useBroker } from '@/hooks/useBroker';
-import { getErrorMessage } from '@/lib/axios';
+import { getErrorMessage } from '@/lib/httpErrors.js';
 import { date, usd } from '../lib/format';
 import { pedidoInactivo, entregaHabilitada, envioPedidoLabel, movimientoPedidoPayload } from '../lib/pedidos';
 

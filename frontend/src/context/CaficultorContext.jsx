@@ -2,7 +2,7 @@ import { createContext, useMemo } from 'react';
 import { useRoleData } from './shared/useRoleData';
 import { caficultorData } from './caficultor/data';
 import { createCaficultorActions } from './caficultor/actions';
-import api from '@/lib/axios';
+import api from '@/config/clienteAxios.js';
 
 const consultarUbicaciones = async signal => (await api.get('/ofertas-productores-externos/ubicaciones', { signal, strictResponse: true })).data;
 const obtenerCertificacionFinca = async id => (await api.get(`/fincas/${id}/certificacion`, {

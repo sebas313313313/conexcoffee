@@ -6,3 +6,13 @@ npm-debug.log
 Dockerfile
 docker-compose.yml
 README.md
+tests/
+coverage/
+scratch/
+logs/
+*.log
+.env.*
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

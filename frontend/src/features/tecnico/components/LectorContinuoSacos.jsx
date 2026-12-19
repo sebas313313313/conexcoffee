@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import PrecintoCamera from './PrecintoCamera';
 import { crearColaSacos } from '../lib/colaSacos';
-import { getErrorMessage } from '@/lib/axios';
+import { getErrorMessage } from '@/lib/httpErrors.js';
 
 export default function LectorContinuoSacos({preofertaId,codigoPreoferta,peso,vincularSaco,onClose,onBusy}) {
   const [estado,setEstado]=useState({pendientes:0,vinculados:0,errores:0,recientes:[],fallidos:[]});

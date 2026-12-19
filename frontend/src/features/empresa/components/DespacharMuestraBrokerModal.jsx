@@ -2,7 +2,7 @@ import { useRef,useState } from 'react';
 import toast from 'react-hot-toast';
 import { ModalBase } from '@/components/modals';
 import { useEmpresa } from '@/hooks/useEmpresa';
-import { getErrorMessage } from '@/lib/axios';
+import { getErrorMessage } from '@/lib/httpErrors.js';
 
 export default function DespacharMuestraBrokerModal({precinto,onClose,onSaved}) {
   const {brokers,despacharMuestraBroker}=useEmpresa();

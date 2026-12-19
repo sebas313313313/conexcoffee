@@ -6,7 +6,7 @@ import { ModuloCabecera } from '@/components/data-display';
 import { ModalBase } from '@/components/modals';
 import { useEmpresa } from '@/hooks/useEmpresa';
 import useAuth from '@/hooks/useAuth';
-import { getErrorMessage } from '@/lib/axios';
+import { getErrorMessage } from '@/lib/httpErrors.js';
 import DespacharMuestraBrokerModal from '../components/DespacharMuestraBrokerModal';
 
 const etiquetaTecnico = (tecnico) => {

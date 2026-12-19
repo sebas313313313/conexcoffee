@@ -68,7 +68,12 @@ const handle = (fn) => async (req, res, next) => {
     await fn(req, res);
   } catch (error) {
     if (error instanceof DomainError) return next(error);
-    console.error('Error en ofertas de productores externos.', error.original?.code || error.name);
+    const databaseError = error.original;
+    console.error('Error en ofertas de productores externos.', {
+      codigo: databaseError?.code || error.name,
+      // Identifica columnas faltantes sin registrar SQL, parámetros ni datos del productor.
+      ...(databaseError?.code === '42703' ? { detalle: databaseError.message } : {}),
+    });
     return next(new DomainError(ERROR_CATALOG.INTERNAL_ERROR.code,
       'No se pudo procesar la solicitud.', null, 500));
   }

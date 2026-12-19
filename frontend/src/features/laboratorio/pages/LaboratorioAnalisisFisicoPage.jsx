@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { Card } from '@/components/ui';
 import { useLaboratorio } from '@/hooks/useLaboratorio';
-import { getErrorMessage } from '@/lib/axios';
+import { getErrorMessage } from '@/lib/httpErrors.js';
 import { FlaskConical, Eye, UserPlus, Calendar } from 'lucide-react';
 import { QueryState } from '@/components/feedback';
 import {

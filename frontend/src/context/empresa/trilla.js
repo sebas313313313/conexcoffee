@@ -1,4 +1,4 @@
-import api from '@/lib/axios';
+import api from '@/config/clienteAxios.js';
 import { readRoleCollection } from '../shared/readRoleCollection';
 
 export async function cargarTrillaEmpresa(empresaId, signal) {

@@ -13,7 +13,7 @@ Do NOT install new styling libraries, client-state managers, or routers. Approve
    - React Router DOM v7 (`createBrowserRouter`)
    - **React Context API + Providers (`src/context/` & `src/hooks/`)** — Centralizes all server data fetching, CRUD operations, and state management per role/module.
    - **Zustand v5 — CLIENT session & UI state** (`src/store/useAuthStore.js`, `src/store/useUIStore.js`). In-memory, never persisted.
-   - Axios v1.20 with central instance at `src/lib/axios.js`
+   - Axios v1.20 with central instance at `src/config/clienteAxios.js`
    - Lucide React (strictly ZERO emojis)
    - Cloudflare Turnstile (`@marsidev/react-turnstile`)
    - DOMPurify (`src/lib/sanitize.jsx`)
@@ -33,14 +33,14 @@ Do NOT install new styling libraries, client-state managers, or routers. Approve
 Dependencies flow in ONE direction:
 
 ```
-pages/ & components/   →   src/hooks/use<Role>.js   →   src/context/<Role>Context.jsx   →   src/lib/axios.js
+pages/ & components/   →   src/hooks/use<Role>.js   →   src/context/<Role>Context.jsx   →   src/config/clienteAxios.js
 ```
 
    - **`src/context/`** (Providers): centralize all API requests (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`), data mapping between PostgreSQL schemas and UI fields, loading states, and toast notifications.
    - **`src/hooks/`** (Consumer hooks): wrap `useContext(<Role>Context)` with validation.
    - **`pages/`**: compose hooks + components. NEVER import `axios` or perform HTTP calls directly.
    - **`components/`**: presentational. Receive data and callbacks via props.
-   - Errors: use `getErrorMessage(error)` from `src/lib/axios.js`.
+   - Errors: use `getErrorMessage(error)` from `src/lib/httpErrors.js`.
 
 ### 4. Real Backend Integration (Zero Mocks)
    - `src/lib/env.js` reads `VITE_API_BASE_URL` (defaults to `http://localhost:3001/api`).
@@ -48,8 +48,8 @@ pages/ & components/   →   src/hooks/use<Role>.js   →   src/context/<Role>Co
 
 ### 5. Security & Network Compliance
    - NEVER store JWT tokens or session credentials in `localStorage` or `sessionStorage`.
-   - All HTTP communication must use `src/lib/axios.js` (`withCredentials: true` for HttpOnly cookies). No `fetch`, no other axios instance.
-   - **Infrastructure Decoupling (Dependency Inversion):** `src/lib/axios.js` must NEVER import `store/` or UI layers. 401 unauthorization handling is injected via `setUnauthorizedHandler(fn)` registered in `src/app/AppProviders.jsx`.
+   - All HTTP communication must use `src/config/clienteAxios.js` (`withCredentials: true` for HttpOnly cookies). No `fetch`, no other axios instance.
+   - **Infrastructure Decoupling (Dependency Inversion):** `src/config/clienteAxios.js` must NEVER import `store/` or UI layers. 401 unauthorization handling is injected via `setUnauthorizedHandler(fn)` registered in `src/app/AppProviders.jsx`.
    - Requests where a 401 is expected (e.g. `getMe`, health pings) must pass `skipAuthRedirect: true`.
    - Any sensitive form (login, register) must include `src/components/ui/Captcha.jsx`.
    - Route guards are UX only. Real authorization is enforced by the backend; never rely on hiding UI for security.

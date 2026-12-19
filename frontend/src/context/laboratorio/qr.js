@@ -1,4 +1,4 @@
-import { axiosClient } from '../../lib/axios';
+import axiosClient from '../../config/clienteAxios.js';
 import toast from 'react-hot-toast';
 
 export function createLaboratorioQrActions(refetch) {

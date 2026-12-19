@@ -4,7 +4,7 @@ import { ClipboardCheck, FlaskConical, PackageCheck, Scale } from 'lucide-react'
 import { ModalBase } from '@/components/modals';
 import { Button, Input } from '@/components/ui';
 import { estadosTrilla, validarPreparacion } from '@/context/empresa/modeloTrilla';
-import { getErrorMessage } from '@/lib/axios';
+import { getErrorMessage } from '@/lib/httpErrors.js';
 import { calcularEmpaque, empaquesOferta } from '../lib/configuracionOferta';
 
 export const numeroTrilla = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 2 });

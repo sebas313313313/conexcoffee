@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { axiosClient } from '@/lib/axios';
+import axiosClient from '@/config/clienteAxios.js';
 import { TrazabilidadContext } from './TrazabilidadContextValue';
 import { consultarTrazabilidad } from './trazabilidad/consulta';
 

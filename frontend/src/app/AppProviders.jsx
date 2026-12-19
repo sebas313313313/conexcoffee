@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from '@/context/AuthContext';
 import useAuthStore from '@/store/useAuthStore';
-import { setUnauthorizedHandler } from '@/lib/axios';
+import { setUnauthorizedHandler } from '@/config/clienteAxios.js';
 import { startKeepAliveRobot } from '@/lib/keepAliveBot';
 
 // Registrar el callback de 401 en Axios (Inversión de dependencias)
