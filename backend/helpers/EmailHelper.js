@@ -57,12 +57,15 @@ export class EmailHelper {
         });
         return { success: true, data: info };
       } catch (error) {
-        console.error('Error al enviar correo vía SMTP:', error);
-        return { success: false, error: error.message };
+        console.error('Error al enviar correo vía SMTP:', error.code || 'SMTP_SEND_FAILED');
+        return { success: false, error: 'No se pudo enviar el correo. Intenta nuevamente más tarde.' };
       }
     }
 
     if (!resend) {
+      if (isProduction) {
+        return { success: false, error: 'El servicio de correo no está configurado.' };
+      }
       console.warn(`[SIMULACIÓN CORREO] Para: ${to} | Asunto: ${subject}`);
       return { success: true, simulated: true };
     }
@@ -76,10 +79,14 @@ export class EmailHelper {
         subject,
         html
       });
+      if (data.error) {
+        console.error('Error al enviar correo vía Resend:', data.error.name || 'RESEND_SEND_FAILED');
+        return { success: false, error: 'No se pudo enviar el correo. Intenta nuevamente más tarde.' };
+      }
       return { success: true, data };
     } catch (error) {
-      console.error('Error al enviar correo vía Resend:', error);
-      return { success: false, error: error.message };
+      console.error('Error al enviar correo vía Resend:', error.name || 'RESEND_SEND_FAILED');
+      return { success: false, error: 'No se pudo enviar el correo. Intenta nuevamente más tarde.' };
     }
   }
 

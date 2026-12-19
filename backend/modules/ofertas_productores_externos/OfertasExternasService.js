@@ -26,7 +26,7 @@ async function sendEmail(to, subject, message, path, label) {
   const result = await EmailHelper.sendEmail({ to, subject,
     html: `<p>${message}</p><p><a href="${url.href}">${label}</a></p>` });
   if (!result.success || (isProduction && result.simulated) || result.data?.error) throw mailError();
-  if (result.simulated) {
+  if (!isProduction && result.simulated) {
     console.info(`[CORREO SIMULADO LOCAL] Para: ${to} | Enlace: ${url.href}`);
   }
 }
