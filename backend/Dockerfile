@@ -10,7 +10,7 @@ WORKDIR /usr/src/app
 # Se copia tanto package.json como package-lock.json (si existe)
 COPY package*.json ./
 
-RUN npm ci --only=production
+RUN npm ci --omit=dev
 
 # Copiar el código fuente de la aplicación
 COPY . .

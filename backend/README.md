@@ -180,3 +180,33 @@ El laboratorio crea una reunión desde `/laboratorio/analisis-sensorial`, selecc
 Migración: `npm run db:migrate:reuniones-catacion`. En la primera ejecución elimina las cataciones del modelo anterior y sus asignaciones; conserva análisis físicos, inspecciones y fotografías. Las ofertas publicadas que dependían de esas cataciones vuelven a evaluación para recibir resultados nuevos. La migración se puede repetir sin borrar reuniones del modelo nuevo. No se requieren archivos SQL manuales.
 
 Verificación: `npm run test:reuniones-catacion` comprueba dos preofertas con panel común, resultados independientes, envío único, permisos y SCA público. `npm run test:flujo-preoferta` verifica el flujo hasta publicación. Ambas pruebas revierten sus datos.
+
+## Backend Docker con PostgreSQL en otro contenedor
+
+El Compose del backend se conecta a `postgres_db:5432`, base `conexcoffe`, usuario `postgres`, mediante la red externa `conexcoffee-net`. En `backend/.env`, `DB_PASSWORD` debe coincidir con la contraseña `POSTGRES_PASSWORD` usada por PostgreSQL. Mantén también las demás variables de producción de la aplicación (sesión, dominios, correo y servicios configurados).
+
+Crea la red una sola vez en el VPS con `docker network create conexcoffee-net`. En el Compose separado de PostgreSQL, añade `networks: [conexcoffee]` dentro del servicio `db` y estas declaraciones al nivel de `services`:
+
+```yaml
+volumes:
+  pgdata:
+
+networks:
+  conexcoffee:
+    name: conexcoffee-net
+    external: true
+```
+
+Si ya existe el bloque `volumes`, conserva la definición y el nombre de volumen que esté usando PostgreSQL. Mantén su publicación `127.0.0.1:5432:5432`: el backend se conecta por la red de Docker y no necesita exponer la base a Internet. Vuelve a aplicar ese Compose para que el contenedor se incorpore a la red. Si PostgreSQL ya está levantado, también puedes conectarlo sin recrearlo con `docker network connect conexcoffee-net postgres_db`; conserva igualmente la red en su Compose para futuras recreaciones.
+
+El backend escucha siempre en el puerto interno `3000`. La variable `PORT` del `.env` determina únicamente el puerto publicado en el VPS (`3000` si no está definida). Las imágenes persisten en `../uploads/imagenes`, fuera del contenedor; copia allí las imágenes existentes al trasladar la aplicación.
+
+Tras comprobar que PostgreSQL está listo y que la base contiene el esquema y los datos de ConexCoffee, ejecuta desde `backend`:
+
+```bash
+docker compose config --quiet
+docker compose up -d --build
+docker compose logs --tail=100 app
+```
+
+La imagen `postgres:16-alpine` crea una base vacía la primera vez: el backend no restaura automáticamente el esquema completo. Conserva el volumen de PostgreSQL al actualizar los contenedores. Este Compose levanta únicamente el backend; el frontend y su proxy se despliegan por separado.
