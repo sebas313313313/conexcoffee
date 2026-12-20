@@ -15,7 +15,6 @@ export const IS_DEMO_MODE = false;
 export const HAS_API = Boolean(API_BASE_URL);
 export const APP_NAME = import.meta.env.VITE_APP_NAME || 'ConexCoffee';
 export const PAYMENT_PUBLIC_KEY = import.meta.env.VITE_PAYMENT_PUBLIC_KEY || '';
-export const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY || '';
 export const KEEPALIVE_ENABLED = import.meta.env.VITE_ENABLE_KEEPALIVE === 'true';
 
 if (!IS_DEMO_MODE && !HAS_API) {

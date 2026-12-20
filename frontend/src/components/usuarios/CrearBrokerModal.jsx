@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Dialog, DialogPanel, DialogTitle } from '@headlessui/react';
 import { Handshake, X } from 'lucide-react';
 import toast from 'react-hot-toast';
-import Captcha from '@/components/ui/Captcha';
 import { PAISES } from '@/lib/paises';
 
 const EMPTY = {
@@ -25,7 +24,6 @@ function BrokerForm({ onClose, onSubmit, loading, initialData, seleccionarPais }
     datos_bancarios_internacionales: initialData?.datos_bancarios_internacionales == null ? '' : JSON.stringify(initialData.datos_bancarios_internacionales, null, 2),
     password: '', confirmarPassword: '',
   }));
-  const [captchaToken, setCaptchaToken] = useState('');
   const change = (event) => {
     const { name, value, type, checked } = event.target;
     setForm((prev) => ({ ...prev, [name]: type === 'checkbox' ? checked : value }));
@@ -53,13 +51,12 @@ function BrokerForm({ onClose, onSubmit, loading, initialData, seleccionarPais }
         toast.error('Ingresa un correo y contraseñas iguales de al menos 6 caracteres');
         return;
       }
-      if (!captchaToken) { toast.error('Completa la verificación de seguridad'); return; }
     }
     try {
       await onSubmit({
         ...payload, porcentaje_comision_split: comision,
         datos_bancarios_internacionales: datosBancarios, activo: form.activo,
-        ...(!initialData ? { correo: form.correo.trim(), password: form.password, captchaToken } : {}),
+        ...(!initialData ? { correo: form.correo.trim(), password: form.password } : {}),
       });
     } catch {
       // El Provider informa el error; conservar los datos permite reintentar.
@@ -115,13 +112,12 @@ function BrokerForm({ onClose, onSubmit, loading, initialData, seleccionarPais }
                 </label>
               ))}
             </div>
-            <Captcha onVerify={setCaptchaToken} onExpire={() => setCaptchaToken('')} onError={() => setCaptchaToken('')} />
           </div>
         )}
       </fieldset>
       <div className="flex justify-end gap-3 border-t border-surface-200 pt-4">
         <button type="button" onClick={onClose} disabled={loading} className="px-4 py-2 rounded-xl border border-surface-200 text-sm font-semibold disabled:opacity-50">Cancelar</button>
-        <button type="submit" disabled={loading || (!initialData && !captchaToken)} className="px-5 py-2 rounded-xl bg-brand-terracota hover:bg-brand-terracota-dark text-white text-sm font-semibold disabled:opacity-50">{loading ? 'Guardando...' : 'Guardar Broker'}</button>
+        <button type="submit" disabled={loading} className="px-5 py-2 rounded-xl bg-brand-terracota hover:bg-brand-terracota-dark text-white text-sm font-semibold disabled:opacity-50">{loading ? 'Guardando...' : 'Guardar Broker'}</button>
       </div>
     </form>
   );

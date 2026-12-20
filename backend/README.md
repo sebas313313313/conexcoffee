@@ -146,7 +146,7 @@ En `backend`, ejecuta `npm run db:migrate:ofertas-externas` sobre la base config
 
 Para el formulario vigente aplica también `npm run db:migrate:imagenes-ofertas-externas` y `npm run db:migrate:datos-preoferta`. Esta última agrega `precio_carga_cop`, `descripcion_proceso` y la tabla de adjuntos de análisis. Son migraciones repetibles que conservan los registros existentes. Si PostgreSQL devuelve `42703` al crear una oferta, revisa que estas migraciones estén aplicadas en la base configurada para ese backend.
 
-Los enlaces de confirmación y de invitación se envían por Resend. Configura `RESEND`, `EMAIL_FROM` (remitente verificado) y `FRONTEND_URL` (origen del frontend). En producción configura `TURNSTILE_SECRET_KEY` en el backend y `VITE_TURNSTILE_SITE_KEY` en el frontend.
+Los enlaces de confirmación y de invitación se envían por SMTP (`SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`) o Resend (`RESEND`). Configura `EMAIL_FROM` y `FRONTEND_URL` con el remitente y el origen real del frontend. Se mantienen la confirmación por correo y los límites de solicitudes de las rutas públicas.
 
 El productor dispone de 24 horas para confirmar su publicación. Las ofertas confirmadas duran 15 días. Una empresa puede reservar al productor mediante una invitación de hasta tres días, limitada por la vigencia de la oferta. Al aceptar, se crean la cuenta y el perfil dentro de la misma transacción. Las demás ofertas de ese productor quedan registradas y salen del listado para nuevas vinculaciones. El backend revisa cada diez minutos las ofertas vencidas para avisar por correo.
 
@@ -210,3 +210,34 @@ docker compose logs --tail=100 app
 ```
 
 La imagen `postgres:16-alpine` crea una base vacía la primera vez: el backend no restaura automáticamente el esquema completo. Conserva el volumen de PostgreSQL al actualizar los contenedores. Este Compose levanta únicamente el backend; el frontend y su proxy se despliegan por separado.
+
+## API pública con HTTPS (Nginx instalado en el VPS)
+
+La plantilla `deploy/nginx-api.conf` envía las solicitudes al puerto local del backend, conserva el prefijo `/api`, transmite el protocolo y la IP al backend y admite cuerpos de hasta 32 MB para las imágenes. Reemplaza `api.tudominio.com` por el dominio real. Si `PORT` no es `3000`, ajusta el puerto de `proxy_pass`. El Compose publica el backend solo en `127.0.0.1`: el acceso público pasa por Nginx.
+
+En el DNS del dominio, crea un registro A para `api` con la IP pública del VPS. Permite tráfico entrante a los puertos 80 y 443 en el firewall del VPS y del proveedor. Espera a que el DNS resuelva hacia esa IP antes de pedir el certificado.
+
+En Ubuntu/Debian, desde la carpeta `backend`, instala Nginx y Certbot si no están instalados:
+
+```bash
+sudo apt update
+sudo apt install -y nginx certbot python3-certbot-nginx
+sudo cp deploy/nginx-api.conf /etc/nginx/sites-available/conexcoffee-api
+sudo nano /etc/nginx/sites-available/conexcoffee-api
+sudo ln -s /etc/nginx/sites-available/conexcoffee-api /etc/nginx/sites-enabled/conexcoffee-api
+sudo nginx -t
+sudo systemctl reload nginx
+```
+
+Con el dominio real ya configurado en el archivo, ejecuta (sustituye el dominio de ejemplo):
+
+```bash
+sudo certbot --nginx -d api.tudominio.com --redirect
+sudo certbot renew --dry-run
+docker compose up -d --build
+curl https://api.tudominio.com/api/health
+```
+
+`nginx -t` debe pasar antes de recargar. Si el enlace de `sites-enabled` ya existe, no lo vuelvas a crear. Comprueba el temporizador de renovación con `systemctl list-timers --all | grep certbot`; si no aparece, revisa la tarea de renovación instalada por el paquete.
+
+En el `.env` del backend, `FRONTEND_URL` es el origen HTTPS de la web (sin `/api`), y `EXTRA_ALLOWED_ORIGINS` permite otros orígenes exactos de la web si los necesitas. En el frontend configura `VITE_API_BASE_URL=https://api.tudominio.com/api` antes de compilarlo. Mantén web y API bajo el mismo dominio base para conservar el funcionamiento de las cookies `SameSite=Lax`; si usas dominios base diferentes, se necesita revisar la política de cookies. El certificado público lo gestiona Nginx; no se instala dentro de Node ni de PostgreSQL.

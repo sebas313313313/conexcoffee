@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
 import { X, UserPlus } from 'lucide-react';
 import toast from 'react-hot-toast';
-import Captcha from '@/components/ui/Captcha';
 
 const CAMPOS = [
   { name: 'numero_documento', label: 'Número de documento', maxLength: 25, required: true },
@@ -39,7 +38,6 @@ export default function CrearCaficultorModal({
     correo: '', password: '', confirmarPassword: '',
   }));
   const [guardando, setGuardando] = useState(false);
-  const [captchaToken, setCaptchaToken] = useState('');
   const envioEnCurso = useRef(false);
   const ocupado = loading || guardando;
   const cambiar = (event) => {
@@ -56,10 +54,6 @@ export default function CrearCaficultorModal({
     }
     if (!initialData && (formData.password.length < 6 || formData.password !== formData.confirmarPassword)) {
       toast.error('La contraseña debe tener al menos 6 caracteres y coincidir con la confirmación');
-      return;
-    }
-    if (!initialData && !captchaToken) {
-      toast.error('Completa la verificación de seguridad');
       return;
     }
     const payload = {
@@ -79,7 +73,6 @@ export default function CrearCaficultorModal({
     if (!initialData) {
       payload.correo = formData.correo.trim();
       payload.password = formData.password;
-      payload.captchaToken = captchaToken;
     }
     envioEnCurso.current = true;
     setGuardando(true);
@@ -168,10 +161,9 @@ export default function CrearCaficultorModal({
               <textarea name="historia" rows={3} maxLength={800} value={formData.historia} onChange={cambiar} className={inputClass} />
             </label>
           </fieldset>
-          {!initialData && <Captcha onVerify={setCaptchaToken} onExpire={() => setCaptchaToken('')} onError={() => setCaptchaToken('')} />}
           <div className="flex justify-end gap-3 pt-3 border-t border-surface-200">
             <button type="button" onClick={onClose} disabled={ocupado} className="px-4 py-2 rounded-xl border border-surface-200 text-sm font-semibold text-surface-600 disabled:opacity-50">Cancelar</button>
-            <button type="submit" disabled={ocupado || (!empresaFija && empresasDisponibles.length === 0) || (!initialData && !captchaToken)} className="px-5 py-2 rounded-xl bg-brand-terracota hover:bg-brand-terracota-dark text-white text-sm font-semibold disabled:opacity-50">
+            <button type="submit" disabled={ocupado || (!empresaFija && empresasDisponibles.length === 0)} className="px-5 py-2 rounded-xl bg-brand-terracota hover:bg-brand-terracota-dark text-white text-sm font-semibold disabled:opacity-50">
               {ocupado ? 'Guardando...' : 'Guardar Caficultor'}
             </button>
           </div>

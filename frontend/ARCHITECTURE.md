@@ -54,7 +54,6 @@ flowchart TD
         AxiosClient[Cliente Axios Centralizado]
         DepInversion[Inversion de Dependencias: setUnauthorizedHandler]
         Sanitizer[Sanitizador DOMPurify]
-        CaptchaModule[Verificador Turnstile Captcha]
     end
 
     subgraph ServidorBackend [Subsistema Backend MERN]
@@ -87,7 +86,7 @@ La plataforma contempla cinco perfiles de usuario autenticados, además de los v
 
 | Rol | Identificador | Alcance y Módulos Asignados |
 | :--- | :--- | :--- |
-| **Público / Invitado** | `guest` | Portal comercial (Landing), Términos y Condiciones, Política de Privacidad, Aviso Legal, Formularios de Login y Registro con Captcha. |
+| **Público / Invitado** | `guest` | Portal comercial (Landing), Términos y Condiciones, Política de Privacidad, Aviso Legal, Formularios de Login y Registro. |
 | **SuperAdmin** | `superadmin` | Supervisión total de la plataforma, métricas globales del sistema, gestión de usuarios, auditoría de transacciones y configuración. |
 | **Empresa** | `empresa` | Gestión de compras corporativas, catálogo empresarial, órdenes de compra de café y seguimiento logístico. |
 | **Broker** | `broker` | Intermediación de ofertas, gestión de contratos comerciales, comisiones, acuerdos bilaterales y negociaciones. |
@@ -157,26 +156,23 @@ A fin de cumplir con las directrices de seguridad de la plataforma, se implement
 3. **Manejo Desacoplado de Expiración (Inversión de Dependencias en 401)**:
    - Para no acoplar la infraestructura de red (`src/config/clienteAxios.js`) al almacén de estado (`src/store/useAuthStore`), Axios expone `setUnauthorizedHandler(callback)`.
    - La raíz de la aplicación (`src/app/AppProviders.jsx`) inyecta el manejador al inicializar el árbol de React. Al recibir un 401 no esperado, Axios ejecuta dicho callback notificando al store de sesión para limpiar el estado y limpiar la caché de TanStack Query mediante `clearAuth()`.
-4. **Verificación Antibot (Cloudflare Turnstile)**:
-   - Se implementa el componente `Captcha.jsx` para generar un token criptográfico previo al envío de formularios sensibles (inicio de sesión y creación de cuentas).
+4. **Validación de formularios**:
+   - Los formularios validan campos obligatorios; el backend mantiene sus contratos, autenticación y límites de solicitudes.
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor Usuario
     participant UI as Formulario Login/Register
-    participant Captcha as Componente Captcha
     participant Axios as Cliente Axios
     participant Backend as Servidor Backend
     participant Store as Zustand AuthStore
 
     Usuario->>UI: Ingresa credenciales
-    Usuario->>Captcha: Resuelve reto de seguridad
-    Captcha-->>UI: Retorna captchaToken
     Usuario->>UI: Presiona Enviar
-    UI->>Axios: POST /api/auth/login { email, password, captchaToken }
+    UI->>Axios: POST /api/auth/login { email, password }
     Axios->>Backend: Envio de credenciales con credenciales de origen
-    Backend->>Backend: Valida captcha y credenciales
+    Backend->>Backend: Valida credenciales
     Backend-->>Axios: HTTP 200 OK + Set-Cookie: token=...; HttpOnly + JSON { user }
     Axios-->>UI: Retorna respuesta estructurada
     UI->>Store: setUser(user) [Solo datos de perfil en memoria]

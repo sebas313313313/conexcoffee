@@ -2,7 +2,7 @@ import { useState, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import useAuth from '@/hooks/useAuth';
 import { getErrorMessage } from '@/lib/httpErrors.js';
-import { Input, Button, Captcha } from '@/components/ui';
+import { Input, Button } from '@/components/ui';
 import { UserPlus, Camera, XCircle, Save } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -203,7 +203,6 @@ const INITIAL_STATE = {
 
 export default function RegisterForm({ onSuccess, onCancel }) {
   const [formData, setFormData] = useState(INITIAL_STATE);
-  const captchaTokenRef = useRef('');
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
   const { register } = useAuth();
@@ -281,7 +280,6 @@ export default function RegisterForm({ onSuccess, onCancel }) {
     if (formData.password.length < 8) e.password = 'Mínimo 8 caracteres';
     if (formData.password !== formData.confirmPassword) e.confirmPassword = 'Las contraseñas no coinciden';
     if (!formData.acceptTerms) e.acceptTerms = 'Debes aceptar los términos y condiciones';
-    if (!captchaTokenRef.current) e.captcha = 'Por favor completa la verificación de seguridad';
     return e;
   };
 
@@ -311,7 +309,6 @@ export default function RegisterForm({ onSuccess, onCancel }) {
         paisCompra: formData.paisCompra,
         email: formData.email,
         password: formData.password,
-        captchaToken: captchaTokenRef.current,
         role: 'comprador',
       });
       toast.success('¡Registro enviado! Revisa tu correo para verificar tu cuenta.');
@@ -587,21 +584,6 @@ export default function RegisterForm({ onSuccess, onCancel }) {
           )}
         </div>
 
-        {/* Captcha */}
-        <div>
-          <Captcha
-            onVerify={(token) => {
-              captchaTokenRef.current = token;
-              if (errors.captcha) setErrors((prev) => ({ ...prev, captcha: '' }));
-            }}
-            onExpire={() => {
-              captchaTokenRef.current = '';
-            }}
-          />
-          {errors.captcha && (
-            <p className="text-xs text-danger-500 text-center mt-1">{errors.captcha}</p>
-          )}
-        </div>
 
         {/* Botones Cancelar / Guardar */}
         <div className="flex items-center justify-between gap-3 pt-1">

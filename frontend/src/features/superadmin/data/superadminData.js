@@ -860,7 +860,6 @@ export const SUPERADMIN_CONFIGURACION_SEED = [
     emailSoporte: 'soporte@conexcoffee.com',
     telefonoContacto: '+57 311 234 4546',
     registroPublicoHabilitado: true,
-    captchaHabilitado: true,
     notificacionesEmail: true,
     monedaPrincipal: 'USD / COP',
     unidadPesoDefecto: 'Kilogramos (kg)',

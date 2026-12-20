@@ -91,10 +91,10 @@ const operations = [
   operation('POST', /^pagos\/procesar-tarjeta$/, 'checkoutToken orderNumber signature tokenizedCard pedidoId tipoEtapaPago'),
   // La firma existente se calcula sobre estos cuatro valores, no sobre JSON crudo.
   operation('POST', /^pagos\/webhook\/paymentsway$/, 'orderNumber amountCOP status externalTransactionId signature'),
-  operation('POST', /^ofertas-productores-externos$/, 'nombres apellidos correo_electronico telefono_movil numero_documento departamento municipio variedad proceso cantidad_sacos peso_total_kg precio_kg_cop precio_carga_cop condiciones_version acepta_condiciones captcha imagenes_almacenamiento'),
+  operation('POST', /^ofertas-productores-externos$/, 'nombres apellidos correo_electronico telefono_movil numero_documento departamento municipio variedad proceso cantidad_sacos peso_total_kg precio_kg_cop precio_carga_cop condiciones_version acepta_condiciones imagenes_almacenamiento'),
   operation('POST', /^ofertas-productores-externos\/(confirmar|invitacion)$/, 'token'),
-  operation('POST', /^ofertas-productores-externos\/reenviar-confirmacion$/, 'correo_electronico captcha'),
-  operation('POST', /^ofertas-productores-externos\/invitacion\/aceptar$/, 'token captcha tipo_documento numero_documento genero contrasena'),
+  operation('POST', /^ofertas-productores-externos\/reenviar-confirmacion$/, 'correo_electronico '),
+  operation('POST', /^ofertas-productores-externos\/invitacion\/aceptar$/, 'token tipo_documento numero_documento genero contrasena'),
   operation('POST', /^ofertas-productores-externos\/liberadas\/[^/]+\/(liberar|aceptar)$/, ''),
   operation('POST', /^ofertas-productores-externos\/[^/]+\/(invitar|preparar-aceptacion)$/, ''),
   operation('POST', /^ofertas-productores-externos\/[^/]+\/aceptar$/, 'contrasena'),

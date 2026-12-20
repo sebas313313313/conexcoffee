@@ -19,7 +19,6 @@ A continuación se detallan las librerías principales utilizadas en el proyecto
 | **Zustand** | `5.0.x` | Gestión de Estado Global | Gestor de estado atómico, ligero y sin boilerplate. Diseñado para mantener el estado de sesión y UI en memoria volátil de JavaScript, evitando deliberadamente el almacenamiento de tokens sensibles en `localStorage`. |
 | **Axios** | `1.20.x` | Cliente HTTP | Cliente basado en promesas configurado de manera centralizada con `withCredentials: true` para envío automático de cookies de sesión HttpOnly y control global de errores 401. |
 | **DOMPurify** | `3.4.x` | Seguridad XSS | Sanitización estricta de contenidos HTML dinámicos antes del renderizado, previniendo vulnerabilidades de Cross-Site Scripting. |
-| **@marsidev/react-turnstile** | `1.6.x` | Seguridad & Antibot | Integración del sistema Cloudflare Turnstile para protección contra bots en flujos críticos (login y registro), con fallback funcional interactivo para entornos locales. |
 | **Lucide React** | `1.41.x` | Iconografía | Conjunto unificado, accesible y vectorial de iconos SVG. Asegura consistencia estética profesional en toda la interfaz sin uso de elementos informales ni emojis. |
 | **@headlessui/react** | `2.2.x` | Accesibilidad UI | Primitivas accesibles y desestilizadas (WAI-ARIA compliant) para el despliegue de ventanas modales y elementos superpuestos con control de foco. |
 | **React Hot Toast** | `2.6.x` | Notificaciones UI | Sistema ligero y no invasivo para retroalimentación visual al usuario ante eventos de éxito, advertencias y errores de red. |
@@ -61,7 +60,7 @@ src/
 │   └── createClienteAxios.js     # Configuración de Axios e interceptores
 │
 ├── components/                   # Componentes UI reutilizables sin lógica de negocio
-│   ├── ui/                       # Button, Input, Card, Badge, Spinner, Captcha
+│   ├── ui/                       # Button, Input, Card, Badge, Spinner
 │   ├── modals/                   # ModalBase, ConfirmModal, FormModal
 │   ├── feedback/                 # ErrorBoundary, EmptyState, LoadingSkeleton
 │   └── data-display/             # DataTable, StatCard
@@ -136,8 +135,6 @@ VITE_API_BASE_URL=http://localhost:5000/api
 # Llave pública de pasarela de pagos
 VITE_PAYMENT_PUBLIC_KEY=pk_test_xxxx
 
-# Llave pública para Cloudflare Turnstile (opcional en desarrollo local)
-VITE_TURNSTILE_SITE_KEY=
 
 # Identificador de la aplicación
 VITE_APP_NAME=ConexCoffee

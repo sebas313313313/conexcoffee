@@ -15,7 +15,6 @@ Do NOT install new styling libraries, client-state managers, or routers. Approve
    - **Zustand v5 — CLIENT session & UI state** (`src/store/useAuthStore.js`, `src/store/useUIStore.js`). In-memory, never persisted.
    - Axios v1.20 with central instance at `src/config/clienteAxios.js`
    - Lucide React (strictly ZERO emojis)
-   - Cloudflare Turnstile (`@marsidev/react-turnstile`)
    - DOMPurify (`src/lib/sanitize.jsx`)
    - Headless UI, React Hot Toast, Oxlint, Knip
 
@@ -51,7 +50,6 @@ pages/ & components/   →   src/hooks/use<Role>.js   →   src/context/<Role>Co
    - All HTTP communication must use `src/config/clienteAxios.js` (`withCredentials: true` for HttpOnly cookies). No `fetch`, no other axios instance.
    - **Infrastructure Decoupling (Dependency Inversion):** `src/config/clienteAxios.js` must NEVER import `store/` or UI layers. 401 unauthorization handling is injected via `setUnauthorizedHandler(fn)` registered in `src/app/AppProviders.jsx`.
    - Requests where a 401 is expected (e.g. `getMe`, health pings) must pass `skipAuthRedirect: true`.
-   - Any sensitive form (login, register) must include `src/components/ui/Captcha.jsx`.
    - Route guards are UX only. Real authorization is enforced by the backend; never rely on hiding UI for security.
    - HTML from the server or users must go through `sanitizeHTML()` / `<SafeHTML />`.
    - Never log tokens, payment data, or personal data with `console.*`.

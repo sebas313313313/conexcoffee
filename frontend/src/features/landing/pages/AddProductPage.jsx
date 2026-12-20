@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Button, Captcha, Input } from '@/components/ui';
+import { Button, Input } from '@/components/ui';
 import { useOfertasExternas } from '@/hooks/useOfertasExternas';
 import { getErrorMessage } from '@/lib/httpErrors.js';
 import { imageFileDataUrl } from '@/lib/imageFile';
@@ -157,8 +157,6 @@ export default function AddProductPage({ mode = 'publicar' }) {
   const { enviarOferta, confirmarOferta, consultarInvitacion, aceptarInvitacion } = useOfertasExternas();
   const [invitation, setInvitation] = useState(null);
   const [invitationError, setInvitationError] = useState('');
-  const [captcha, setCaptcha] = useState('');
-  const [captchaKey, setCaptchaKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -166,7 +164,6 @@ export default function AddProductPage({ mode = 'publicar' }) {
   const [readingPhoto, setReadingPhoto] = useState(false);
   const accepting = mode === 'invitacion';
   const confirming = mode === 'confirmar';
-  const requireCaptcha = import.meta.env.PROD && !confirming;
 
   async function selectPhoto(index, input) {
     const file = input.files?.[0];
@@ -200,7 +197,6 @@ export default function AddProductPage({ mode = 'publicar' }) {
       confirmar_contrasena,
       unidad_precio,
       precio_esperado_cop,
-      'cf-turnstile-response': _turnstile,
       ...fields
     } = Object.fromEntries(new FormData(event.currentTarget));
     const publishing = !accepting && !confirming;
@@ -228,12 +224,11 @@ export default function AddProductPage({ mode = 'publicar' }) {
     setBusy(true);
     setError('');
     try {
-      const captchaPayload = requireCaptcha ? { captcha } : {};
       if (confirming) {
         const offer = await confirmarOferta(token);
         setSuccess(`Tu café ya está publicado. La oferta estará disponible hasta el ${date.format(new Date(offer.vence_en))}.`);
       } else if (accepting) {
-        await aceptarInvitacion({ ...fields, token, ...captchaPayload });
+        await aceptarInvitacion({ ...fields, token });
         setSuccess(`Tu cuenta de caficultor está activa y quedó vinculada a ${invitation.razon_social}.`);
       } else {
         await enviarOferta({
@@ -243,14 +238,11 @@ export default function AddProductPage({ mode = 'publicar' }) {
           imagenes_almacenamiento: photos,
           acepta_condiciones: fields.acepta_condiciones === 'on',
           condiciones_version: CONDITIONS_VERSION,
-          ...captchaPayload,
         });
         setSuccess('Revisa tu correo. Abre el enlace de confirmación en las próximas 24 horas para publicar tu oferta.');
       }
     } catch (failure) {
       setError(getErrorMessage(failure));
-      setCaptcha('');
-      setCaptchaKey((key) => key + 1);
     } finally {
       setBusy(false);
     }
@@ -282,10 +274,9 @@ export default function AddProductPage({ mode = 'publicar' }) {
                   <AccountFields />
                 </>
               ) : confirming ? <p>Confirma que quieres mostrar tu oferta a las empresas exportadoras durante 15 días.</p> : <OfferFields photos={photos} onPhotoChange={selectPhoto} disabled={busy || readingPhoto} />}
-              {requireCaptcha && <Captcha key={captchaKey} onVerify={setCaptcha} onExpire={() => setCaptcha('')} onError={() => setCaptcha('')} />}
               {error && <p role="alert" className="text-sm text-danger-700">{error}</p>}
               {readingPhoto && <p role="status" className="text-sm text-surface-500">Preparando imagen…</p>}
-              <Button type="submit" loading={busy} disabled={readingPhoto || (requireCaptcha && !captcha)}>
+              <Button type="submit" loading={busy} disabled={readingPhoto}>
                 {accepting ? 'Aceptar invitación y crear mi cuenta' : confirming ? 'Confirmar y publicar' : 'Enviar oferta para confirmar'}
               </Button>
             </form>

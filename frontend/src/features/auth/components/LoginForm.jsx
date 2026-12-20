@@ -1,9 +1,9 @@
-import { useState, useRef } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import useAuth from '../hooks/useAuth';
 import { getErrorMessage } from '@/lib/httpErrors.js';
 import { ROLE_DASHBOARD_ROUTES } from '@/lib/constants';
-import { Input, Button, Captcha } from '@/components/ui';
+import { Input, Button } from '@/components/ui';
 import { LogIn, UserPlus } from 'lucide-react';
 import toast from 'react-hot-toast';
 import ModalBase from '@/components/modals/ModalBase';
@@ -17,7 +17,6 @@ import RegisterForm from './RegisterForm';
 
 export default function LoginForm() {
   const [formData, setFormData] = useState({ email: '', password: '' });
-  const captchaTokenRef = useRef('');
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
 
@@ -39,7 +38,6 @@ export default function LoginForm() {
     const newErrors = {};
     if (!formData.email) newErrors.email = 'El email es requerido';
     if (!formData.password) newErrors.password = 'La contraseña es requerida';
-    if (!captchaTokenRef.current) newErrors.captcha = 'Por favor completa la verificación de seguridad';
     return newErrors;
   };
 
@@ -52,7 +50,7 @@ export default function LoginForm() {
     }
     setLoading(true);
     try {
-      const user = await login({ ...formData, captchaToken: captchaTokenRef.current });
+      const user = await login(formData);
       const dashboardRoute = ROLE_DASHBOARD_ROUTES[user.role] || '/';
       toast.success('¡Bienvenido!');
       navigate(dashboardRoute);
@@ -113,20 +111,6 @@ export default function LoginForm() {
             required
           />
 
-          <div>
-            <Captcha
-              onVerify={(token) => {
-                captchaTokenRef.current = token;
-                if (errors.captcha) setErrors((prev) => ({ ...prev, captcha: '' }));
-              }}
-              onExpire={() => {
-                captchaTokenRef.current = '';
-              }}
-            />
-            {errors.captcha && (
-              <p className="text-xs text-danger-500 text-center mt-1">{errors.captcha}</p>
-            )}
-          </div>
 
           <Button
             id="btn-login-submit"

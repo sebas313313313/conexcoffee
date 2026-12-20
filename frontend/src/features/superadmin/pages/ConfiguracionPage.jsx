@@ -21,7 +21,6 @@ export default function ConfiguracionPage() {
     emailSoporte: configuracion?.correoSoporte || 'soporte@conexcoffee.com',
     telefonoContacto: configuracion?.telefonoSoporte || '+57 311 234 4546',
     registroPublicoHabilitado: true,
-    captchaHabilitado: true,
     notificacionesEmail: configuracion?.notificacionesEmail ?? true,
     monedaPrincipal: 'USD / COP',
     unidadPesoDefecto: 'Kilogramos (kg)',
@@ -162,23 +161,11 @@ export default function ConfiguracionPage() {
             <Lock className="h-5 w-5 text-brand-terracota" />
             <div>
               <h3 className="text-base font-bold text-surface-900">Seguridad y Políticas de Acceso</h3>
-              <p className="text-xs text-surface-500">Reglas de autenticación y Cloudflare Turnstile</p>
+              <p className="text-xs text-surface-500">Reglas de autenticación y notificaciones</p>
             </div>
           </div>
 
           <div className="space-y-4">
-            <label className="flex items-center justify-between p-3 rounded-xl border border-surface-200 hover:bg-surface-50 cursor-pointer">
-              <div>
-                <span className="text-sm font-semibold text-surface-800 block">Cloudflare Turnstile Antibot</span>
-                <span className="text-xs text-surface-500">Exigir verificación de captcha invisible en login y registros</span>
-              </div>
-              <input
-                type="checkbox"
-                checked={config.captchaHabilitado}
-                onChange={(e) => setConfig({ ...config, captchaHabilitado: e.target.checked })}
-                className="h-5 w-5 rounded text-brand-terracota focus:ring-brand-terracota cursor-pointer"
-              />
-            </label>
 
             <label className="flex items-center justify-between p-3 rounded-xl border border-surface-200 hover:bg-surface-50 cursor-pointer">
               <div>

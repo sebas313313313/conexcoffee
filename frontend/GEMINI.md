@@ -16,7 +16,6 @@ Bajo ninguna circunstancia se deben instalar librerías redundantes o modificar 
 - **Estado de Cliente / Sesión**: Zustand v5 (`zustand` ^5.0) en memoria volátil sincronizado con `AuthContext`.
 - **Cliente HTTP**: Axios v1.20 (`axios` ^1.20) en `src/config/clienteAxios.js`.
 - **Iconografía**: Lucide React (`lucide-react` ^1.41). PROHIBIDO EL USO DE EMOJIS O OTRAS LIBRERÍAS DE ICONOS.
-- **Seguridad / Antibot**: Cloudflare Turnstile (`@marsidev/react-turnstile` ^1.6).
 - **Sanitización HTML (Anti-XSS)**: DOMPurify (`dompurify` ^3.4).
 - **Modales Accesibles**: Headless UI (`@headlessui/react` ^2.2).
 - **Notificaciones**: React Hot Toast (`react-hot-toast` ^2.6).
@@ -62,7 +61,6 @@ pages/ y components/   →   src/hooks/use<Rol>.js   →   src/context/<Rol>Cont
 3. **PROTECCIÓN CONTRA XSS**:
    - Todo HTML proveniente del servidor o de inputs debe sanitizarse usando `sanitizeHTML()` o el componente `<SafeHTML />` de `src/lib/sanitize.jsx`.
 4. **VERIFICACIÓN ANTIBOT**:
-   - Todo formulario crítico (Login, Registro) debe incluir el componente `<Captcha />` de `src/components/ui/Captcha.jsx`.
 5. **CONSENTIMIENTO LEGAL OBLIGATORIO**:
    - El registro exige aceptación obligatoria de los Términos (`/terms`), Política de Privacidad (`/privacy`) y Aviso Legal (`/legal`).
 6. **SISTEMA ÚNICO DE COLORES (CERO HEX ARBITRARIOS)**:

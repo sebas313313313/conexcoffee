@@ -31,42 +31,15 @@ async function sendEmail(to, subject, message, path, label) {
   }
 }
 
-async function verifyCaptcha(token, ip) {
-  if (process.env.NODE_ENV !== 'production') return;
-  const secret = process.env.TURNSTILE_SECRET_KEY;
-  if (!secret) {
-    throw new DomainError(ERROR_CATALOG.INTERNAL_ERROR.code,
-      'La verificación de seguridad no está disponible.', null, 503);
-  }
-
-  let result;
-  try {
-    const response = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
-      method: 'POST',
-      body: new URLSearchParams({ secret, response: token, ...(ip ? { remoteip: ip } : {}) }),
-      signal: AbortSignal.timeout(5000),
-    });
-    if (response.ok) result = await response.json();
-  } catch {
-    // El proveedor puede estar temporalmente inaccesible.
-  }
-  if (!result?.success) {
-    throw new DomainError(ERROR_CATALOG.VALIDATION_ERROR.code,
-      'Completa nuevamente la verificación de seguridad.', null, 422);
-  }
-}
-
 export default class OfertasExternasService {
-  constructor(repository = new OfertasExternasRepository(), mailer = sendEmail, captcha = verifyCaptcha, storage = imageStorage) {
+  constructor(repository = new OfertasExternasRepository(), mailer = sendEmail, storage = imageStorage) {
     this.repository = repository;
     this.sendEmail = mailer;
-    this.verifyCaptcha = captcha;
     this.imageStorage = storage;
     this.caficultores = new CaficultorService(new CaficultorRepository());
   }
 
-  async submit({ captcha, ...data }, ip) {
-    await this.verifyCaptcha(captcha, ip);
+  async submit(data) {
     const { nombres, apellidos, correo_electronico, telefono_movil, numero_documento, departamento, municipio } = data;
     const contacto = { nombres, apellidos, correo_electronico, telefono_movil, numero_documento, departamento, municipio };
     const token = newToken();
@@ -94,8 +67,7 @@ export default class OfertasExternasService {
     });
   }
 
-  async resendConfirmation({ correo_electronico, captcha }, ip) {
-    await this.verifyCaptcha(captcha, ip);
+  async resendConfirmation({ correo_electronico }) {
     const correo = correo_electronico.trim().toLowerCase();
     await this.repository.transaction(async tx => {
       const producer = await this.repository.pendingProducerByEmail(correo, tx);
@@ -152,8 +124,7 @@ export default class OfertasExternasService {
     return details;
   }
 
-  async accept({ token, captcha, contrasena, tipo_documento, numero_documento, genero }, ip) {
-    await this.verifyCaptcha(captcha, ip);
+  async accept({ token, contrasena, tipo_documento, numero_documento, genero }) {
     const hash = hashToken(token);
     const hash_contrasena = await bcrypt.hash(contrasena, 10);
     try {

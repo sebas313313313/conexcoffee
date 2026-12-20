@@ -50,9 +50,8 @@ Verificación: `node --test tests/image-storage.test.js` desde `backend`.
 ## Ofertas públicas de productores externos
 
 `POST /api/ofertas-productores-externos` exige `imagenes_almacenamiento` con exactamente
-3 data URLs de imágenes distintas (máximo 5 MB cada una), además del formulario y captcha
-cuando corresponda. No exige cuenta de usuario: la validación de captcha y el limitador
-de la ruta pública se conservan. Se convierten a WebP mediante el mismo servicio y se
+3 data URLs de imágenes distintas (máximo 5 MB cada una), además del formulario.
+No exige cuenta de usuario; el limitador de la ruta pública se conserva. Se convierten a WebP mediante el mismo servicio y se
 guardan con prefijo `ofertas-`. La oferta conserva un arreglo de URLs en JSONB; no se
 guardan imágenes base64 en PostgreSQL. Si falla el guardado o el correo, se limpian los
 archivos nuevos. Las fotos aparecen en la revisión de ofertas externas de Empresa.
@@ -64,7 +63,7 @@ históricas con arreglo vacío; la exigencia de tres imágenes aplica a solicitu
 ## Recuperar un correo de confirmación
 
 `POST /api/ofertas-productores-externos/reenviar-confirmacion` recibe `correo_electronico`
-y captcha en producción. La opción está disponible en `/agregar-producto` y en la
+sin verificaciones adicionales de terceros. La opción está disponible en `/agregar-producto` y en la
 pantalla de confirmación, incluso si el enlace está incompleto o vencido.
 Renueva únicamente la solicitud pendiente más reciente del correo, sin cambiar datos
 ni fotos, y deja sin validez su enlace anterior. El nuevo enlace dura 24 horas.

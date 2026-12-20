@@ -18,7 +18,7 @@ test('una oferta externa se publica, expira o vincula al productor sin crear fin
   const messages = [];
   const repository = new OfertasExternasRepository();
   const storage = { decode: value => Buffer.from(value), save: async (_buffer, category) => ({ url: `/api/imagenes/${category}-${randomUUID()}.webp` }), cleanup: async () => {} };
-  const service = new OfertasExternasService(repository, async (...email) => { messages.push(email); }, async () => {}, storage);
+  const service = new OfertasExternasService(repository, async (...email) => { messages.push(email); }, storage);
   const tokenFromLastEmail = () => messages.at(-1)[3].split('#')[1];
   const suffix = randomUUID();
   const correo = `prueba-${suffix}@example.com`;

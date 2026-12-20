@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { X, Building2, MapPin, Phone, Lock } from 'lucide-react';
 import toast from 'react-hot-toast';
-import Captcha from '@/components/ui/Captcha';
 
 const INITIAL_FORM_STATE = {
   nit: '',
@@ -31,10 +30,8 @@ export default function CrearEmpresaModal({
   titulo = 'Registrar Empresa',
 }) {
   const [formData, setFormData] = useState(INITIAL_FORM_STATE);
-  const [captchaToken, setCaptchaToken] = useState('');
 
   useEffect(() => {
-    setCaptchaToken('');
     if (initialData) {
       setFormData({
         ...INITIAL_FORM_STATE,
@@ -59,10 +56,6 @@ export default function CrearEmpresaModal({
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (loading) return;
-    if (!initialData && !captchaToken) {
-      toast.error('Completa la verificación de seguridad');
-      return;
-    }
     if (['nit', 'nombre', 'representante_legal', 'telefono', 'direccion'].some((key) => !formData[key].trim())) {
       toast.error('Completa los campos obligatorios sin usar solo espacios');
       return;
@@ -88,7 +81,6 @@ export default function CrearEmpresaModal({
     try {
       await onSubmit({
         ...datosLimpios,
-        captchaToken,
         nit: formData.nit.trim(),
         razon_social: formData.nombre.trim(),
         representante_legal: formData.representante_legal.trim(),
@@ -320,7 +312,6 @@ export default function CrearEmpresaModal({
             />
           </div>
 
-          {!initialData && <Captcha onVerify={setCaptchaToken} onExpire={() => setCaptchaToken('')} onError={() => setCaptchaToken('')} />}
 
           {/* Botones de acción */}
           <div className="flex justify-end gap-3 pt-3 border-t border-surface-200 shrink-0">
@@ -334,7 +325,7 @@ export default function CrearEmpresaModal({
             </button>
             <button
               type="submit"
-              disabled={loading || (!initialData && !captchaToken)}
+              disabled={loading}
               className="px-5 py-2 rounded-xl bg-brand-terracota hover:bg-brand-terracota-dark text-white text-sm font-semibold shadow-md transition-colors cursor-pointer disabled:opacity-50 flex items-center gap-2"
             >
               {loading ? 'Guardando...' : 'Guardar Empresa'}

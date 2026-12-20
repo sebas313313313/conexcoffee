@@ -7,14 +7,10 @@ import { ERROR_CATALOG } from '../../utils/errorCatalog.js';
 import OfertasExternasService from './OfertasExternasService.js';
 import { ubicacionesColombia } from './ubicaciones.js';
 
-const isProduction = process.env.NODE_ENV === 'production';
 const text = (max) => Joi.string().trim().max(max).required();
-const captcha = isProduction
-  ? Joi.string().max(2048).required()
-  : Joi.string().max(2048).allow('', null).optional();
 const token = Joi.string().pattern(/^[a-f0-9]{64}$/).required();
 const tokenBody = Joi.object({ token });
-const resendBody = Joi.object({ correo_electronico: text(150).lowercase().email({ tlds: { allow: false } }), captcha });
+const resendBody = Joi.object({ correo_electronico: text(150).lowercase().email({ tlds: { allow: false } }) });
 export const submission = Joi.object({
   nombres: text(100), apellidos: text(100),
   correo_electronico: text(150).lowercase().email({ tlds: { allow: false } }),
@@ -29,7 +25,7 @@ export const submission = Joi.object({
   precio_kg_cop: Joi.number().precision(2).min(0.01).max(999999999999.99).required(),
   precio_carga_cop: Joi.number().precision(2).min(1.25).max(999999999999.99),
   condiciones_version: Joi.string().valid('2026-11-11', '2026-12-16').required(),
-  acepta_condiciones: Joi.boolean().valid(true).required(), captcha,
+  acepta_condiciones: Joi.boolean().valid(true).required(),
   imagenes_almacenamiento: Joi.array().length(3).items(Joi.string().max(7 * 1024 * 1024)
     .pattern(/^data:image\/(jpeg|png|webp|avif);base64,/i).required()).required(),
 }).custom((value, helpers) => {
@@ -39,7 +35,7 @@ export const submission = Joi.object({
   return value;
 });
 const acceptance = Joi.object({
-  token, captcha,
+  token,
   tipo_documento: Joi.string().valid('CC', 'CE', 'NIT', 'PASAPORTE').required(),
   numero_documento: text(25).uppercase().pattern(/^[A-Z0-9-]+$/),
   genero: Joi.string().valid('Masculino', 'Femenino', 'Otro', 'Prefiero no responder').required(),

@@ -38,14 +38,14 @@ test('la validación pública exige exactamente tres archivos y no admite URLs e
   assert.equal(submission.validate({ ...payload, imagenes_almacenamiento: photos }).error, undefined);
 });
 
-test('la solicitud guarda tres WebP vinculados a la oferta y pasa primero por captcha', async t => {
+test('la solicitud guarda tres WebP vinculados a la oferta sin verificación adicional', async t => {
   const { storage, photos } = await fixture(t);
   let saved;
   const events = [];
   const repository = { transaction: work => work('tx'), save: async (data, tx) => { assert.equal(tx,'tx'); saved = data; events.push('save'); } };
-  const service = new Service(repository, async () => events.push('email'), async () => events.push('captcha'), storage);
+  const service = new Service(repository, async () => events.push('email'), storage);
   await service.submit({ ...payload, imagenes_almacenamiento: photos });
-  assert.deepEqual(events, ['captcha','save','email']);
+  assert.deepEqual(events, ['save','email']);
   assert.equal(saved.imagenes_almacenamiento.length, 3);
   assert.ok(saved.imagenes_almacenamiento.every(url => /^\/api\/imagenes\/ofertas-.*\.webp$/.test(url)));
   assert.equal((await readdir(storage.directory)).length, 3);
@@ -62,7 +62,7 @@ test('un fallo de persistencia o de correo no deja archivos de una oferta fallid
   const { storage, photos } = await fixture(t);
   for (const failing of ['save','email']) {
     const repo = { transaction: work => work({}), save: async () => { if(failing==='save')throw new Error('Fallo de prueba'); } };
-    const service = new Service(repo, async () => { if(failing==='email')throw new Error('Fallo de prueba'); }, async () => {}, storage);
+    const service = new Service(repo, async () => { if(failing==='email')throw new Error('Fallo de prueba'); }, storage);
     await assert.rejects(service.submit({ ...payload, imagenes_almacenamiento: photos }), /Fallo de prueba/);
     assert.deepEqual(await readdir(storage.directory), []);
   }

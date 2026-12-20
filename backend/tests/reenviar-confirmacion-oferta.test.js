@@ -6,14 +6,9 @@ import Service from '../modules/ofertas_productores_externos/OfertasExternasServ
 import router, { ofertasExternasService } from '../modules/ofertas_productores_externos/OfertasExternasRouter.js';
 import errorHandler from '../middleware/errorHandler.js';
 
-test('reenviar exige verificar captcha antes de consultar o modificar una oferta',async()=>{
-  const service = new Service({ transaction:()=>assert.fail('No acceder a la oferta sin captcha') },async()=>assert.fail('No enviar correo'),async()=>{throw new Error('Captcha inválido');});
-  await assert.rejects(service.resendConfirmation({correo_electronico:'prueba@example.com'}),/Captcha inválido/);
-});
-
 test('una solicitud sin oferta pendiente no envía correos ni devuelve tokens',async()=>{
   let lookedUp;
-  const service = new Service({ transaction:work=>work('tx'), pendingProducerByEmail:async correo=>{lookedUp=correo;return null;} },async()=>assert.fail('No enviar correo sin solicitud pendiente'),async()=>{});
+  const service = new Service({ transaction:work=>work('tx'), pendingProducerByEmail:async correo=>{lookedUp=correo;return null;} },async()=>assert.fail('No enviar correo sin solicitud pendiente'));
   assert.equal(await service.resendConfirmation({correo_electronico:'  PRUEBA@EXAMPLE.COM  '}),undefined);
   assert.equal(lookedUp,'prueba@example.com');
 });
