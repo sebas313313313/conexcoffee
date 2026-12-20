@@ -1,13 +1,11 @@
 import BaseController from '../../baseController.js';
 import UsuarioSistemaRepository from '../repository/UsuarioSistemaRepository.js';
 import UsuarioSistemaService from '../services/UsuarioSistemaService.js';
+import { sessionCookieOptions } from '../../../config/sessionCookie.js';
 
 const COOKIE_OPTIONS = {
-  httpOnly: true,
-  sameSite: 'lax',
-  secure: process.env.NODE_ENV === 'production',
+  ...sessionCookieOptions(),
   maxAge: 24 * 60 * 60 * 1000, // 24 horas
-  path: '/',
 };
 
 class UsuarioSistemaController extends BaseController {
@@ -85,12 +83,7 @@ class UsuarioSistemaController extends BaseController {
 
   logout = (req, res) =>
     this.execute(res, async () => {
-      res.clearCookie('token', {
-        httpOnly: true,
-        sameSite: 'lax',
-        secure: process.env.NODE_ENV === 'production',
-        path: '/',
-      });
+      res.clearCookie('token', sessionCookieOptions());
       return { message: 'Sesión cerrada exitosamente' };
     });
 

@@ -1,3 +1,4 @@
+import { createCorsOptions } from './config/cors.js';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -58,53 +59,7 @@ const PORT = process.env.PORT || 3000;
 // Trust proxy para leer la IP real del cliente detrás de Nginx / Docker
 app.set('trust proxy', 1);
 
-// Función para normalizar orígenes (elimina rutas como /login o slashes finales)
-const normalizeOrigin = (rawOrigin) => {
-  if (!rawOrigin) return '';
-  try {
-    const parsed = new URL(rawOrigin);
-    return `${parsed.protocol}//${parsed.host}`;
-  } catch {
-    return rawOrigin.replace(/\/+$/, '');
-  }
-};
-
-// Configuración CORS restrictiva con soporte integral para desarrollo local
-const allowedOrigins = [
-  process.env.FRONTEND_URL,
-  'http://localhost:5173',
-  'http://127.0.0.1:5173',
-  'http://localhost:3000',
-  'http://localhost:3001',
-  'http://localhost:5174',
-  'http://localhost:4173',
-  ...(process.env.EXTRA_ALLOWED_ORIGINS ? process.env.EXTRA_ALLOWED_ORIGINS.split(',').map(o => o.trim()) : [])
-].filter(Boolean).map(normalizeOrigin);
-
-const corsOptions = {
-  origin: (origin, callback) => {
-    // Permitir solicitudes sin origin (Postman, curl, apps móviles, scripts)
-    if (!origin) return callback(null, true);
-
-    const cleanOrigin = normalizeOrigin(origin);
-    const isLocalhost = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(cleanOrigin);
-    const isAllowed = allowedOrigins.includes(cleanOrigin) ||
-                      allowedOrigins.includes(origin) ||
-                      process.env.NODE_ENV === 'development' ||
-                      isLocalhost;
-
-    if (isAllowed) {
-      callback(null, true);
-    } else {
-      console.warn(`[CORS BLOQUEADO] Origen no permitido: "${origin}". Permitidos:`, allowedOrigins);
-      callback(new Error(`Bloqueado por CORS: El origen ${origin} no está autorizado.`));
-    }
-  },
-  credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept', 'Origin', 'Cache-Control', 'Pragma', 'X-Idempotency-Key', 'X-PaymentsWay-Signature', 'X-Signature'],
-  optionsSuccessStatus: 200
-};
+const corsOptions = createCorsOptions();
 
 // ==========================================
 // Middlewares Globales

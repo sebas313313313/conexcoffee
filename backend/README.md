@@ -241,3 +241,16 @@ curl https://api.tudominio.com/api/health
 `nginx -t` debe pasar antes de recargar. Si el enlace de `sites-enabled` ya existe, no lo vuelvas a crear. Comprueba el temporizador de renovación con `systemctl list-timers --all | grep certbot`; si no aparece, revisa la tarea de renovación instalada por el paquete.
 
 En el `.env` del backend, `FRONTEND_URL` es el origen HTTPS de la web (sin `/api`), y `EXTRA_ALLOWED_ORIGINS` permite otros orígenes exactos de la web si los necesitas. En el frontend configura `VITE_API_BASE_URL=https://api.tudominio.com/api` antes de compilarlo. Mantén web y API bajo el mismo dominio base para conservar el funcionamiento de las cookies `SameSite=Lax`; si usas dominios base diferentes, se necesita revisar la política de cookies. El certificado público lo gestiona Nginx; no se instala dentro de Node ni de PostgreSQL.
+
+### Frontend de Vercel
+
+El origen `https://conexcoffee-alpha.vercel.app` está autorizado explícitamente por CORS, con credenciales. No se autoriza todo `*.vercel.app`. Si esa es la web activa y la API está en otro dominio base, configura en el `.env` del backend:
+
+```env
+FRONTEND_URL=https://conexcoffee-alpha.vercel.app
+COOKIE_SAME_SITE=none
+```
+
+`COOKIE_SAME_SITE=none` mantiene `HttpOnly` y exige `Secure`, tanto al crear como al borrar la cookie. Requiere HTTPS. Sin esa variable, se conserva `lax`. Recrea el backend después de subir estos cambios: `docker compose up -d --build`. En Vercel, `VITE_API_BASE_URL` debe apuntar a la URL HTTPS real de la API, incluido `/api`, y requiere un nuevo despliegue para cambiar el valor compilado.
+
+Las políticas del navegador pueden bloquear cookies de terceros incluso con CORS y `SameSite=None` correctos. Para evitar depender de ellas, usa un dominio propio en Vercel que comparta el dominio base con la API o un proxy del mismo origen.
