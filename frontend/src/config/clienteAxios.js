@@ -9,7 +9,7 @@ export function setUnauthorizedHandler(handler) {
 }
 
 // Única instancia compartida por todos los Context y módulos de la aplicación.
-const clienteAxios = createClienteAxios(API_BASE_URL, () => {
+const clienteAxios = createClienteAxios("https://api.conexcoffee.co/api", () => {
   if (typeof unauthorizedHandler === 'function') unauthorizedHandler();
 });
 
