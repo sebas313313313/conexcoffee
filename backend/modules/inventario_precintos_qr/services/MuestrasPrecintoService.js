@@ -1,6 +1,7 @@
 import { sequelize } from '../../../config/database.js';
 import InventarioPrecintoQr from '../InventarioPrecintoQr.js';
 import { assertPrecintoDisponible, anyPrecinto, precintoWhere, uuidPrecinto, invalidPrecinto } from '../precintoInput.js';
+import { legacyQrEnabled } from './LegacyPrecintosService.js';
 
 export class MuestrasPrecintoService {
   constructor(db = sequelize, model = InventarioPrecintoQr) { this.db = db; this.model = model; }
@@ -27,14 +28,25 @@ export class MuestrasPrecintoService {
     return context;
   }
 
+  validarVinculada(precinto, preofertaId, destino) {
+    if (legacyQrEnabled() && precinto?.estado === 'EN_CUSTODIA_TECNICO') {
+      assertPrecintoDisponible(precinto, 'MUESTRA');
+      return;
+    }
+    if (!precinto || precinto.tipo_precinto !== 'MUESTRA' || precinto.estado !== 'VINCULADO_A_MUESTRA' ||
+      precinto.muestra_preoferta_id !== preofertaId || precinto.inspeccion_muestra_id || (destino && precinto.muestra_destino !== destino)) {
+      throw invalidPrecinto('El QR debe ser una muestra preparada para esta preoferta y para el destino indicado');
+    }
+  }
+
   async validar(actor, input) {
     const { codigo, preoferta_id } = input;
     const context = await this.contexto(preoferta_id, actor);
     const precinto = await this.model.findOne({ where: { ...precintoWhere(codigo),
       empresa_id: context.empresa_id, asistente_tecnico_id: context.tecnico_id } });
-    assertPrecintoDisponible(precinto, 'MUESTRA');
+    this.validarVinculada(precinto, preoferta_id);
     return { codigo_suncho_precinto: precinto.codigo_suncho_precinto, tipo_precinto: precinto.tipo_precinto,
-      token_qr_externo: precinto.token_qr_externo };
+      muestra_destino: precinto.muestra_destino, token_qr_externo: precinto.token_qr_externo };
   }
 
   async preparar(actor, input, transaction) {
@@ -46,7 +58,7 @@ export class MuestrasPrecintoService {
       empresa_id: context.empresa_id, asistente_tecnico_id: context.tecnico_id },
       order: [['id','ASC']], transaction, lock: transaction.LOCK.UPDATE });
     const ordered = selectors.map(selector => precintos.find(p => Object.entries(selector).every(([key,value]) => p[key] === value)));
-    ordered.forEach(p => assertPrecintoDisponible(p, 'MUESTRA'));
+    ordered.forEach((p, i) => this.validarVinculada(p, preoferta_id, ['LABORATORIO','COMERCIAL'][i]));
     if (ordered[0].id === ordered[1].id) throw invalidPrecinto('Cada muestra debe tener un precinto diferente');
     const [existing] = await this.db.query('SELECT id FROM cosechas.inspecciones_finca WHERE preoferta_id=:id LIMIT 1',
       { replacements: { id: preoferta_id }, transaction });

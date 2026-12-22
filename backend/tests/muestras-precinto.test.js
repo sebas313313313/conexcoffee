@@ -10,7 +10,7 @@ const transaction = { LOCK: { UPDATE: 'UPDATE' } };
 const context = { id, tecnico_id: 'tecnico', empresa_id: 'empresa', estado: 'EN_INSPECCION_CAMPO' };
 const input = { preoferta_id: id, token_qr_muestra_lab: id, token_qr_muestra_comercial: other };
 const makePrecinto = (token, extra = {}) => ({ id: token, token_qr_externo: token, codigo_suncho_precinto: `PX-${token}`,
-  tipo_precinto: 'MUESTRA', estado: 'EN_CUSTODIA_TECNICO', ...extra });
+  tipo_precinto: 'MUESTRA', estado: 'VINCULADO_A_MUESTRA', muestra_preoferta_id: id, muestra_destino: token === id ? 'LABORATORIO' : 'COMERCIAL', ...extra });
 function serviceFor(precintos, existing = false) {
   const db = { query: async (sql, options) => {
     assert.equal(options.transaction, transaction);
@@ -38,8 +38,8 @@ test('acepta QR externo, URL de trazabilidad y serial; rechaza entradas arbitrar
   }
 });
 test('no intercambia tipos ni permite usar un precinto consumido o ajeno', () => {
-  assert.throws(() => assertPrecintoDisponible(makePrecinto(id), 'SACO'), /para muestras/);
-  assert.throws(() => assertPrecintoDisponible(makePrecinto(id, { tipo_precinto: 'SACO' }), 'MUESTRA'), /para sacos/);
+  assert.throws(() => assertPrecintoDisponible(makePrecinto(id, { estado: 'EN_CUSTODIA_TECNICO' }), 'SACO'), /para muestras/);
+  assert.throws(() => assertPrecintoDisponible(makePrecinto(id, { tipo_precinto: 'SACO', estado: 'EN_CUSTODIA_TECNICO' }), 'MUESTRA'), /para sacos/);
   assert.throws(() => assertPrecintoDisponible(null, 'MUESTRA'), /custodia/);
   assert.throws(() => assertPrecintoDisponible(makePrecinto(id, { estado: 'VINCULADO_A_MUESTRA' }), 'MUESTRA'), /custodia/);
 });
@@ -49,10 +49,10 @@ test('exige dos muestras distintas y bloquea reemplazos en una inspección regis
   const prepared = await service.preparar({ id, rol_principal: 'ASISTENTE_TECNICO' }, input, transaction);
   assert.equal(prepared.laboratorio.id, id);
   assert.equal(prepared.comercial.id, other);
-  await assert.rejects(service.preparar({}, { ...input, token_qr_muestra_comercial: id }, transaction), /diferente/);
+  await assert.rejects(service.preparar({}, { ...input, token_qr_muestra_comercial: id }, transaction), /destino indicado/);
   await assert.rejects(service.preparar({}, { preoferta_id: id, token_qr_muestra_lab: id }, transaction), /QR externo/);
   await assert.rejects(serviceFor(precintos, true).preparar({}, input, transaction), /no se pueden reemplazar/);
-  await assert.rejects(serviceFor([precintos[0]]).preparar({}, input, transaction), /custodia/);
+  await assert.rejects(serviceFor([precintos[0]]).preparar({}, input, transaction), /destino indicado/);
 });
 test('vincula ambos destinos en la misma transacción de la inspección', async () => {
   const updates = [];
@@ -66,7 +66,7 @@ test('vincula ambos destinos en la misma transacción de la inspección', async 
   assert.ok(updates.every(p => p.estado === 'VINCULADO_A_MUESTRA' && p.muestra_preoferta_id === id && p.inspeccion_muestra_id === 'inspeccion'));
 });
 test('el contrato HTTP acepta únicamente los nuevos campos previstos', () => {
-  assert.ok(requestFields('POST','/api/inventario-precintos-qr/lotes').includes('tipo_precinto'));
+  assert.ok(requestFields('POST','/api/inventario-precintos-qr/preparar-preoferta').includes('pesos_sacos_kg'));
   assert.ok(requestFields('POST','/api/inspecciones-campo').includes('token_qr_muestra_lab'));
   assert.ok(!requestFields('POST','/api/inventario-precintos-qr/validar-muestra').includes('estado'));
   assert.ok(!requestFields('PUT','/api/inspecciones-campo/id').includes('token_qr_muestra_lab'));

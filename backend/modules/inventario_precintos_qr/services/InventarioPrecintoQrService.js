@@ -1,10 +1,11 @@
-import { randomUUID } from 'node:crypto';
+import { Op } from 'sequelize';
+import { LegacyPrecintosService, assertLegacyQrEnabled, legacyQrEnabled } from './LegacyPrecintosService.js';
+import { prepararQrPreoferta } from './prepararQrPreoferta.js';
 import BaseService from '../../baseService.js';
 import { sequelize } from '../../../config/database.js';
 import { DomainError } from '../../../utils/DomainError.js';
 import { ERROR_CATALOG } from '../../../utils/errorCatalog.js';
 import SacoCafe from '../../sacos_cafe/SacoCafe.js';
-import { assertPrecintoDisponible, precintoWhere } from '../precintoInput.js';
 
 const invalid = (message) => new DomainError(ERROR_CATALOG.VALIDATION_ERROR.code, message, null, 422);
 const forbidden = (message) => new DomainError(ERROR_CATALOG.ROLE_UNAUTHORIZED.code, message, null, 403);
@@ -33,34 +34,21 @@ export class InventarioPrecintoQrService extends BaseService {
     return rows[0];
   }
 
+  async prepararPreoferta(actor, input) { return prepararQrPreoferta.call(this, actor, input); }
+
   async crearLote(actor, input) {
-    const { cantidad: rawCantidad, tipo_precinto = 'SACO' } = input || {};
-    const cantidad = Number(rawCantidad);
-    if (!['SACO','MUESTRA'].includes(tipo_precinto)) throw invalid('Selecciona precintos de tipo Saco o Muestra');
-    if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > 500) throw invalid('La cantidad debe estar entre 1 y 500');
-    // Referencia interna de generación; no representa un lote de café.
-    const codigo = `GEN-${randomUUID()}`;
-    const frontendBase = (process.env.FRONTEND_URL ||
-      (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:5173')).replace(/\/$/, '');
-    if (!/^https?:\/\//.test(frontendBase)) throw invalid('Configura FRONTEND_URL para generar URLs públicas de trazabilidad');
-    return sequelize.transaction(async (transaction) => {
-      const empresaId = await this.empresaDe(actor, transaction);
-      const items = Array.from({ length: cantidad }, () => {
-        const externo = randomUUID();
-        return {
-          empresa_id: empresaId,
-          tipo_precinto,
-          codigo_lote_fabricacion: codigo,
-          codigo_suncho_precinto: `PX-${randomUUID()}`,
-          token_qr_externo: externo,
-          token_qr_interno: randomUUID(),
-          url_publica_trazabilidad: `${frontendBase}/trazabilidad/${externo}`,
-          estado: 'EN_BODEGA_EMPRESA',
-        };
-      });
-      const created = await this.repository.model.bulkCreate(items, { transaction, returning: true });
-      return { cantidad: created.length, codigo_lote_fabricacion: codigo, tipo_precinto };
-    });
+    assertLegacyQrEnabled();
+    return LegacyPrecintosService.prototype.crearLote.call(this, actor, input);
+  }
+
+  async entregarLote(actor, input) {
+    assertLegacyQrEnabled();
+    return LegacyPrecintosService.prototype.entregarLote.call(this, actor, input);
+  }
+
+  async vincularSaco(actor, input) {
+    assertLegacyQrEnabled();
+    return LegacyPrecintosService.prototype.vincularSaco.call(this, actor, input);
   }
 
   async listar(actor, query = {}) {
@@ -73,55 +61,36 @@ export class InventarioPrecintoQrService extends BaseService {
     } else if (actor.rol_principal === 'ADMINISTRADOR') {
       where = {};
     } else throw forbidden('No tienes acceso al inventario de precintos');
+    if (!legacyQrEnabled() || query.preoferta_id) where.codigo_lote_fabricacion = { [Op.like]: 'PRE-%' };
+    if (query.preoferta_id) {
+      if (!UUID.test(String(query.preoferta_id))) throw invalid('Selecciona una preoferta válida');
+      const [matches] = await sequelize.query(`SELECT q.id FROM logistica.inventario_precintos_qr q
+        LEFT JOIN logistica.sacos_cafe s ON s.precinto_id=q.id
+        WHERE s.preoferta_id=:id OR q.muestra_preoferta_id=:id`, { replacements: { id: query.preoferta_id } });
+      where.id = matches.map(r => r.id);
+    }
     const result = await this.repository.findAll({ page: query.page, limit: query.limit, where,
       attributes: { exclude: ['token_qr_interno'] } });
     const rows = result.rows.map((row) => row.toJSON ? row.toJSON() : row);
     const ids = rows.map((row) => row.id);
     if (!ids.length) return { data: rows, meta: result.meta };
     const [vinculos] = await sequelize.query(
-      `SELECT s.precinto_id, p.codigo_preoferta
+      `SELECT s.precinto_id, p.codigo_preoferta,s.preoferta_id,s.peso_neto_kg,s.numero_saco_consecutivo
        FROM logistica.sacos_cafe s
        JOIN cosechas.preofertas p ON p.id = s.preoferta_id
        WHERE s.precinto_id IN (:ids)
-       UNION ALL SELECT q.id AS precinto_id,p.codigo_preoferta
+       UNION ALL SELECT q.id AS precinto_id,p.codigo_preoferta,q.muestra_preoferta_id AS preoferta_id,NULL AS peso_neto_kg,NULL AS numero_saco_consecutivo
        FROM logistica.inventario_precintos_qr q JOIN cosechas.preofertas p ON p.id=q.muestra_preoferta_id
        WHERE q.id IN (:ids)`,
       { replacements: { ids } }
     );
-    const ofertas = new Map(vinculos.map((v) => [v.precinto_id, v.codigo_preoferta]));
+    const ofertas = new Map(vinculos.map((v) => [v.precinto_id, v]));
     const [envios]=rows.some(row=>row.muestra_destino==='COMERCIAL') ? await sequelize.query(
       `SELECT e.precinto_id,e.codigo,e.broker_id,b.nombre_empresa AS broker_nombre,e.fecha_despacho,e.recibido_en
        FROM logistica.envios_granel_broker e JOIN personas.brokers b ON b.id=e.broker_id WHERE e.precinto_id IN (:ids)`,
       {replacements:{ids}}) : [[]];
-    return { data: rows.map((row) => ({ ...row, codigo_oferta: ofertas.get(row.id) || null,
+    return { data: rows.map((row) => ({ ...row, ...ofertas.get(row.id), codigo_oferta: ofertas.get(row.id)?.codigo_preoferta || null,
       despacho_broker:envios.find(envio=>envio.precinto_id===row.id) || null })), meta: result.meta };
-  }
-
-  async entregarLote(actor, input) {
-    const ids = input?.precinto_ids;
-    const tecnicoId = input?.asistente_tecnico_id;
-    if (!Array.isArray(ids) || ids.length < 1 || ids.length > 500 || new Set(ids).size !== ids.length ||
-        ids.some((id) => !UUID.test(String(id))) || !UUID.test(String(tecnicoId))) {
-      throw invalid('Selecciona entre 1 y 500 precintos únicos y un técnico válido');
-    }
-    return sequelize.transaction(async (transaction) => {
-      const empresaId = await this.empresaDe(actor, transaction);
-      const [tecnicos] = await sequelize.query(
-        'SELECT id FROM personas.asistentes_tecnicos WHERE id = :tecnicoId AND empresa_id = :empresaId AND activo = true LIMIT 1',
-        { replacements: { tecnicoId, empresaId }, transaction }
-      );
-      if (!tecnicos.length) throw invalid('El técnico no pertenece a tu empresa o está inactivo');
-      const precintos = await this.repository.model.findAll({
-        where: { id: ids, empresa_id: empresaId }, transaction, lock: transaction.LOCK.UPDATE,
-      });
-      if (precintos.length !== ids.length || precintos.some((p) => p.estado !== 'EN_BODEGA_EMPRESA')) {
-        throw invalid('Todos los precintos deben estar disponibles en la bodega de tu empresa');
-      }
-      await this.repository.model.update({ asistente_tecnico_id: tecnicoId,
-        estado: 'EN_CUSTODIA_TECNICO', fecha_entrega_tecnico: new Date() },
-      { where: { id: ids, empresa_id: empresaId, estado: 'EN_BODEGA_EMPRESA' }, transaction });
-      return { entregados: ids.length, asistente_tecnico_id: tecnicoId };
-    });
   }
 
   async anular(actor, id, motivo) {
@@ -149,35 +118,6 @@ export class InventarioPrecintoQrService extends BaseService {
     return rows[0];
   }
 
-  async vincularSaco(actor, input) {
-    const { token_qr_externo, preoferta_id: preofertaId, peso_neto_kg } = input || {};
-    const selector = precintoWhere(token_qr_externo);
-    const peso = Number(peso_neto_kg);
-    if (!UUID.test(String(preofertaId)) || !Number.isFinite(peso) ||
-        peso <= 0 || peso > 999.99 || Math.abs(peso * 100 - Math.round(peso * 100)) > 0.000001) {
-      throw invalid('Indica un QR, una preoferta y un peso válido de hasta 999,99 kg');
-    }
-    return sequelize.transaction(async (transaction) => {
-      const tecnico = await this.tecnicoDe(actor, transaction);
-      // El bloqueo de preoferta primero serializa el consecutivo y coincide con
-      // el orden de bloqueo utilizado al cerrar las muestras duales.
-      await this.preofertaDelTecnico(preofertaId, tecnico, transaction);
-      const precinto = await this.repository.model.findOne({
-        where: { ...selector, empresa_id: tecnico.empresa_id,
-          asistente_tecnico_id: tecnico.id }, transaction, lock: transaction.LOCK.UPDATE,
-      });
-      assertPrecintoDisponible(precinto, 'SACO');
-      const consecutivo = Number(await SacoCafe.max('numero_saco_consecutivo', {
-        where: { preoferta_id: preofertaId }, transaction,
-      }) || 0) + 1;
-      const saco = await SacoCafe.create({ preoferta_id: preofertaId, precinto_id: precinto.id,
-        asistente_tecnico_vinculo_id: tecnico.id, numero_saco_consecutivo: consecutivo,
-        peso_neto_kg: peso, estado_saco: 'SELLADO_EN_FINCA' }, { transaction });
-      await precinto.update({ estado: 'VINCULADO_A_SACO' }, { transaction });
-      return { saco_id: saco.id, precinto_id: precinto.id, numero_saco_consecutivo: consecutivo };
-    });
-  }
-
   async corregirVinculo(actor, token, input) {
     const preofertaId = input?.preoferta_id;
     const peso = Number(input?.peso_neto_kg);
@@ -187,25 +127,21 @@ export class InventarioPrecintoQrService extends BaseService {
     }
     return sequelize.transaction(async (transaction) => {
       const tecnico = await this.tecnicoDe(actor, transaction);
+      await this.preofertaDelTecnico(preofertaId, tecnico, transaction);
       const precinto = await this.repository.model.findOne({
         where: { token_qr_externo: token, empresa_id: tecnico.empresa_id,
           asistente_tecnico_id: tecnico.id, estado: 'VINCULADO_A_SACO' },
         transaction, lock: transaction.LOCK.UPDATE,
       });
       if (!precinto) throw forbidden('El precinto no está vinculado bajo tu custodia');
-      await this.preofertaDelTecnico(preofertaId, tecnico, transaction);
       const saco = await SacoCafe.findOne({ where: { precinto_id: precinto.id }, transaction, lock: transaction.LOCK.UPDATE });
       if (!saco) throw invalid('No se encontró el saco de este precinto');
       if (saco.estado_saco !== 'SELLADO_EN_FINCA') throw invalid('Solo se puede corregir el saco mientras permanece sellado en finca');
       if (saco.preoferta_id !== preofertaId) {
-        const consecutivo = Number(await SacoCafe.max('numero_saco_consecutivo', {
-          where: { preoferta_id: preofertaId }, transaction,
-        }) || 0) + 1;
-        await saco.update({ preoferta_id: preofertaId, numero_saco_consecutivo: consecutivo,
-          peso_neto_kg: peso }, { transaction });
-      } else {
-        await saco.update({ peso_neto_kg: peso }, { transaction });
-      }
+        if (!legacyQrEnabled() || String(precinto.codigo_lote_fabricacion || '').startsWith('PRE-')) throw invalid('El QR pertenece a otra preoferta');
+        const consecutivo = Number(await SacoCafe.max('numero_saco_consecutivo', { where: { preoferta_id: preofertaId }, transaction }) || 0) + 1;
+        await saco.update({ preoferta_id: preofertaId, numero_saco_consecutivo: consecutivo, peso_neto_kg: peso }, { transaction });
+      } else await saco.update({ peso_neto_kg: peso }, { transaction });
       return { saco_id: saco.id, preoferta_id: preofertaId, peso_neto_kg: peso };
     });
   }

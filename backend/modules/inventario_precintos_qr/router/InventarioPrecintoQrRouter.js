@@ -19,12 +19,22 @@ router.post('/validar-muestra', checkAuth, checkRoles('ASISTENTE_TECNICO','EMPRE
 
 router.get('/', checkAuth, (req, res) =>
   controller.execute(res, () => controller.service.listar(req.user, req.query)));
-router.post('/lotes', checkAuth, checkRoles('EMPRESA_EXPORTADORA'), (req, res) =>
-  controller.execute(res, () => controller.service.crearLote(req.user, req.body), 201));
-router.post('/entregas', checkAuth, checkRoles('EMPRESA_EXPORTADORA'), (req, res) =>
-  controller.execute(res, () => controller.service.entregarLote(req.user, req.body)));
-router.post('/vincular-saco', checkAuth, checkRoles('ASISTENTE_TECNICO'), (req, res) =>
-  controller.execute(res, () => controller.service.vincularSaco(req.user, req.body), 201));
+router.post('/lotes', checkAuth, checkRoles('EMPRESA_EXPORTADORA'), (req, res) => {
+  const { cantidad, tipo_precinto } = req.body;
+  return controller.execute(res, () => controller.service.crearLote(req.user, { cantidad, tipo_precinto }), 201);
+});
+router.post('/entregas', checkAuth, checkRoles('EMPRESA_EXPORTADORA'), (req, res) => {
+  const { precinto_ids, asistente_tecnico_id } = req.body;
+  return controller.execute(res, () => controller.service.entregarLote(req.user, { precinto_ids, asistente_tecnico_id }));
+});
+router.post('/vincular-saco', checkAuth, checkRoles('ASISTENTE_TECNICO'), (req, res) => {
+  const { token_qr_externo, preoferta_id, peso_neto_kg } = req.body;
+  return controller.execute(res, () => controller.service.vincularSaco(req.user, { token_qr_externo, preoferta_id, peso_neto_kg }), 201);
+});
+router.post('/preparar-preoferta', checkAuth, checkRoles('EMPRESA_EXPORTADORA', 'ASISTENTE_TECNICO'), (req, res) => {
+  const { preoferta_id, pesos_sacos_kg } = req.body;
+  return controller.execute(res, () => controller.service.prepararPreoferta(req.user, { preoferta_id, pesos_sacos_kg }), 201);
+});
 router.patch('/vinculos/:token', checkAuth, checkRoles('ASISTENTE_TECNICO'), (req, res) =>
   controller.execute(res, () => controller.service.corregirVinculo(req.user, req.params.token, req.body)));
 router.patch('/:id/anular', checkAuth, checkRoles('EMPRESA_EXPORTADORA'), (req, res) =>

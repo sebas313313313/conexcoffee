@@ -3,6 +3,8 @@ import { resourceFields } from '../../../middleware/requestContracts.js';
 import { Op } from 'sequelize';
 import BaseService from '../../baseService.js';
 import { sequelize } from '../../../config/database.js';
+import { DomainError } from '../../../utils/DomainError.js';
+import { ERROR_CATALOG } from '../../../utils/errorCatalog.js';
 
 const IS_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -85,7 +87,10 @@ class LoteCultivoService extends BaseService {
       data.nombre_identificador || data.nombreLote || data.nombre || (isCreate ? 'Lote Principal' : undefined);
     const rawArboles = data.numero_arboles ?? data.numeroArboles;
     const numero_arboles =
-      rawArboles !== undefined ? parseInt(rawArboles, 10) : isCreate ? 2500 : undefined;
+      rawArboles === null || (typeof rawArboles === 'string' && !rawArboles.trim()) ? null : rawArboles !== undefined ? Number(rawArboles) : undefined;
+    if (numero_arboles != null && (typeof rawArboles === 'boolean' || !Number.isInteger(numero_arboles) || numero_arboles < 0 || numero_arboles > 2147483647)) {
+      throw new DomainError(ERROR_CATALOG.VALIDATION_ERROR.code, 'El número de árboles debe ser un entero válido o dejarse vacío.', 'numero_arboles', 422);
+    }
     const validSombras = ['TOTAL', 'PARCIAL', 'A_LIBRE_EXPOSICION'];
     const tipo_sombra = validSombras.includes(data.tipo_sombra)
       ? data.tipo_sombra
@@ -94,6 +99,9 @@ class LoteCultivoService extends BaseService {
         : undefined;
 
     const payload = pickInput(data, resourceFields['lotes-cultivo']);
+    for (const field of ['tipo_manejo', 'tipo_secado', 'edad_arboles_anos']) {
+      if (payload[field] === '' || (typeof payload[field] === 'string' && !payload[field].trim())) payload[field] = null;
+    }
     if (nombre_identificador) payload.nombre_identificador = nombre_identificador;
     if (numero_arboles !== undefined) payload.numero_arboles = numero_arboles;
     if (tipo_sombra) payload.tipo_sombra = tipo_sombra;

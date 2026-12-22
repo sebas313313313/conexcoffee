@@ -118,7 +118,15 @@ class PreofertaService extends BaseService {
     });
     const snapshots = await new PreofertaWorkflowService().snapshots(result.rows.map((row) => row.id));
     const flowById = new Map(snapshots.map((row) => [row.id, row]));
-    return { data: result.rows.map((row) => ({ ...(row.toJSON ? row.toJSON() : row), ...flowById.get(row.id) })), meta: result.meta };
+    const fincas = actor?.userRole === 'ASISTENTE_TECNICO'
+      ? await this.repository.findFincasAsignadas(result.rows.map(row => row.id), filters.asistente_tecnico_id) : [];
+    const fincaById = new Map(fincas.map(row => [row.id, row]));
+    return { data: result.rows.map((row) => ({ ...(row.toJSON ? row.toJSON() : row), ...flowById.get(row.id),
+      ...(actor?.userRole === 'ASISTENTE_TECNICO' ? {
+        finca_asignada: fincaById.get(row.id)?.finca_asignada ?? null,
+        productor_asignado: fincaById.get(row.id)?.productor_asignado ?? null,
+      } : {}),
+    })), meta: result.meta };
   }
 
   async resolveIds(data = {}) {

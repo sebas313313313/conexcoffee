@@ -254,3 +254,11 @@ COOKIE_SAME_SITE=none
 `COOKIE_SAME_SITE=none` mantiene `HttpOnly` y exige `Secure`, tanto al crear como al borrar la cookie. Requiere HTTPS. Sin esa variable, se conserva `lax`. Recrea el backend después de subir estos cambios: `docker compose up -d --build`. En Vercel, `VITE_API_BASE_URL` debe apuntar a la URL HTTPS real de la API, incluido `/api`, y requiere un nuevo despliegue para cambiar el valor compilado.
 
 Las políticas del navegador pueden bloquear cookies de terceros incluso con CORS y `SameSite=None` correctos. Para evitar depender de ellas, usa un dominio propio en Vercel que comparta el dominio base con la API o un proxy del mismo origen.
+
+## Compatibilidad temporal con el frontend anterior de diseño
+
+El backend conserva los contratos anteriores de fincas, lotes y QR mientras se
+actualizan las pantallas. Los campos nuevos opcionales pueden omitirse. Al
+arrancar se preparan sus columnas sin borrar registros ni anular códigos QR.
+Consulta [la guía de despliegue y configuración](docs/compatibilidad-frontend.md)
+antes de publicarlo en el servidor.

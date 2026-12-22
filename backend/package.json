@@ -42,7 +42,9 @@
     "db:migrate:eventos-broker": "node scripts/migrate-eventos-broker.js",
     "test:eventos-broker": "node scripts/verify-eventos-broker.js",
     "db:migrate:reuniones-catacion": "node scripts/migrate-reuniones-catacion.js",
-    "test:reuniones-catacion": "node scripts/verify-reuniones-catacion.js"
+    "test:reuniones-catacion": "node scripts/verify-reuniones-catacion.js",
+    "db:migrate:qr-preoferta": "node scripts/migrate-qr-preoferta.js",
+    "db:migrate:compat": "node scripts/migrate-compat-frontend.js"
   },
   "keywords": [
     "nodejs",

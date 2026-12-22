@@ -17,10 +17,12 @@ test('crear finca usa el caficultor de sesión y su empresa aunque el cliente en
     assert.deepEqual(options.replacements.ids, [own]);
     return [[{ caficultor_id: own, empresa_exportadora_id: 'empresa-real', empresa_nombre: 'Empresa vinculada real' }]];
   });
-  const service = new FincaService({ create: async payload => { stored = payload; return { ...payload, id: 'finca' }; } });
-  const result = await service.create({ nombre: 'Finca de prueba', caficultor_id: other,
+  const service = new FincaService({ create: async payload => { stored = payload; return { toJSON: () => ({ ...payload, id: 'finca' }) }; } });
+  const result = await service.create({ nombre: 'Finca de prueba', caficultor_id: other, area_total_hectareas: 10,
     asociacion: 'Empresa inventada', empresa_nombre: 'Otra', empresa_exportadora_id: 'otra', historia_familiar: 'Historia propia' }, actor);
   assert.equal(stored.caficultor_id, own);
+  assert.equal(stored.area_total_hectareas, 10);
+  assert.equal(stored.area_cafe_hectareas, undefined);
   assert.equal(stored.asociacion, undefined);
   assert.equal(stored.empresa_exportadora_id, undefined);
   assert.equal(stored.historia_familiar, 'Historia propia');
@@ -57,7 +59,7 @@ test('actualiza los campos completos, conserva la imagen al omitirla y rechaza f
   assert.equal(result.foto_portada_url,current.foto_portada_url);assert.equal(stored.caficultor_id,undefined);
   assert.equal((await service.update('finca',{foto_portada_url:null},actor)).foto_portada_url,null);
   assert.equal((await service.update('finca',{foto_portada_url:'data:image/png;base64,nueva'},actor)).foto_portada_url,'data:image/png;base64,nueva');
-  await assert.rejects(service.update('finca',{area_cafe_hectareas:20},actor),error=>error.statusCode===422);
+  await assert.rejects(service.update('finca',{area_otros_cultivos_hectareas:20},actor),error=>error.statusCode===422);
   current.caficultor_id=other;
   await assert.rejects(service.update('finca',{nombre_finca:'Ajena'},actor),error=>error.statusCode===403);
 });

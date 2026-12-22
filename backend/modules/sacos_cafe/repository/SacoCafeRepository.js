@@ -12,7 +12,7 @@ class SacoCafeRepository extends BaseRepository {
       `SELECT s.*, p.codigo_suncho_precinto, p.token_qr_externo, p.url_publica_trazabilidad
        FROM logistica.sacos_cafe s
        LEFT JOIN logistica.inventario_precintos_qr p ON p.id = s.precinto_id
-       WHERE s.preoferta_id = :preofertaId
+       WHERE s.preoferta_id = :preofertaId AND p.estado='VINCULADO_A_SACO'
        ORDER BY s.numero_saco_consecutivo ASC`,
       { replacements: { preofertaId } }
     );

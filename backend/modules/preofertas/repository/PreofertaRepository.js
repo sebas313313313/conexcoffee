@@ -20,6 +20,22 @@ class PreofertaRepository extends BaseRepository {
     });
   }
 
+  findFincasAsignadas(ids, tecnicoId) {
+    if (!ids.length) return [];
+    return sequelize.query(`SELECT p.id,
+      CASE WHEN f.id IS NOT NULL THEN jsonb_build_object(
+        'id',f.id,'nombre_finca',f.nombre_finca,'municipio',f.municipio,
+        'departamento',f.departamento,'vereda',f.vereda,'latitud',f.latitud,'longitud',f.longitud
+      ) END AS finca_asignada,
+      jsonb_build_object('id',c.id,'nombres',c.nombres,'apellidos',c.apellidos) AS productor_asignado
+      FROM cosechas.preofertas p
+      JOIN personas.caficultores c ON c.id=p.caficultor_id
+      LEFT JOIN agronomia.fincas f ON f.id=p.finca_id AND f.caficultor_id=p.caficultor_id
+      WHERE p.id IN (:ids) AND p.asistente_tecnico_id=:tecnicoId`, {
+      replacements: { ids, tecnicoId }, type: QueryTypes.SELECT,
+    });
+  }
+
   async findLandingPrice(userId, transaction) {
     const [reference] = await sequelize.query(`SELECT o.variedad, o.precio_carga_cop IS NULL AS convertido,
       COALESCE(o.precio_carga_cop, o.precio_kg_cop * 125)::numeric AS precio_carga_cop

@@ -5,6 +5,7 @@ import helmet from 'helmet';
 import 'dotenv/config';
 
 import { connectDB } from './config/database.js';
+import { ensureCompatibilitySchema } from './config/ensureCompatibilitySchema.js';
 import './modules/index.js'; // Cargar modelos y asociaciones
 
 // Middlewares perimetrales y de seguridad
@@ -161,6 +162,10 @@ app.use(errorHandler);
 const startServer = async () => {
   try {
     await connectDB();
+    if (process.env.AUTO_MIGRATE_COMPAT !== 'false') {
+      const { base } = await ensureCompatibilitySchema();
+      console.log(`Campos de compatibilidad preparados en la base ${base}.`);
+    }
     webPushService.start();
 
     const revisarOfertasVencidas = async () => {

@@ -115,9 +115,14 @@ test('listas del AT fuerzan el técnico autenticado aunque el cliente envíe otr
       const service = new Service({ findAll: async ({ where }) => {
         assert.equal(where.asistente_tecnico_id, tecnicoId);
         return { rows: [{ id: 'asignada' }], meta: {} };
+      }, findFincasAsignadas: async (ids, tecnico) => {
+        assert.deepEqual(ids, ['asignada']);
+        assert.equal(tecnico, tecnicoId);
+        return [{ id: 'asignada', finca_asignada: { id: 'finca', nombre_finca: 'Finca real', latitud: 2.4, longitud: -76.6 } }];
       } });
       const result = await service.getAll({ asistente_tecnico_id: otroId }, { userId: 'usuario-at', userRole: 'ASISTENTE_TECNICO' });
       assert.equal(result.data[0].id, 'asignada');
+      if (Service === PreofertaService) { assert.equal(result.data[0].finca_asignada.nombre_finca, 'Finca real'); assert.equal(result.data[0].finca_asignada.longitud, -76.6); }
     }
   } finally { sequelize.query = original; }
 });
