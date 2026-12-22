@@ -822,8 +822,8 @@ export function mapContenedor(
         tamanoGrano: 'Malla 17/18 Supremo',
       },
       ubicacionFinca: {
-        lat: Number(finca.latitud || 2.64125),
-        lng: Number(finca.longitud || -76.53124),
+        lat: finca.latitud ?? null,
+        lng: finca.longitud ?? null,
         nombre: finca.nombre_finca || 'Finca La Esperanza',
       },
     };

@@ -1,3 +1,4 @@
+import { createPreparacionQrActions } from '../shared/preparacionQr';
 import axiosClient from '../../config/clienteAxios.js';
 import { getErrorMessage } from '../../lib/httpErrors.js';
 import toast from 'react-hot-toast';
@@ -15,24 +16,6 @@ export function createEmpresaPrecintosActions({ setPrecintos, setPrecintosMeta }
     setPrecintosMeta(meta);
   };
 
-  const crearLotePrecintos = async (payload) => {
-    try {
-      const { data } = await axiosClient.post('/inventario-precintos-qr/lotes', payload, { strictResponse: true });
-      await cargarPrecintos(1);
-      toast.success(`${data.cantidad} precintos creados`);
-      return data;
-    } catch (error) { toast.error(getErrorMessage(error)); throw error; }
-  };
-
-  const entregarPrecintos = async (payload) => {
-    try {
-      const { data } = await axiosClient.post('/inventario-precintos-qr/entregas', payload, { strictResponse: true });
-      await cargarPrecintos(1);
-      toast.success(`${data.entregados} precintos entregados`);
-      return data;
-    } catch (error) { toast.error(getErrorMessage(error)); throw error; }
-  };
-
   const anularPrecinto = async (id, motivo) => {
     try {
       await axiosClient.patch(`/inventario-precintos-qr/${id}/anular`, { motivo }, { strictResponse: true });
@@ -41,15 +24,5 @@ export function createEmpresaPrecintosActions({ setPrecintos, setPrecintosMeta }
     } catch (error) { toast.error(getErrorMessage(error)); throw error; }
   };
 
-  const generarQrPrecintos = async (precintos, signal) => {
-    const items = precintos.map((precinto) => ({
-      id: precinto.id,
-      label: `${precinto.tipo_precinto === 'MUESTRA' ? 'MUESTRA' : 'SACO'} · ${precinto.codigo_suncho_precinto}`,
-      data: `${window.location.origin}/trazabilidad/${encodeURIComponent(precinto.token_qr_externo)}`,
-    }));
-    const { data } = await axiosClient.post('/qr/batch', { items }, { signal, strictResponse: true });
-    return data.items;
-  };
-
-  return { cargarPrecintos, crearLotePrecintos, entregarPrecintos, anularPrecinto, generarQrPrecintos, despacharMuestraBroker };
+  return { ...createPreparacionQrActions(), cargarPrecintos, anularPrecinto, despacharMuestraBroker };
 }

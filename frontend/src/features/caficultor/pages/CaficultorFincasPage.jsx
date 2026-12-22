@@ -1,3 +1,5 @@
+import MapaFincas from '@/components/data-display/MapaFincas';
+import { filtrarFincasDepartamento } from '@/lib/fincasMapa';
 import { useState } from 'react';
 import {
   Plus,
@@ -21,6 +23,7 @@ export default function CaficultorFincasPage() {
   const crearFinca = useCrearFinca();
   const actualizarFinca = useActualizarFinca();
   const [searchTerm, setSearchTerm] = useState('');
+  const [departamentoMapa, setDepartamentoMapa] = useState('');
 
   // Modales
   const [modalRegistroFinca, setModalRegistroFinca] = useState(false);
@@ -29,7 +32,7 @@ export default function CaficultorFincasPage() {
   const [fincaSeleccionada, setFincaSeleccionada] = useState(null);
   const [fincaEdicion, setFincaEdicion] = useState(null);
 
-  const fincasFiltradas = fincas.filter((f) => {
+  const fincasFiltradas = filtrarFincasDepartamento(fincas, departamentoMapa).filter((f) => {
     const term = searchTerm.toLowerCase();
     return (
       f.nombre.toLowerCase().includes(term) ||
@@ -86,6 +89,7 @@ export default function CaficultorFincasPage() {
         </div>
       </div>
 
+      <MapaFincas fincas={fincas} titulo="Mapa de mis fincas" departamento={departamentoMapa} onDepartamentoChange={setDepartamentoMapa} onVerDetalle={abrirDetalleFinca} />
       {/* Barra de Filtros y Búsqueda */}
       <div className="bg-white rounded-2xl p-4 border border-stone-200 shadow-xs flex flex-col md:flex-row items-center justify-between gap-4">
         <div className="relative w-full md:w-96">
@@ -106,7 +110,7 @@ export default function CaficultorFincasPage() {
       </div>
 
       {/* Tabla Oficial de Fincas */}
-      {/* Columnas: N° de finca, Nombre (sin subtítulo), Altura, Área de café, Acciones (Editar y Ver) */}
+      {/* Columnas: N° de finca, Nombre (sin subtítulo), Altura, Área total de la finca, Acciones (Editar y Ver) */}
       <div className="bg-white rounded-2xl border border-stone-200 shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs text-stone-600">
@@ -115,7 +119,7 @@ export default function CaficultorFincasPage() {
                 <th className="py-3.5 px-4 text-center w-12">N°</th>
                 <th className="py-3.5 px-4">Nombre de la Finca</th>
                 <th className="py-3.5 px-4">Altura (msnm)</th>
-                <th className="py-3.5 px-4">Área de Café</th>
+                <th className="py-3.5 px-4">Área total de la finca</th>
                 <th className="py-3.5 px-4 text-right">Acciones</th>
               </tr>
             </thead>
@@ -139,7 +143,7 @@ export default function CaficultorFincasPage() {
                       {f.altura.toLocaleString('es-CO')} msnm
                     </td>
                     <td className="py-4 px-4 font-semibold text-stone-900">
-                      {f.areaCafe.toLocaleString('es-CO', { minimumFractionDigits: 1 })} ha
+                      {f.areaTotal.toLocaleString('es-CO', { minimumFractionDigits: 1 })} ha
                     </td>
                     <td className="py-4 px-4 text-right">
                       <div className="flex items-center justify-end gap-1.5">

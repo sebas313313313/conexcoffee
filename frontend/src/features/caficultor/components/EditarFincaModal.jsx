@@ -1,3 +1,4 @@
+import FincaMapa from '@/components/data-display/FincaMapa';
 import { useEffect, useState } from 'react';
 import { ModalBase } from '@/components/modals';
 import { useCaficultor } from '@/hooks/useCaficultor';
@@ -69,14 +70,15 @@ export default function EditarFincaModal({ isOpen, onClose, finca, onGuardar }) 
             <Field label="Latitud"><input type="number" min={-90} max={90} step="0.00000001" value={form.latitud} onChange={e=>change('latitud',e.target.value)} className={fieldClass} /></Field>
             <Field label="Longitud"><input type="number" min={-180} max={180} step="0.00000001" value={form.longitud} onChange={e=>change('longitud',e.target.value)} className={fieldClass} /></Field>
           </div>
+          <p className="text-xs text-surface-600">Usa coordenadas decimales de Google Maps. Elige la entrada de la finca para facilitar la llegada del AT.</p>
+          <FincaMapa lat={form.latitud} lng={form.longitud} nombre={form.nombre_finca} />
           {catalogError && <p role="alert" className="text-sm text-danger-700">No se pudo cargar el catálogo. Se conserva tu ubicación actual. <button type="button" className="underline" onClick={()=>setRetry(value=>value+1)}>Reintentar</button></p>}
         </section>
         <section className="space-y-3">
           <h3 className="font-semibold text-surface-900">Áreas y manejo de la finca</h3>
-          <p className="text-xs text-surface-500">Todas las áreas se guardan en hectáreas (ha). Su suma puede ser menor al área total si hay terreno destinado a otros usos.</p>
-          {finca.area_cafe_hectareas == null && <p className="text-xs text-surface-500">En esta finca aún no se ha guardado la distribución de áreas por separado. Revisa los valores antes de guardar.</p>}
+          <p className="text-xs text-surface-500">Registra el área total del terreno en hectáreas (ha). La información de la siembra corresponde a los lotes.</p>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {[['area_total_hectareas','Área total (ha) *'],['area_cafe_hectareas','Café sembrado (ha) *'],['area_otros_cultivos_hectareas','Otros cultivos (ha) *'],['area_protegida_hectareas','Área de conservación ambiental (ha) *']].map(([key,label])=><Field key={key} label={label}><input type="number" min={key==='area_total_hectareas'?0.01:0} max={9999.99} step="0.01" required value={form[key]} onChange={e=>change(key,e.target.value)} className={fieldClass} /></Field>)}
+            {[['area_total_hectareas','Área total de la finca (ha) *'],['area_otros_cultivos_hectareas','Otros cultivos (ha) *'],['area_protegida_hectareas','Área de conservación ambiental (ha) *']].map(([key,label])=><Field key={key} label={label}><input type="number" min={key==='area_total_hectareas'?0.01:0} max={9999.99} step="0.01" required value={form[key]} onChange={e=>change(key,e.target.value)} className={fieldClass} /></Field>)}
             <Field label="Altura (msnm) *"><input type="number" required min={800} max={2800} step={1} value={form.altitud_msnm} onChange={e=>change('altitud_msnm',e.target.value)} className={fieldClass} /></Field>
             <Field label="Tipo de manejo *"><select required value={form.tipo_manejo} onChange={e=>change('tipo_manejo',e.target.value)} className={fieldClass}><option value="CONVENCIONAL">Convencional</option><option value="ORGANICO">Orgánico</option><option value="EN_TRANSICION">En transición</option></select></Field>
           </div>

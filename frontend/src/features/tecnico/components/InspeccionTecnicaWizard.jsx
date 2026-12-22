@@ -11,7 +11,6 @@ import {
   X,
   FileCheck,
   Package,
-  Plus,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { getErrorMessage } from '@/lib/httpErrors.js';
@@ -19,8 +18,8 @@ import { useTecnico } from '@/hooks/useTecnico';
 import { inspectionConditions,inspectionAssessment } from '../lib/condicionesInspeccion';
 import { prepararFotoInspeccion, fotosInspeccionPayload, fotosRequeridas, maximoTotalFotos } from '../lib/fotosInspeccion';
 import PrecintoCamera from './PrecintoCamera';
-import LectorContinuoSacos from './LectorContinuoSacos';
-import { pesoSacoValido } from '../lib/colaSacos';
+
+
 
 const EMPAQUES_HERMETICOS = [
   { id: 'GrainPro', label: 'Bolsa Hermética GrainPro' },
@@ -37,7 +36,7 @@ function InspeccionTecnicaForm({
   preofertas = [],
   onCompletado,
 }) {
-  const {cargarSacosPreoferta,vincularSaco,registrarInspeccion,validarPrecintoMuestra}=useTecnico();
+  const {cargarSacosPreoferta,registrarInspeccion,validarPrecintoMuestra}=useTecnico();
   const [paso, setPaso] = useState(1);
   const [loading, setLoading] = useState(false);
 
@@ -70,11 +69,6 @@ function InspeccionTecnicaForm({
 
   // Sacos individuales vinculados en sacos_cafe
   const [sacosSellados, setSacosSellados] = useState([]);
-  const [sacoNuevo, setSacoNuevo] = useState({
-    token_qr: '',
-    peso_neto_kg: '70.00',
-  });
-  const [vinculandoSaco, setVinculandoSaco] = useState(false);
   const [scanTarget, setScanTarget] = useState(null);
 
   // Cargar sacos existentes al abrir
@@ -144,53 +138,16 @@ function InspeccionTecnicaForm({
     setValidandoMuestra(destino);
     try {
       const precinto = await validarPrecintoMuestra(codigo, preofertaActivaId);
+      if (precinto.muestra_destino !== destino) throw new Error('El QR pertenece al otro destino de muestra');
       const otro = destino === 'LABORATORIO' ? 'COMERCIAL' : 'LABORATORIO';
       if (muestras[otro].precinto?.token_qr_externo === precinto.token_qr_externo) throw new Error('Cada muestra debe tener un precinto diferente.');
       setMuestras(prev => ({ ...prev, [destino]: { codigo: precinto.codigo_suncho_precinto, precinto } }));
       setScanTarget(null);
-      toast.success('Precinto de muestra validado. Se vinculará al guardar la inspección.');
+      toast.success('Precinto de muestra validado. Ya está vinculada a esta preoferta.');
     } catch (err) { toast.error(getErrorMessage(err, 'No se pudo validar el precinto')); throw err; }
     finally { setValidandoMuestra(null); }
   };
-  const leerPrecinto = async value => {
-    if (scanTarget === 'SACO') { setSacoNuevo(prev => ({ ...prev, token_qr: value })); setScanTarget(null); }
-    else await validarMuestra(scanTarget, value);
-  };
-
-  // Sellar y custodiar saco individual en sacos_cafe
-  const handleSellarSacoIndividual = async (e) => {
-    e.preventDefault();
-    if (!sacoNuevo.token_qr.trim()) {
-      toast.error('Ingresa o escanea el token QR del precinto');
-      return;
-    }
-    const peso = parseFloat(sacoNuevo.peso_neto_kg);
-    if (isNaN(peso) || peso <= 0 || peso > 150) {
-      toast.error('El peso del saco debe ser válido (ej. 70.00 kg)');
-      return;
-    }
-
-    setVinculandoSaco(true);
-    try {
-      await vincularSaco({
-        token_qr_externo: sacoNuevo.token_qr.trim(),
-        preoferta_id: preofertaActivaId,
-        peso_neto_kg: peso,
-      });
-
-
-      // Recargar lista de sacos de la preoferta
-      const actualizados = await cargarSacosPreoferta(preofertaActivaId);
-      setSacosSellados(Array.isArray(actualizados) ? actualizados : []);
-
-      // Resetear campo para el siguiente saco
-      setSacoNuevo({ token_qr: '', peso_neto_kg: '70.00' });
-    } catch (err) {
-      toast.error(getErrorMessage(err, 'Error al vincular el saco'));
-    } finally {
-      setVinculandoSaco(false);
-    }
-  };
+  const leerPrecinto = async value => { await validarMuestra(scanTarget, value); };
 
   const handleFinalizar = async (e) => {
     e.preventDefault();
@@ -202,6 +159,7 @@ function InspeccionTecnicaForm({
     }
     if(!preofertaActivaId){toast.error('Selecciona la preoferta asignada antes de registrar la visita.');return;}
     if(!assessment.complete || (assessment.requiresNotes && !condiciones.observaciones_tecnicas.trim())){setPaso(1);toast.error('Completa las condiciones y las observaciones de incumplimiento.');return;}
+    if (!sacosSellados.length) { toast.error('Prepara los QR de los sacos antes de registrar la inspección.'); return; }
     if (!muestras.LABORATORIO.precinto || !muestras.COMERCIAL.precinto) {
       toast.error('Escanea o valida un precinto de Muestra para laboratorio y otro para la muestra comercial.');
       return;
@@ -488,7 +446,7 @@ function InspeccionTecnicaForm({
                     <button type="button" disabled={Boolean(validandoMuestra)||scanTarget==='SACO'} onClick={() => setScanTarget(destino)} className="inline-flex items-center gap-2 rounded-xl border border-surface-200 px-3 py-2 text-xs font-semibold disabled:opacity-50"><Camera className="h-4 w-4" />Escanear con cámara</button>
                     <button type="button" disabled={scanTarget==='SACO' || Boolean(validandoMuestra) || !muestras[destino].codigo.trim()} onClick={() => { void validarMuestra(destino,muestras[destino].codigo).catch(() => undefined); }} className="rounded-xl border border-surface-200 px-3 py-2 text-xs font-semibold disabled:opacity-50">{validandoMuestra === destino ? 'Validando…' : 'Validar código'}</button>
                   </div>
-                  {muestras[destino].precinto && <p className="text-xs font-semibold text-brand-teal">Precinto de Muestra validado. Se vinculará al guardar.</p>}
+                  {muestras[destino].precinto && <p className="text-xs font-semibold text-brand-teal">Precinto de Muestra validado. Ya está vinculada a esta preoferta.</p>}
                 </div>)}
                 {scanTarget && scanTarget !== 'SACO' && <PrecintoCamera key={scanTarget} title={`Escanear muestra ${scanTarget === 'LABORATORIO' ? 'de laboratorio' : 'comercial'}`} onDetected={leerPrecinto} onClose={() => setScanTarget(null)} />}
                 <p className="text-xs text-surface-500">Usa dos precintos distintos de tipo Muestra entregados al técnico. Los de tipo Saco se reservan para los costales.</p>
@@ -499,83 +457,15 @@ function InspeccionTecnicaForm({
                 <div className="flex items-center justify-between">
                   <h4 className="font-bold text-surface-900 text-xs uppercase tracking-wider flex items-center gap-1.5">
                     <QrCode className="h-4 w-4 text-brand-terracota" />
-                    Estación de Sellado: Saco por Saco
+                    Sacos preparados para la preoferta
                   </h4>
                   <span className="text-xs font-bold text-emerald-800 bg-emerald-100 px-2.5 py-0.5 rounded-full">
                     {sacosSellados.length} {sacosSellados.length === 1 ? 'saco' : 'sacos'} ({totalKilos} kg)
                   </span>
                 </div>
                 <p className="text-xs text-surface-500">
-                  Escanea el precinto QR de cada saco para asignarle su consecutivo y estado <strong>SELLADO_EN_FINCA</strong>.
+                  Los sacos ya tienen su QR y peso registrados. Revisa que coincidan con lo acordado con el productor antes de cerrar la inspección.
                 </p>
-
-                {/* Formulario rápido para sellar cada saco */}
-                <div className="p-3 bg-white rounded-xl border border-surface-200 space-y-3">
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                    <div className="sm:col-span-2">
-                      <label className="block text-[11px] font-semibold text-surface-700 mb-1">
-                        Token / Serial del Precinto QR *
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="Pega o escanea el token QR"
-                        value={sacoNuevo.token_qr}
-                        onChange={(e) => setSacoNuevo({ ...sacoNuevo, token_qr: e.target.value })}
-                        disabled={scanTarget==='SACO'}
-                        className="w-full px-3 py-2 text-xs font-mono rounded-xl border border-surface-200 bg-white"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-semibold text-surface-700 mb-1">
-                        Peso Neto (kg) *
-                      </label>
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="1"
-                        max="150"
-                        value={sacoNuevo.peso_neto_kg}
-                        onChange={(e) => setSacoNuevo({ ...sacoNuevo, peso_neto_kg: e.target.value })}
-                        disabled={scanTarget==='SACO'}
-                        className="w-full px-3 py-2 text-xs font-semibold rounded-xl border border-surface-200 bg-white"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2 pt-1">
-                    <button
-                      type="button"
-                      disabled={scanTarget==='SACO'||vinculandoSaco}
-                      onClick={() => {
-                        if(!preofertaActivaId){toast.error('Selecciona una preoferta antes de iniciar.');return;}
-                        const peso=Number(sacoNuevo.peso_neto_kg);
-                        if(!pesoSacoValido(peso,150)){toast.error('Indica el peso de cada saco, entre 0,01 y 150 kg, con hasta dos decimales.');return;}
-                        setScanTarget('SACO');
-                      }}
-                      className="px-3 py-1.5 rounded-xl border border-surface-200 text-surface-600 text-xs font-semibold hover:bg-surface-50 inline-flex items-center gap-1.5"
-                    >
-                      <Camera className="h-3.5 w-3.5 text-brand-terracota" />
-                      {scanTarget === 'SACO' ? 'Lectura continua activa' : 'Lectura continua QR'}
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={scanTarget==='SACO' || vinculandoSaco || !sacoNuevo.token_qr.trim()}
-                      onClick={handleSellarSacoIndividual}
-                      className="px-4 py-1.5 rounded-xl bg-brand-terracota hover:bg-brand-terracota-dark text-white text-xs font-semibold shadow-xs inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      {vinculandoSaco ? 'Sellando...' : 'Sellar y Custodiar Saco'}
-                    </button>
-                  </div>
-
-                  {scanTarget === 'SACO' && <LectorContinuoSacos preofertaId={preofertaActivaId} codigoPreoferta={visita?.codigo||preofertas.find(item=>item.id===preofertaActivaId)?.codigo_preoferta}
-                    peso={sacoNuevo.peso_neto_kg} vincularSaco={vincularSaco} onClose={async()=>{
-                      try {setSacosSellados(await cargarSacosPreoferta(preofertaActivaId));}
-                      catch {toast.error('Los sacos se guardaron. Actualiza para consultar la lista completa.');}
-                      finally{setScanTarget(null);}
-                    }} />}
-                </div>
 
                 {/* Lista de sacos sellados */}
                 {sacosSellados.length > 0 && (

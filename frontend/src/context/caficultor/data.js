@@ -51,7 +51,7 @@ export const caficultorData = {
   endpoints: {
     rawEmpresaVinculada: { url: '/fincas/empresa-vinculada', strictResponse: true },
     rawCaficultores: '/caficultores',
-    rawFincas: '/fincas',
+    rawFincas: { url: '/fincas', allPages: true, strictResponse: true },
     rawVariedades: '/variedades-cafe',
     rawLotes: '/lotes-cultivo',
     rawPreofertas: '/preofertas',
@@ -59,10 +59,11 @@ export const caficultorData = {
   },
   routes: {
     '/caficultor/fincas': ['rawCaficultores', 'rawFincas', 'rawLotes', 'rawEmpresaVinculada'],
-    '/caficultor/lotes': ['rawCaficultores', 'rawFincas', 'rawLotes', 'rawVariedades'],
-    '/caficultor/pre-ofertas': ['rawCaficultores', 'rawFincas', 'rawLotes', 'rawPreofertas', 'rawSesionesCatacion', 'rawVariedades'],
-    '/caficultor/ofertas': ['rawCaficultores', 'rawFincas', 'rawLotes', 'rawPreofertas', 'rawSesionesCatacion', 'rawVariedades'],
+    '/caficultor/lotes': ['rawCaficultores', 'rawFincas', 'rawLotes', 'rawVariedades', 'rawEmpresaVinculada'],
+    '/caficultor/pre-ofertas': ['rawCaficultores', 'rawFincas', 'rawLotes', 'rawPreofertas', 'rawSesionesCatacion', 'rawVariedades', 'rawEmpresaVinculada'],
+    '/caficultor/ofertas': ['rawCaficultores', 'rawFincas', 'rawLotes', 'rawPreofertas', 'rawSesionesCatacion', 'rawVariedades', 'rawEmpresaVinculada'],
   },
-  allSources: ["rawCaficultores", "rawFincas", "rawVariedades", "rawLotes", "rawPreofertas", "rawSesionesCatacion"],
+  // La empresa es parte del perfil y debe seguir disponible al cambiar de pantalla.
+  allSources: ["rawCaficultores", "rawFincas", "rawVariedades", "rawLotes", "rawPreofertas", "rawSesionesCatacion", "rawEmpresaVinculada"],
   select: selectCaficultorData,
 };

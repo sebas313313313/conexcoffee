@@ -155,7 +155,7 @@ export const superAdminData = {
     rawLaboratorios: '/laboratorios',
     rawBrokers: '/brokers',
     rawCompradores: '/compradores-internacionales',
-    rawFincas: '/fincas',
+    rawFincas: { url: '/fincas', allPages: true, strictResponse: true },
     rawVariedades: '/variedades-cafe',
     rawLotes: '/lotes-cultivo',
     rawPreofertas: '/preofertas',

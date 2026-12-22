@@ -1,3 +1,6 @@
+import { areasFincaPayload } from '../lib/areasFinca';
+import FincaMapa from '@/components/data-display/FincaMapa';
+import { coordenadasPayload } from '@/lib/ubicacionFinca';
 import { useState } from 'react';
 import { Coffee, X } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -31,7 +34,7 @@ export default function RegistrarFincaModal({ isOpen, onClose, onGuardar, empres
     longitud: '',
     nombre: '',
     unidadArea: 'Hectáreas (ha)',
-    areaCafe: '',
+    areaTotal: '',
     areaOtrosCultivos: '',
     areaConservacion: '',
     altura: '',
@@ -59,11 +62,14 @@ export default function RegistrarFincaModal({ isOpen, onClose, onGuardar, empres
   const handleSubmit = async (e) => {
     e.preventDefault();
     if(reading || saving)return;
-    if (!formData.nombre || !formData.areaCafe || !formData.altura) {
+    if (!formData.nombre || !formData.areaTotal || !formData.altura) {
       toast.error('Complete los campos requeridos (*)');
       return;
     }
 
+    let coordenadas, areas;
+    try { coordenadas = coordenadasPayload(formData.latitud, formData.longitud); areas = areasFincaPayload(formData); }
+    catch (error) { toast.error(error.message); return; }
     const details = new FormData(e.currentTarget);
     const certificate = details.get('certificacion_pdf');
     const nuevaFinca = {
@@ -73,13 +79,10 @@ export default function RegistrarFincaModal({ isOpen, onClose, onGuardar, empres
       departamento: formData.departamento,
       municipio: formData.municipio,
       vereda: formData.vereda,
-      latitud: formData.latitud || '0',
-      longitud: formData.longitud || '0',
+      ...coordenadas,
       ...gallery,
       unidadArea: formData.unidadArea,
-      areaCafe: parseFloat(formData.areaCafe) || 0,
-      areaOtrosCultivos: parseFloat(formData.areaOtrosCultivos) || 0,
-      areaConservacion: parseFloat(formData.areaConservacion) || 0,
+      ...areas,
       altura: parseInt(formData.altura, 10) || 0,
       historia_familiar: details.get('historia_familiar')?.trim() || null,
     };
@@ -210,6 +213,8 @@ export default function RegistrarFincaModal({ isOpen, onClose, onGuardar, empres
             </div>
           </div>
 
+          <p className="text-xs text-surface-600">Copia la latitud y longitud de Google Maps, en ese orden y con punto decimal. Elige la entrada de la finca para facilitar la llegada del AT.</p>
+          <FincaMapa lat={formData.latitud} lng={formData.longitud} nombre={formData.nombre || 'Finca'} />
           {/* Nombre de la Finca y Asociación */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
@@ -241,6 +246,7 @@ export default function RegistrarFincaModal({ isOpen, onClose, onGuardar, empres
 
           <FincaGaleriaFields value={gallery} onChange={setGallery} onBusy={setReading} disabled={saving} />
           {error && <p role="alert" className="text-sm text-danger-700">{error}</p>}
+          <p className="text-xs text-surface-600">Registra el área total del terreno de la finca. La información de la siembra corresponde a sus lotes.</p>
           {/* Unidades y Áreas */}
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
             <div>
@@ -254,21 +260,20 @@ export default function RegistrarFincaModal({ isOpen, onClose, onGuardar, empres
               >
                 <option value="Hectáreas (ha)">Hectáreas (ha)</option>
                 <option value="Metros cuadrados (m²)">Metros cuadrados (m²)</option>
-                <option value="Ninguno">Ninguno</option>
               </select>
             </div>
             <div>
               <label className="block font-semibold text-stone-700 mb-1">
-                Área Café Sembrado (numérico) *
+                Área total de la finca *
               </label>
               <input
                 type="number"
                 step="0.01"
                 min="0"
                 required
-                value={formData.areaCafe}
+                value={formData.areaTotal}
                 onChange={(e) =>
-                  setFormData({ ...formData, areaCafe: e.target.value })
+                  setFormData({ ...formData, areaTotal: e.target.value })
                 }
                 placeholder="Ej. 4.5"
                 className="w-full px-3 py-2 border border-stone-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-700/20 font-mono"

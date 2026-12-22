@@ -1,3 +1,4 @@
+import { createPreparacionQrActions } from '../shared/preparacionQr';
 import axiosClient from '../../config/clienteAxios.js';
 import { getErrorMessage } from '../../lib/httpErrors.js';
 import toast from 'react-hot-toast';
@@ -14,17 +15,6 @@ export function createTecnicoPrecintosActions({ setPrecintos, setPrecintosMeta }
     });
     setPrecintos(Array.isArray(data) ? data : []);
     setPrecintosMeta(meta);
-  };
-
-  const vincularSaco = async (payload,{continuo=false}={}) => {
-    try {
-      const { data } = await axiosClient.post('/inventario-precintos-qr/vincular-saco', payload, { strictResponse: true });
-      if(!continuo) {
-        try {await cargarMisPrecintos(1);} catch {toast.error('El saco quedó vinculado. Actualiza para consultar el inventario.');}
-        toast.success('Saco vinculado al precinto');
-      }
-      return data;
-    } catch (error) { if(!continuo)toast.error(getErrorMessage(error)); throw error; }
   };
 
   const cargarFlujoPrecinto = async (token) => {
@@ -47,5 +37,5 @@ export function createTecnicoPrecintosActions({ setPrecintos, setPrecintosMeta }
     return Array.isArray(data) ? data : [];
   };
 
-  return { validarPrecintoMuestra, cargarMisPrecintos, vincularSaco, cargarFlujoPrecinto, corregirVinculo, cargarSacosPreoferta };
+  return { ...createPreparacionQrActions(), validarPrecintoMuestra, cargarMisPrecintos, cargarFlujoPrecinto, corregirVinculo, cargarSacosPreoferta };
 }

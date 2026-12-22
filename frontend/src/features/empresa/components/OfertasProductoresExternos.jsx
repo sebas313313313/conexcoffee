@@ -3,6 +3,7 @@ import { ModalBase } from '@/components/modals';
 import { Button, Input } from '@/components/ui';
 import { useEmpresa } from '@/hooks/useEmpresa';
 import { getErrorMessage } from '@/lib/httpErrors.js';
+import AccesoProductorWhatsApp from './AccesoProductorWhatsApp';
 import DetalleOfertaLibreModal, { DatosOferta } from './DetalleOfertaLibreModal';
 
 const number = new Intl.NumberFormat('es-CO');
@@ -46,6 +47,7 @@ export default function OfertasProductoresExternos() {
   const [sending, setSending] = useState(false);
   const [dialogError, setDialogError] = useState('');
   const [notice, setNotice] = useState('');
+  const [accesoCreado, setAccesoCreado] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -116,12 +118,16 @@ export default function OfertasProductoresExternos() {
 
   async function acceptDirect(event) {
     event.preventDefault();
-    const contrasena = new FormData(event.currentTarget).get('contrasena');
+    if (sending) return;
+    const form = event.currentTarget;
+    const contrasena = new FormData(form).get('contrasena');
     setSending(true);
     setDialogError('');
     try {
       const created = await aceptarOfertaExterna(selected.id, contrasena);
-      setNotice(`Cuenta creada para ${created.productor_nombre} y vinculada a ${created.empresa}. ${created.correo_enviado ? 'Se le notificó por correo.' : ''} Comparte la contraseña con el productor por un canal seguro.`);
+      setAccesoCreado({ nombre: created.productor_nombre, empresa: created.empresa, correo: created.correo_electronico, telefono: contact.telefono_movil, contrasena });
+      form.reset();
+      setNotice(`Cuenta creada para ${created.productor_nombre} y vinculada a ${created.empresa}.`);
       closeDialog();
       reload();
     } catch (error) {
@@ -207,7 +213,7 @@ export default function OfertasProductoresExternos() {
             ]} />
             <p className="text-sm text-surface-600">Tu empresa tiene reservada la oferta hasta las {time.format(new Date(contact.reserva_vence_en))} mientras creas la cuenta.</p>
             <Input id="contrasena-productor-externo" name="contrasena" label="Crear contraseña" type="password" autoComplete="new-password" minLength={8} maxLength={72} aria-describedby="contrasena-productor-ayuda" disabled={sending} required />
-            <p id="contrasena-productor-ayuda" className="text-xs text-surface-600">Mínimo 8 caracteres.</p>
+            <p id="contrasena-productor-ayuda" className="text-xs text-surface-600">Mínimo 8 caracteres. Esta será su contraseña de acceso; no tendrá que cambiarla al entrar. Después podrás compartir los datos por tu WhatsApp personal.</p>
             {dialogError && <p role="alert" className="text-sm text-danger-700">{dialogError}</p>}
             <div className="flex flex-wrap justify-end gap-2 border-t border-surface-200 pt-4">
               <Button size="sm" variant="ghost" disabled={sending} onClick={closeDialog}>Cancelar</Button>
@@ -216,6 +222,7 @@ export default function OfertasProductoresExternos() {
           </form>
         </ModalBase>
       )}
+      {accesoCreado && <AccesoProductorWhatsApp acceso={accesoCreado} onClose={() => setAccesoCreado(null)} />}
     </section>
   );
 }

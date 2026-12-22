@@ -1,3 +1,4 @@
+import FincaMapa from '@/components/data-display/FincaMapa';
 import { useEffect, useId, useState } from 'react';
 import { Download } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -182,6 +183,7 @@ export default function DetallePreofertaEmpresaModal({ preoferta, onClose, onAss
                   ['Área de conservación ambiental (ha)', number(farm.area_protegida_hectareas)],
                   ['Tipo de manejo', farm.tipo_manejo?.replaceAll('_', ' ')], ['Historia familiar', farm.historia_familiar],
                 ]} />
+                <FincaMapa lat={farm.latitud} lng={farm.longitud} nombre={farm.nombre_finca} />
                 <GaleriaPreoferta title="Fotos registradas de la finca" photos={farmPhotos} />
                 <Documentos title="Certificación" documents={farmDocuments} downloading={downloading} onDownload={download} />
               </>

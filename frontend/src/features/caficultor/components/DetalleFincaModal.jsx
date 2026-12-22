@@ -1,3 +1,4 @@
+import FincaMapa from '@/components/data-display/FincaMapa';
 import { useState } from 'react';
 import { Download, X } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -56,8 +57,8 @@ export default function DetalleFincaModal({ isOpen, onClose, finca }) {
             <span className="font-mono font-bold text-stone-900">{finca.altura} msnm</span>
           </div>
           <div className="flex justify-between">
-            <span className="text-stone-500">Área de Café:</span>
-            <span className="font-semibold text-stone-800">{finca.areaCafe} ha</span>
+            <span className="text-stone-500">Área total de la finca:</span>
+            <span className="font-semibold text-stone-800">{finca.areaTotal} ha</span>
           </div>
           <div className="flex justify-between">
             <span className="text-stone-500">Otros Cultivos:</span>
@@ -73,6 +74,7 @@ export default function DetalleFincaModal({ isOpen, onClose, finca }) {
           </div>
         </div>
 
+        <section className="space-y-2"><h4 className="text-sm font-semibold text-surface-900">Ubicación de la finca</h4><FincaMapa lat={finca.latitud} lng={finca.longitud} nombre={finca.nombre} /></section>
         {finca.historia_familiar && <section className="space-y-1">
           <h4 className="text-sm font-semibold text-surface-900">Historia breve de la finca</h4>
           <p className="whitespace-pre-wrap wrap-break-word text-sm text-surface-700">{finca.historia_familiar}</p>

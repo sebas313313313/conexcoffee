@@ -10,7 +10,7 @@ import { esTokenTrazabilidad } from '@/context/trazabilidad/consulta';
 function AccionTecnico({ token, flujo }) {
   if (flujo.tipo_precinto === 'MUESTRA') return <div className="space-y-3 rounded-2xl border border-brand-terracota bg-brand-tint p-5">
     <h2 className="font-bold text-surface-900">Precinto de muestra</h2>
-    <p className="text-sm text-surface-600">{flujo.estado === 'VINCULADO_A_MUESTRA' ? `Muestra ${flujo.muestra_destino?.toLowerCase()} vinculada a ${flujo.codigo_preoferta}.` : 'Vincula este precinto a la muestra de laboratorio o comercial desde la inspección en finca.'}</p>
+    <p className="text-sm text-surface-600">{flujo.estado === 'VINCULADO_A_MUESTRA' ? `Muestra ${flujo.muestra_destino?.toLowerCase()} vinculada a ${flujo.codigo_preoferta}.` : 'Este QR debe generarse vinculado desde la preparación de la preoferta.'}</p>
     <Link to={`/tecnico/precintos?token=${encodeURIComponent(token)}`} className="inline-flex items-center gap-2 font-semibold text-brand-terracota">Ir a muestras y sacos<ArrowRight className="h-4 w-4" /></Link>
   </div>;
   const pendiente = flujo.estado === 'EN_CUSTODIA_TECNICO';
@@ -18,10 +18,10 @@ function AccionTecnico({ token, flujo }) {
   return (
     <div className="rounded-2xl border border-brand-terracota bg-brand-tint p-5">
       <div className="flex items-center gap-2 font-bold text-surface-900"><PackageCheck className="h-5 w-5 text-brand-terracota" />Trabajo del asistente técnico</div>
-      <p className="mt-2 text-sm text-surface-600">{pendiente ? 'Este precinto está bajo tu custodia. Vincúlalo al saco y a la oferta en la finca.' : puedeCorregir ? `Vinculado a la oferta ${flujo.codigo_preoferta}. Puedes corregir la oferta asociada o el peso del saco.` : `Vinculado a la oferta ${flujo.codigo_preoferta}. El saco ya salió de finca y su vinculación no puede corregirse aquí.`}</p>
+      <p className="mt-2 text-sm text-surface-600">{pendiente ? 'Prepara los QR vinculados desde la preoferta.' : puedeCorregir ? `Vinculado a la oferta ${flujo.codigo_preoferta}. Puedes corregir el peso del saco y reimprimir su QR.` : `Vinculado a la oferta ${flujo.codigo_preoferta}. El saco ya salió de finca y su vinculación no puede corregirse aquí.`}</p>
       {(pendiente || puedeCorregir) && <Link to={`/tecnico/precintos?token=${encodeURIComponent(token)}${pendiente ? '' : '&editar=1'}`}
         className="mt-4 inline-flex items-center gap-2 rounded-xl bg-brand-terracota px-4 py-2 font-semibold text-white">
-        {pendiente ? 'Vincular saco' : 'Revisar vinculación'}<ArrowRight className="h-4 w-4" />
+        {pendiente ? 'Preparar QR' : 'Revisar peso e imprimir'}<ArrowRight className="h-4 w-4" />
       </Link>}
     </div>
   );

@@ -4,30 +4,23 @@
 // Extraído de comprador/DetalleVariedadPage para reutilizarse en la landing.
 // ============================================
 
-export default function FincaMapa({ lat, lng, nombre = 'Finca', zoom = 12, className = 'h-52' }) {
-  const latitude = Number(lat);
-  const longitude = Number(lng);
-  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+import { coordenadasFinca, enlacesGoogleMaps } from '@/lib/ubicacionFinca';
+import MapaFincaIgac from './MapaFincaIgac';
 
-  const spread = zoom >= 14 ? 0.025 : zoom >= 12 ? 0.07 : 0.18;
-  const bbox = [longitude - spread, latitude - spread, longitude + spread, latitude + spread]
-    .map((coordinate) => coordinate.toFixed(6))
-    .join('%2C');
-  const src = `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${latitude.toFixed(6)}%2C${longitude.toFixed(6)}`;
+export default function FincaMapa({ lat, lng, nombre = 'Finca', zoom = 12, className = 'h-52' }) {
+  const coords = coordenadasFinca(lat, lng);
+  if (!coords) return <p className="text-sm text-surface-500">Esta finca aún no tiene coordenadas válidas registradas. Agrega su latitud y longitud para verla en el mapa y calcular la ruta.</p>;
+  const { lat: latitude, lng: longitude } = coords;
+  const links = enlacesGoogleMaps(lat, lng);
 
   return (
-    <div className={`rounded-xl overflow-hidden border border-surface-200 ${className}`}>
-      <iframe
-        title={`Mapa ${nombre}`}
-        width="100%"
-        height="100%"
-        loading="lazy"
-        sandbox="allow-scripts allow-popups"
-        referrerPolicy="strict-origin-when-cross-origin"
-        src={src}
-        style={{ border: 0 }}
-        allowFullScreen
-      />
+    <div className="space-y-3">
+    <MapaFincaIgac key={`${latitude}:${longitude}:${zoom}`} lat={latitude} lng={longitude} nombre={nombre} zoom={zoom} className={className} />
+    <p className="text-xs text-surface-500">{latitude}, {longitude}</p>
+    <div className="flex flex-wrap gap-4 text-sm font-semibold text-brand-terracota">
+      <a href={links.mapa} target="_blank" rel="noopener noreferrer">Ver en Google Maps</a>
+      <a href={links.ruta} target="_blank" rel="noopener noreferrer">Cómo llegar en Google Maps</a>
+    </div>
     </div>
   );
 }

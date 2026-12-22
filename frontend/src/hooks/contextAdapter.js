@@ -2,7 +2,7 @@ export function toQueryResult(data, loading, error, refetch) {
   return {
     data: Array.isArray(data) ? data : data ?? [],
     isLoading: Boolean(loading),
-    isError: false,
+    isError: Boolean(error),
     error: error ? new Error(error) : null,
     refetch,
   };

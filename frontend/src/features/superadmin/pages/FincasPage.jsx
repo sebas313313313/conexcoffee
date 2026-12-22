@@ -1,8 +1,10 @@
+import MapaFincas from '@/components/data-display/MapaFincas';
+import { departamentoClave } from '@/lib/fincasMapa';
+import FincaMapa from '@/components/data-display/FincaMapa';
 import { useState, useRef } from 'react';
 import {
   Coffee,
   Search,
-  Filter,
   Eye,
   X,
   Layers,
@@ -26,7 +28,7 @@ export default function FincasPage() {
   const lotes = lotesQuery.data ?? [];
 
   const [searchTerm, setSearchTerm] = useState('');
-  const [filtroDepartamento, setFiltroDepartamento] = useState('todos');
+  const [filtroDepartamento, setFiltroDepartamento] = useState('');
 
   const tableFincasRef = useRef(null);
   const tableLotesRef = useRef(null);
@@ -39,10 +41,6 @@ export default function FincasPage() {
     setModalDetalleFinca(true);
   };
 
-  const departamentosUnicos = Array.from(
-    new Set(fincas.map((f) => f.departamento).filter(Boolean))
-  );
-
   const fincasFiltradas = fincas.filter((f) => {
     const term = searchTerm.toLowerCase();
     const matchesSearch =
@@ -50,7 +48,7 @@ export default function FincasPage() {
       f.municipio.toLowerCase().includes(term) ||
       f.caficultor.toLowerCase().includes(term);
     const matchesDepto =
-      filtroDepartamento === 'todos' || f.departamento === filtroDepartamento;
+      !filtroDepartamento || (departamentoClave(f.departamento) || '__sin_departamento__') === filtroDepartamento;
     return matchesSearch && matchesDepto;
   });
 
@@ -127,24 +125,9 @@ export default function FincasPage() {
           />
         </div>
 
-        {pestanaActiva === 'fincas' && (
-          <div className="flex items-center gap-2 w-full sm:w-auto">
-            <Filter className="h-4 w-4 text-surface-400 shrink-0" />
-            <select
-              value={filtroDepartamento}
-              onChange={(e) => setFiltroDepartamento(e.target.value)}
-              className="px-3 py-2 text-sm rounded-xl border border-surface-200 bg-white text-surface-700 focus:outline-none focus:ring-2 focus:ring-brand-terracota/20 cursor-pointer"
-            >
-              <option value="todos">Todos los departamentos</option>
-              {departamentosUnicos.map((depto) => (
-                <option key={depto} value={depto}>
-                  {depto}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
       </div>
+
+      {pestanaActiva === 'fincas' && !fincasQuery.isLoading && !fincasQuery.isError && <MapaFincas fincas={fincas} departamento={filtroDepartamento} onDepartamentoChange={setFiltroDepartamento} onVerDetalle={abrirDetalleFinca} />}
 
       {/* TABLA OFICIAL FINCAS: Nº, Nombre, Altura, Área café, Acciones */}
       {pestanaActiva === 'fincas' && (
@@ -312,6 +295,7 @@ export default function FincasPage() {
               </div>
             </div>
 
+            <FincaMapa lat={fincaActual.latitud} lng={fincaActual.longitud} nombre={fincaActual.nombre} />
             <div className="mt-5 flex justify-end">
               <button
                 onClick={() => setModalDetalleFinca(false)}

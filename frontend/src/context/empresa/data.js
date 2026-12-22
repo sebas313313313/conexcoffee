@@ -141,7 +141,7 @@ export const empresaData = {
     '/empresa/configurar-oferta': [],
     '/empresa/ventas': [],
     '/empresa/trilla': [],
-    '/empresa/precintos': ['rawTecnicos', 'rawInspecciones', 'rawBrokers'],
+    '/empresa/precintos': ['rawTecnicos', 'rawInspecciones', 'rawBrokers', 'rawPreofertas'],
     '/empresa/brokers': ['rawBrokers'],
     '/empresa/caficultores': ['rawCaficultores', 'rawEmpresas', 'rawFincas', 'rawLotes'],
     '/empresa/laboratorios': ['rawEvaluacionesFisicas', 'rawLaboratorios'],

@@ -52,6 +52,7 @@ export const EmpresaProvider = ({ children }) => {
     actividad: summary.actividad,
     brokers: state.brokers,
     caficultores: state.caficultores,
+    fincas: state.fincas,
     contenedores: state.contenedores,
     laboratorios: state.laboratorios,
     muestras: state.muestras,

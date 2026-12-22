@@ -1,3 +1,5 @@
+import MapaFincas from '@/components/data-display/MapaFincas';
+import { useEmpresa } from '@/hooks/useEmpresa';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { ModuloCabecera } from '@/components/data-display';
@@ -18,6 +20,7 @@ import {
 } from '../hooks/useEmpresaData';
 
 export default function EmpresaCaficultoresPage() {
+  const { fincas } = useEmpresa();
   const caficultoresQuery = useEmpresaCaficultores();
   const caficultores = caficultoresQuery.data || [];
   const crearMutation = useCrearEmpresaCaficultor();
@@ -85,6 +88,7 @@ export default function EmpresaCaficultoresPage() {
         onRegistrar={() => setModalRegistrar(true)}
       />
 
+      {!caficultoresQuery.isLoading && !caficultoresQuery.isError && <MapaFincas fincas={fincas || []} titulo="Fincas de productores vinculados" />}
       {/* Barra de Filtros y Búsqueda */}
       <div className="bg-white rounded-2xl p-4 border border-stone-200 shadow-sm flex flex-col md:flex-row gap-4 items-center justify-between">
         <div className="relative w-full md:w-96">
