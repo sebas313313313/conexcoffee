@@ -42,7 +42,7 @@ pages/ & components/   →   src/hooks/use<Role>.js   →   src/context/<Role>Co
    - Errors: use `getErrorMessage(error)` from `src/lib/httpErrors.js`.
 
 ### 4. Real Backend Integration (Zero Mocks)
-   - `src/lib/env.js` reads `VITE_API_BASE_URL` (defaults to `http://localhost:3001/api`).
+   - `src/lib/env.js` fixes the production API at `https://api.conexcoffee.co/api`; development uses `/api` through Vite's proxy. API environment variables do not override the production URL.
    - Hardcoded mock files (`data/`) and `demoAuth.js` are eliminated in favor of real PostgreSQL persistence via the backend REST API (`/api/usuarios-sistema`, `/api/caficultores`, `/api/catadores`, `/api/empresas-exportadoras`, `/api/asistentes-tecnicos`, `/api/laboratorios`, `/api/brokers`, `/api/compradores-internacionales`, `/api/fincas`, `/api/variedades-cafe`, `/api/lotes-cultivo`, `/api/preofertas`, `/api/inspecciones-finca`, `/api/evaluaciones-fisicas`, `/api/sesiones-catacion`, `/api/hojas-catacion-cva`, `/api/contenedores-virtuales`, `/api/pedidos-internacionales`).
 
 ### 5. Security & Network Compliance

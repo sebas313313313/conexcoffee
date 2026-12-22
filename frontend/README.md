@@ -130,7 +130,6 @@ Contenido base del entorno:
 
 ```env
 # URL base de la API backend (MERN)
-VITE_API_BASE_URL=http://localhost:5000/api
 
 # Llave pública de pasarela de pagos
 VITE_PAYMENT_PUBLIC_KEY=pk_test_xxxx
@@ -198,7 +197,7 @@ La organización sigue el patrón de FRONTEND_PADRE: las vistas consumen hooks, 
 
 `config/createClienteAxios.js` configura el transporte y sus interceptores. Se conservan cookies HttpOnly (`withCredentials: true`), timeout de 15 segundos, desempaquetado de respuestas en `response.data`, metadatos en `response.meta`, cancelación con `AbortSignal` y el manejo existente de `strictResponse` y `skipAuthRedirect`. El cierre de sesión continúa inyectado desde `AppProviders`; el cliente HTTP no depende de React ni de Zustand.
 
-La URL se resuelve en `src/lib/env.js`: `VITE_API_BASE_URL`, luego `VITE_API_URL` y finalmente `/api`. El valor relativo mantiene el proxy de Vite y los túneles de VS Code. No hace falta cambiar el backend, sus endpoints ni las variables actuales.
+La URL se define en `src/lib/env.js`: producción apunta directamente a `https://api.conexcoffee.co/api` y desarrollo usa `/api` mediante el proxy de Vite y los túneles de VS Code. Las variables `VITE_API_BASE_URL` y `VITE_API_URL` no modifican ese destino. Para aplicar el cambio en Vercel se requiere desplegar una nueva compilación del frontend.
 
 Ejemplo dentro de un Context:
 

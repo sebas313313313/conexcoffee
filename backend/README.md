@@ -152,10 +152,10 @@ El productor dispone de 24 horas para confirmar su publicación. Las ofertas con
 
 ## Demostración con Dev Tunnels
 
-1. Reenvía el puerto `5173` en Dev Tunnels. En `frontend/.env`, configura `DEV_TUNNEL_HOST` con el hostname exacto de ese túnel, sin `https://`, y `VITE_API_BASE_URL=/api`.
+1. Reenvía el puerto `5173` en Dev Tunnels. En `frontend/.env`, configura `DEV_TUNNEL_HOST` con el hostname exacto de ese túnel, sin `https://`, ; en desarrollo el frontend usa `/api` automáticamente.
 2. En `backend/.env`, añade la URL HTTPS completa del túnel a `EXTRA_ALLOWED_ORIGINS`, separada por comas si ya hay otros orígenes. Para enviar enlaces que funcionen fuera de tu máquina, configura `FRONTEND_URL` con esa misma URL pública.
-3. Inicia el backend con `npm run dev` desde `backend`. En `frontend`, detén el servidor de desarrollo si ya usa el `5173` y ejecuta `npm run demo` para servir el frontend compilado en ese puerto.
-4. Abre `/api/health` desde el dominio del frontend para comprobar que Vite reenvía las peticiones al backend. Vuelve a ejecutar `npm run demo` cuando quieras mostrar cambios del frontend.
+3. Inicia el backend con `npm run dev` desde `backend`. En `frontend`, detén el servidor de desarrollo si ya usa el `5173` y ejecuta `npm run dev` para trabajar con el backend local a través del proxy.
+4. Abre `/api/health` desde el dominio del frontend para comprobar que Vite reenvía las peticiones al backend. `npm run demo` sirve una compilación de producción y por tanto apunta a `https://api.conexcoffee.co/api`.
 
 También puedes ejecutar `npm run dev` en el frontend para trabajar con recarga automática.
 Ambos comandos aceptan únicamente los hosts indicados en `DEV_TUNNEL_HOST` (separados por
@@ -166,7 +166,7 @@ de cookies entre dos túneles diferentes. No hace falta reenviar el puerto `3001
 Con `NODE_ENV=development`, los limitadores generales, de operaciones sensibles y de
 ráfagas no bloquean las pruebas. En producción siguen aplicando sus límites.
 
-El proxy usa `http://127.0.0.1:3001` por defecto. Si el backend escucha en otro puerto, ajusta `API_PROXY_TARGET` en `frontend/.env`. Comparte el túnel de Vite y mantén PostgreSQL (`5432`) en local. Para un despliegue que sirva archivos estáticos, configura `VITE_API_BASE_URL` con la URL de su API o configura el proxy `/api` en el servidor de ese despliegue.
+El proxy usa `http://127.0.0.1:3001` por defecto. Si el backend escucha en otro puerto, ajusta `API_PROXY_TARGET` en `frontend/.env`. Comparte el túnel de Vite y mantén PostgreSQL (`5432`) en local. La compilación de producción tiene fijada la API `https://api.conexcoffee.co/api`, sin depender de variables de Vercel.
 
 ## Reuniones de catación
 
@@ -240,7 +240,7 @@ curl https://api.tudominio.com/api/health
 
 `nginx -t` debe pasar antes de recargar. Si el enlace de `sites-enabled` ya existe, no lo vuelvas a crear. Comprueba el temporizador de renovación con `systemctl list-timers --all | grep certbot`; si no aparece, revisa la tarea de renovación instalada por el paquete.
 
-En el `.env` del backend, `FRONTEND_URL` es el origen HTTPS de la web (sin `/api`), y `EXTRA_ALLOWED_ORIGINS` permite otros orígenes exactos de la web si los necesitas. En el frontend configura `VITE_API_BASE_URL=https://api.tudominio.com/api` antes de compilarlo. Mantén web y API bajo el mismo dominio base para conservar el funcionamiento de las cookies `SameSite=Lax`; si usas dominios base diferentes, se necesita revisar la política de cookies. El certificado público lo gestiona Nginx; no se instala dentro de Node ni de PostgreSQL.
+En el `.env` del backend, `FRONTEND_URL` es el origen HTTPS de la web (sin `/api`), y `EXTRA_ALLOWED_ORIGINS` permite otros orígenes exactos de la web si los necesitas. El frontend de producción apunta directamente a `https://api.conexcoffee.co/api`. Mantén web y API bajo el mismo dominio base para conservar el funcionamiento de las cookies `SameSite=Lax`; si usas dominios base diferentes, se necesita revisar la política de cookies. El certificado público lo gestiona Nginx; no se instala dentro de Node ni de PostgreSQL.
 
 ### Frontend de Vercel
 
@@ -251,7 +251,7 @@ FRONTEND_URL=https://conexcoffee-alpha.vercel.app
 COOKIE_SAME_SITE=none
 ```
 
-`COOKIE_SAME_SITE=none` mantiene `HttpOnly` y exige `Secure`, tanto al crear como al borrar la cookie. Requiere HTTPS. Sin esa variable, se conserva `lax`. Recrea el backend después de subir estos cambios: `docker compose up -d --build`. En Vercel, `VITE_API_BASE_URL` debe apuntar a la URL HTTPS real de la API, incluido `/api`, y requiere un nuevo despliegue para cambiar el valor compilado.
+`COOKIE_SAME_SITE=none` mantiene `HttpOnly` y exige `Secure`, tanto al crear como al borrar la cookie. Requiere HTTPS. Sin esa variable, se conserva `lax`. Recrea el backend después de subir estos cambios: `docker compose up -d --build`. En Vercel debes desplegar una nueva compilación del frontend para aplicar el destino fijo `https://api.conexcoffee.co/api`; no depende de variables de API del panel.
 
 Las políticas del navegador pueden bloquear cookies de terceros incluso con CORS y `SameSite=None` correctos. Para evitar depender de ellas, usa un dominio propio en Vercel que comparta el dominio base con la API o un proxy del mismo origen.
 

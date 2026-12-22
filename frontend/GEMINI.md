@@ -43,7 +43,7 @@ pages/ y components/   →   src/hooks/use<Rol>.js   →   src/context/<Rol>Cont
 
 ### Integración con Backend Real (Cero Mocks)
 
-- `src/lib/env.js` apunta por defecto a `http://localhost:3001/api`.
+- `src/lib/env.js` fija la API de producción en `https://api.conexcoffee.co/api`; desarrollo usa `/api` mediante el proxy de Vite. Las variables de API no sobrescriben la URL de producción.
 - Se eliminan los archivos `data/` de mocks y `demoAuth.js`. Todas las operaciones usan la API REST real con cookies `HttpOnly`.
 
 ---
